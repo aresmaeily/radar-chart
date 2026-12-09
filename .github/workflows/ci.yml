@@ -68,13 +68,21 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: No governance gate may be opened in code
+      - name: No governance gate may be opened in code (text scan, all six gates)
         run: |
           set -euo pipefail
-          if grep -rnE "AI2_ENABLED\s*[:=]\s*[\"']?(1|true|yes)" --include="*.py" --include="*.js" --include="*.yml" . ; then
-            echo "AI2_ENABLED must stay 0"; exit 1
-          fi
-          if grep -rnE "SCHEDULER_ENABLED\s*[:=]\s*[\"']?(1|true|yes)" --include="*.py" --include="*.js" --include="*.yml" . ; then
-            echo "SCHEDULER_ENABLED must stay 0"; exit 1
-          fi
-          echo "gates closed"
+          status=0
+          for gate in AI2_ENABLED SCHEDULER_ENABLED LIVE_MARKET_DATA_ENABLED \
+                      BROKER_ORDERS_ENABLED EXTERNAL_NOTIFICATIONS_ENABLED LLM_PROVIDER_ENABLED; do
+            if grep -rnE "$gate\\s*[:=]\\s*[\"']?(1|true|yes)" \
+                 --include="*.py" --include="*.js" --include="*.mjs" \
+                 --include="*.ts" --include="*.yml" --include="*.yaml" \
+                 --exclude-dir=node_modules --exclude-dir=upstream . ; then
+              echo "$gate must stay 0"; status=1
+            fi
+          done
+          exit $status
+      - name: No governance gate may be opened through an indirection (AST + JS scan)
+        run: python scripts/check_governance.py .
+      - name: Prove the gate scanner still detects violations
+        run: python -m pytest tests/governance/test_gate_scanner.py -q
