@@ -248,3 +248,31 @@ and C-09 (mobile/desktop apps) remain `UNVERIFIED` because the pricing table did
 not expose the cell values in the page text that could be read. The full table,
 including the places this product is behind, is `docs/benchmark/COMPETITIVE.md`.
 No superiority claim is made in this document.
+
+## R-16 — Build from a clean checkout (Phase 3 gate)
+
+Command, in a fresh clone of `35f348e` at `/tmp/fresh3` with a new virtualenv and
+fresh `npm ci` in both packages:
+
+| Step | Result |
+| --- | --- |
+| `python scripts/verify_import.py` | `entries=258 text=249 binary=9 bytes=3797691 source_rehashed=0 ok=True` (source re-hash skipped: no source checkout in the clone) |
+| `python -m pytest tests` | 117 passed, 0 failed |
+| `python -m pytest upstream/shekar-saham/backend/tests` | 850 collected, 848 passed, 2 skipped, 0 failed |
+| `python scripts/check_governance.py .` | `gates closed: scanned 64 source files, no gate opened` |
+| `npm test` in `packages/chart-core` | 132 passed, 0 failed |
+| `npm test` in `apps/web` | 87 passed, 0 failed |
+| `npm run build` in `apps/web` | `built 19 files, 319.8 KiB` |
+| `git status --porcelain` after all of the above | empty |
+
+The last row is the Phase 3 addition: a full run in the clone leaves the working
+tree clean, so the provenance promise survives a test run. Before the
+`RADAR_DATA_DIR` change the migrated backend wrote its cache and SQLite file into
+the snapshot (see `HANDOFF.md`).
+
+## R-17 — CI on the Phase 3 commit
+
+Run [48274663689](https://github.com/aresmaeily2/radar-chart/actions/runs/48274663689)
+at `35f348e`: `backend-tests`, `chart-core-tests`, `web-build-and-test` and
+`governance-gates` all green. An earlier run for `6eac61c` (`48274652616`) was
+cancelled by the newer push rather than failing.
