@@ -29,6 +29,10 @@ jobs:
         run: python -m pytest upstream/shekar-saham/backend/tests
       - name: Product suites
         run: python -m pytest tests
+      - name: Governance gate scanner (runtime defaults, AST and JS scan)
+        run: |
+          python scripts/check_governance.py .
+          python -m pytest tests/governance -q
 
   chart-core:
     name: chart-core-tests
@@ -84,5 +88,6 @@ jobs:
           exit $status
       - name: No governance gate may be opened through an indirection (AST + JS scan)
         run: python scripts/check_governance.py .
-      - name: Prove the gate scanner still detects violations
-        run: python -m pytest tests/governance/test_gate_scanner.py -q
+      - name: Runtime gate defaults are closed
+        run: |
+          python -c "import sys; sys.path.insert(0,'.'); from services.chart_api.governance import Gates; g=Gates.from_env(); print(g.as_dict()); sys.exit(1 if g.violations() else 0)"
