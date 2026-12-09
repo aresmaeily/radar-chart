@@ -7,7 +7,7 @@
 | Field | Value |
 | --- | --- |
 | Branch | `feat/radar-chart-three-phase-build` (fork `aresmaeily2/radar-chart`) |
-| HEAD SHA | `e182c99` (Phase 3 checkpoint) |
+| HEAD SHA | `6eac61c` — the Phase 3 feature commit; later docs-only commits may sit on top |
 | Phase 1 commit | `c0a6ba4` — migration, audit, foundation |
 | Phase 2 commit | `531055b` — chart core and primary UX |
 | Gate hardening | `bfee9fe`, `c6a15cb` — governance scan strengthened, CI job split |
