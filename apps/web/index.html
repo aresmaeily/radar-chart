@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>رادار چارت — RADAR CHART</title>
+<link rel="stylesheet" href="./styles.css" />
+<script src="./vendor/lightweight-charts.standalone.production.js"></script>
+</head>
+<body>
+<div id="app">
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true">▮▮</span>
+      <span class="brand-text">رادار چارت <small>RADAR CHART</small></span>
+    </div>
+
+    <div class="controls">
+      <label class="field">
+        <span>نماد / Symbol</span>
+        <select id="symbol-select"></select>
+      </label>
+
+      <label class="field">
+        <span>تایم‌فریم / Timeframe</span>
+        <select id="timeframe-select"></select>
+      </label>
+
+      <label class="field">
+        <span>نوع چارت / Type</span>
+        <select id="chart-type-select"></select>
+      </label>
+
+      <div class="field">
+        <span>چیدمان / Layout</span>
+        <div id="layout-buttons" class="segmented">
+          <button id="layout-1" type="button" aria-pressed="true">1</button>
+          <button id="layout-2v" type="button" aria-pressed="false">2 ⋮</button>
+          <button id="layout-2h" type="button" aria-pressed="false">2 ⋯</button>
+          <button id="layout-4" type="button" aria-pressed="false">4</button>
+        </div>
+      </div>
+
+      <div class="field">
+        <span>همگام‌سازی / Sync</span>
+        <div class="checks">
+          <label><input id="sync-crosshair" type="checkbox" checked /> کراس‌هیر</label>
+          <label><input id="sync-time-range" type="checkbox" checked /> بازه زمانی</label>
+        </div>
+      </div>
+    </div>
+
+    <div class="actions">
+      <label class="button file-button" id="import-label" for="import-input">وارد کردن CSV</label>
+      <input id="import-input" type="file" accept=".csv,text/csv" hidden />
+      <button id="reset-button" type="button" class="button ghost">بازنشانی</button>
+      <button id="locale-toggle" type="button" class="button ghost">EN</button>
+    </div>
+  </header>
+
+  <div class="subbar">
+    <div id="trust-badge" class="trust-badge synthetic" role="status">داده ساختگی/کاغذی</div>
+    <div id="status-line" class="status-line" aria-live="polite">برای شروع نماد را انتخاب کنید</div>
+    <div class="indicator-controls">
+      <select id="indicator-select" aria-label="اندیکاتور"></select>
+      <button id="indicator-add" type="button" class="button">افزودن اندیکاتور</button>
+      <div id="indicator-list" class="chips"></div>
+    </div>
+  </div>
+
+  <div id="drawing-toolbar" class="drawing-toolbar" role="toolbar" aria-label="ابزارهای ترسیم"></div>
+
+  <main id="chart-grid" class="chart-grid layout-1">
+    <div id="state-overlay" class="state-overlay empty" aria-hidden="false">
+      <div class="state-box">
+        <p id="state-message">برای شروع نماد را انتخاب کنید</p>
+      </div>
+    </div>
+  </main>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+</div>
+<script type="module">
+  import { mountApp } from './src/app.js';
+  import { FixtureAdapter } from './packages/chart-core/src/data/adapter.js';
+
+  const adapters = [new FixtureAdapter({ seed: 20240501, symbols: [
+    { id: 'TEST', name: 'نمونه / Sample' },
+    { id: 'فولاد', name: 'فولاد مبارکه' },
+    { id: 'خودرو', name: 'ایران خودرو' },
+  ] })];
+
+  window.radarApp = mountApp({
+    document,
+    createChart: (container, options) => window.LightweightCharts.createChart(container, options),
+    adapters,
+    storage: window.localStorage,
+  });
+</script>
+</body>
+</html>

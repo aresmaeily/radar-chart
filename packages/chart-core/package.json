@@ -1,0 +1,26 @@
+{
+  "name": "@radar/chart-core",
+  "version": "0.1.0",
+  "description": "Independent chart core: constructions, timeframes, indicators, drawings, workspace, replay",
+  "type": "module",
+  "main": "src/index.js",
+  "exports": {
+    ".": "./src/index.js",
+    "./indicators": "./src/indicators.js",
+    "./constructions": "./src/constructions.js",
+    "./timeframe": "./src/timeframe.js",
+    "./drawings": "./src/drawings.js",
+    "./workspace": "./src/workspace.js",
+    "./replay": "./src/replay.js",
+    "./mtf": "./src/mtf.js",
+    "./trust": "./src/trust.js",
+    "./data": "./src/data/adapter.js",
+    "./packages": "./src/indicator-package.js"
+  },
+  "scripts": {
+    "test": "node --test test/",
+    "test:perf": "node --test test/perf.test.js"
+  },
+  "engines": { "node": ">=20" },
+  "license": "MIT"
+}

@@ -40,7 +40,7 @@ jobs:
           node-version: "20"
       - name: Install
         working-directory: packages/chart-core
-        run: npm ci --no-audit --no-fund
+        run: npm install --no-audit --no-fund --package-lock=false
       - name: Test
         working-directory: packages/chart-core
         run: npm test
@@ -55,7 +55,7 @@ jobs:
           node-version: "20"
       - name: Install
         working-directory: apps/web
-        run: npm ci --no-audit --no-fund
+        run: npm install --no-audit --no-fund --package-lock=false
       - name: Build
         working-directory: apps/web
         run: npm run build

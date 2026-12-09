@@ -83,3 +83,79 @@ Result: 6 passed. The decisive test runs a clean interpreter, builds the chart a
 ## R-07 — Competitor comparison
 
 Not published. TradingView capability claims remain `UNVERIFIED` until Phase 3 re-checks them against current public evidence with URLs and access dates. No superiority claim is made in this document.
+
+## R-05 — Chart-core unit suite (Phase 2)
+
+Command: `cd packages/chart-core && npm test` (Node 20.20.2, `node --test`)
+
+```
+130 tests, 130 passed, 0 failed
+```
+
+Composition: 12 timeframe, 17 constructions, 15 indicators, 5 no-lookahead,
+6 trust, 16 drawings, 14 workspace, 14 replay, 7 MTF, 11 indicator-package,
+8 adapter, 5 performance, 2 public-surface.
+
+Two defects were found by these tests and fixed in source rather than in the
+tests:
+
+1. `directionalMovement` smoothed true range from bar 0 while smoothing DM from
+   bar 1, so `+DI`/`−DI` and the ADX built from them disagreed with the
+   textbook definition on the first computed bar. The reference comparison
+   (`test/indicators.test.js`) caught it.
+2. `volumeBars` and `tickBars` validated tick streams with the OHLC validator
+   and therefore rejected every legitimate tick feed. A separate
+   `validateTicks` now applies.
+
+## R-06 — Web application suite (Phase 2)
+
+Command: `cd apps/web && npm test`
+
+```
+43 tests, 43 passed, 0 failed
+```
+
+Composition: 17 state-machine, 21 wiring/integration (DOM stub + recording chart
+factory), 4 independence, 4 build-integrity (one of which is covered under R-07),
+counted once each.
+
+Honest limitation: there is no browser in this environment, so the browser
+integration is exercised against a stub DOM and a recording chart factory. That
+verifies state transitions, element updates, wiring and generated markup — it
+does not verify pixels, canvas output or the library's own rendering. D05
+remains `PARTIAL` for exactly this reason.
+
+## R-07 — Chart-core performance (Phase 2, PROVISIONAL)
+
+Command: `cd packages/chart-core && npm run test:perf`
+
+120 samples per case, p50 and p95 reported, Node 20.20.2, Linux 6.1.155,
+x86_64, 2 vCPU, 7.8 GiB RAM. Synthetic deterministic series.
+
+| Case | p50 | p95 | max | Provisional budget (p95) |
+| --- | --- | --- | --- | --- |
+| Indicator sweep, 100,000 bars (10 indicators round-robin) | 18.11 ms | 73.45 ms | 123.32 ms | 2500 ms |
+| Aggregate 60,000 one-minute bars to daily | 9.02 ms | 9.37 ms | 23.55 ms | 400 ms |
+| Heikin-Ashi, 100,000 bars | 21.90 ms | 40.07 ms | 43.96 ms | 400 ms |
+| Drawing hit-test, 500 drawings | 0.05 ms | 0.18 ms | 0.47 ms | 50 ms |
+| Workspace save, 4 charts | 0.01 ms | 0.09 ms | 0.24 ms | 20 ms |
+
+These budgets are guard rails against algorithmic regressions, not
+owner-approved acceptance thresholds. The 40,000-bar / 2 s and 1,000-bar /
+100 ms figures from the order are **not** asserted anywhere; they stay
+`PROVISIONAL` under open item `H-03`.
+
+## R-08 — Static build (Phase 2)
+
+Command: `cd apps/web && npm run build`
+
+```
+built 18 files, 295.1 KiB into apps/web/dist
+```
+
+The build copies the app, the chart core and the pinned
+`lightweight-charts` v4.2.0 bundle, rewrites the core import path, and fails if
+any emitted module still references the repository layout, if any relative
+import target is missing, or if a required element disappears from
+`index.html`. A build-integrity test also asserts byte-for-byte repeatability
+across two runs (excluding the manifest timestamp).

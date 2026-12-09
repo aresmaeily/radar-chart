@@ -1,0 +1,294 @@
+/**
+ * UI state machine for RADAR CHART.
+ *
+ * The renderer is a projection of this object. Everything that can be decided
+ * without a DOM — which state the page is in, what the trust badge says, which
+ * indicators are legal for a chart, what the timeframe picker offers — is
+ * decided here, so it can be tested in Node without a browser.
+ *
+ * States are explicit and mutually exclusive:
+ *   idle     nothing requested yet
+ *   loading  a request is in flight; the UI shows a skeleton, never stale data
+ *   ready    bars are present
+ *   empty    the request succeeded and returned zero bars
+ *   error    the request failed; the message is shown verbatim
+ */
+
+import { compute, describe, INDICATOR_CATALOG } from '../../../packages/chart-core/src/indicators.js';
+import { parseTimeframe, timeframeCatalog } from '../../../packages/chart-core/src/timeframe.js';
+import { LAYOUTS } from '../../../packages/chart-core/src/workspace.js';
+import { Trust, TRUST_LABELS_FA, TRUST_LABELS_EN } from '../../../packages/chart-core/src/trust.js';
+
+export const Status = Object.freeze({
+  IDLE: 'idle',
+  LOADING: 'loading',
+  READY: 'ready',
+  EMPTY: 'empty',
+  ERROR: 'error',
+});
+
+export const CHART_TYPES = Object.freeze([
+  'candlestick',
+  'hollow-candles',
+  'ohlc-bars',
+  'line',
+  'area',
+  'heikin-ashi',
+]);
+
+export const LOCALES = Object.freeze({ fa: 'fa', en: 'en' });
+
+function chart(id, overrides = {}) {
+  return {
+    id,
+    symbol: overrides.symbol ?? 'TEST',
+    timeframe: overrides.timeframe ?? '1D',
+    chartType: overrides.chartType ?? 'candlestick',
+    indicators: overrides.indicators ?? [],
+    bars: overrides.bars ?? [],
+    trust: overrides.trust ?? Trust.SYNTHETIC_OR_PAPER,
+    trustLabelFa: overrides.trustLabelFa ?? TRUST_LABELS_FA[Trust.SYNTHETIC_OR_PAPER],
+    trustLabelEn: overrides.trustLabelEn ?? TRUST_LABELS_EN[Trust.SYNTHETIC_OR_PAPER],
+    note: overrides.note ?? '',
+    provenance: overrides.provenance ?? null,
+    verified: overrides.verified ?? false,
+  };
+}
+
+export function initialState({
+  layout = '1',
+  symbols = [{ id: 'TEST', name: 'نمونه / Sample' }],
+  locale = 'fa',
+  sync = { crosshair: true, timeRange: true, symbol: false, timeframe: false },
+} = {}) {
+  if (!(layout in LAYOUTS)) throw new Error(`unsupported layout "${layout}"`);
+  const charts = Array.from({ length: LAYOUTS[layout] }, (_, i) => chart(`chart-${i + 1}`));
+  return {
+    status: Status.IDLE,
+    layout,
+    locale,
+    symbols,
+    symbol: charts[0].symbol,
+    timeframe: charts[0].timeframe,
+    sync,
+    charts,
+    activeChartId: charts[0].id,
+    error: null,
+    lastLoadedAt: null,
+  };
+}
+
+export function chartById(state, id) {
+  return state.charts.find((c) => c.id === id) ?? null;
+}
+
+function withChart(state, id, patch) {
+  return { ...state, charts: state.charts.map((c) => (c.id === id ? { ...c, ...patch } : c)) };
+}
+
+function padCharts(state, count) {
+  const charts = state.charts.slice(0, count);
+  while (charts.length < count) {
+    charts.push(chart(`chart-${charts.length + 1}`, { symbol: state.symbol, timeframe: state.timeframe }));
+  }
+  return charts;
+}
+
+export function reducer(state, action) {
+  switch (action.type) {
+    case 'load/start':
+      return { ...state, status: Status.LOADING, error: null };
+
+    case 'load/success': {
+      const { chartId, series } = action;
+      const empty = !Array.isArray(series.bars) || series.bars.length === 0;
+      const next = withChart(state, chartId, {
+        bars: series.bars,
+        trust: series.trust,
+        trustLabelFa: series.labelFa,
+        trustLabelEn: series.labelEn,
+        note: series.note ?? '',
+        provenance: series.provenance,
+        verified: series.verified,
+      });
+      return {
+        ...next,
+        status: empty ? Status.EMPTY : Status.READY,
+        error: null,
+        lastLoadedAt: action.at ?? null,
+      };
+    }
+
+    case 'load/error':
+      return { ...state, status: Status.ERROR, error: String(action.message ?? 'unknown error') };
+
+    case 'layout/set': {
+      if (!(action.layout in LAYOUTS)) throw new Error(`unsupported layout "${action.layout}"`);
+      const charts = padCharts(state, LAYOUTS[action.layout]);
+      return {
+        ...state,
+        layout: action.layout,
+        charts,
+        activeChartId: charts.some((c) => c.id === state.activeChartId) ? state.activeChartId : charts[0].id,
+      };
+    }
+
+    case 'chart/set-active':
+      if (!chartById(state, action.chartId)) throw new Error(`no chart ${action.chartId}`);
+      return { ...state, activeChartId: action.chartId };
+
+    case 'chart/set-timeframe': {
+      parseTimeframe(action.timeframe); // throws before a bad value reaches the renderer
+      const targets = action.chartId ? [action.chartId] : state.charts.map((c) => c.id);
+      const chartUpdates = Object.fromEntries(targets.map((id) => [id, { timeframe: action.timeframe }]));
+      const charts = state.charts.map((c) => (chartUpdates[c.id] ? { ...c, timeframe: action.timeframe } : c));
+      return { ...state, charts, timeframe: action.timeframe };
+    }
+
+    case 'chart/set-symbol': {
+      const charts = state.charts.map((c) => ({ ...c, symbol: action.symbol }));
+      return { ...state, charts, symbol: action.symbol };
+    }
+
+    case 'chart/set-type': {
+      const targets = action.chartId ? [action.chartId] : [state.activeChartId];
+      const charts = state.charts.map((c) => (targets.includes(c.id) ? { ...c, chartType: action.chartType } : c));
+      return { ...state, charts };
+    }
+
+    case 'indicator/add': {
+      const target = chartById(state, action.chartId ?? state.activeChartId);
+      if (!target) throw new Error('no chart to add an indicator to');
+      if (!INDICATOR_CATALOG.some((i) => i.id === action.indicatorId)) {
+        throw new Error(`unknown indicator "${action.indicatorId}"`);
+      }
+      if (target.indicators.some((i) => i.id === action.indicatorId)) {
+        return state; // idempotent: adding twice is a no-op, not an error
+      }
+      const meta = describe(action.indicatorId);
+      const entry = { id: action.indicatorId, params: { ...meta.params, ...(action.params ?? {}) } };
+      return withChart(state, target.id, { indicators: [...target.indicators, entry] });
+    }
+
+    case 'indicator/remove': {
+      const target = chartById(state, action.chartId ?? state.activeChartId);
+      if (!target) throw new Error('no chart');
+      return withChart(state, target.id, { indicators: target.indicators.filter((i) => i.id !== action.indicatorId) });
+    }
+
+    case 'indicator/set-param': {
+      const target = chartById(state, action.chartId ?? state.activeChartId);
+      if (!target) throw new Error('no chart');
+      const indicators = target.indicators.map((i) =>
+        i.id === action.indicatorId ? { ...i, params: { ...i.params, [action.key]: action.value } } : i,
+      );
+      return withChart(state, target.id, { indicators });
+    }
+
+    case 'workspace/hydrate': {
+      // Rehydrating is explicit: the document is parsed and validated by the
+      // core before it gets here, and only known channels are copied across.
+      const layout = action.layout in LAYOUTS ? action.layout : state.layout;
+      const charts = (action.charts ?? []).map((c) =>
+        chart(c.id, {
+          symbol: c.symbol,
+          timeframe: c.timeframe,
+          chartType: CHART_TYPES.includes(c.chartType) ? c.chartType : 'candlestick',
+          indicators: c.indicators ?? [],
+        }),
+      );
+      const padded = charts.length === LAYOUTS[layout] ? charts : padCharts({ ...state, charts }, LAYOUTS[layout]);
+      return {
+        ...state,
+        layout,
+        charts: padded,
+        activeChartId: padded[0].id,
+        symbol: padded[0].symbol,
+        timeframe: padded[0].timeframe,
+        sync: { ...state.sync, ...(action.sync ?? {}) },
+      };
+    }
+
+    case 'sync/set':
+      return { ...state, sync: { ...state.sync, [action.channel]: Boolean(action.enabled) } };
+
+    case 'locale/set':
+      return { ...state, locale: action.locale === 'en' ? 'en' : 'fa' };
+
+    default:
+      throw new Error(`unknown action "${action.type}"`);
+  }
+}
+
+/** Status line text, in both languages, from the state alone. */
+export function statusMessage(state) {
+  const fa = state.locale === 'fa';
+  switch (state.status) {
+    case Status.IDLE:
+      return fa ? 'برای شروع نماد را انتخاب کنید' : 'Pick a symbol to begin';
+    case Status.LOADING:
+      return fa ? 'در حال بارگذاری داده…' : 'Loading data…';
+    case Status.READY:
+      return fa ? `${chartById(state, state.activeChartId)?.bars.length ?? 0} کندل` : `${chartById(state, state.activeChartId)?.bars.length ?? 0} bars`;
+    case Status.EMPTY:
+      return fa ? 'برای این نماد و تایم‌فریم داده‌ای وجود ندارد' : 'No data for this symbol and timeframe';
+    case Status.ERROR:
+      return fa ? `خطا: ${state.error}` : `Error: ${state.error}`;
+    default:
+      return '';
+  }
+}
+
+export function trustBadge(state, chartId = state.activeChartId) {
+  const target = chartById(state, chartId);
+  if (!target) return null;
+  return {
+    trust: target.trust,
+    label: state.locale === 'fa' ? target.trustLabelFa : target.trustLabelEn,
+    note: target.note,
+    verified: target.verified,
+    tone: target.trust === Trust.HISTORICAL ? 'verified' : target.trust === Trust.USER_IMPORTED ? 'imported' : 'synthetic',
+  };
+}
+
+/** Timeframes the picker offers, flattened and grouped. */
+export function timeframeOptions() {
+  const catalog = timeframeCatalog();
+  return Object.entries(catalog).map(([group, list]) => ({ group, list }));
+}
+
+export function indicatorCatalog() {
+  return INDICATOR_CATALOG.map((i) => ({ id: i.id, name: i.name, nameFa: i.nameFa, pane: i.pane, params: { ...i.params } }));
+}
+
+/**
+ * Compute every indicator a chart has enabled. Returns overlay series and
+ * separate-pane series apart, because the renderer puts them in different panes.
+ */
+export function indicatorPanels(chartModel) {
+  const overlays = [];
+  const panes = [];
+  for (const entry of chartModel.indicators) {
+    const meta = describe(entry.id);
+    const result = compute(entry.id, chartModel.bars, entry.params);
+    for (const [key, series] of Object.entries(result)) {
+      const panel = { indicatorId: entry.id, key, params: { ...entry.params }, series };
+      if (meta.pane === 'overlay') overlays.push(panel);
+      else panes.push(panel);
+    }
+  }
+  return { overlays, panes };
+}
+
+/** Human-readable summary used by the header and by tests. */
+export function describeWorkspace(state) {
+  return {
+    layout: state.layout,
+    charts: state.charts.length,
+    status: state.status,
+    active: state.activeChartId,
+    symbols: [...new Set(state.charts.map((c) => c.symbol))],
+    timeframes: state.charts.map((c) => c.timeframe),
+    trust: state.charts.map((c) => c.trust),
+  };
+}

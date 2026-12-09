@@ -13,7 +13,9 @@ verify:
 	$(PY) scripts/verify_import.py
 
 test: verify
-	$(PY) -m pytest
+	$(PY) -m pytest tests upstream/shekar-saham/backend/tests
+	cd packages/chart-core && npm test
+	cd apps/web && npm test
 
 test-upstream:
 	$(PY) -m pytest upstream/shekar-saham/backend/tests

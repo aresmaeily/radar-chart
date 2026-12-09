@@ -1,0 +1,14 @@
+{
+  "name": "@radar/chart-web",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Standalone RADAR CHART web application: layout, panes, drawings, replay, import",
+  "scripts": {
+    "test": "node --test test/",
+    "build": "node build.mjs",
+    "serve": "npx --yes serve dist"
+  },
+  "engines": { "node": ">=20" },
+  "license": "MIT"
+}

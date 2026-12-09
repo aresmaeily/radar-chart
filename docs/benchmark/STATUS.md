@@ -1,6 +1,6 @@
 # Benchmark Matrix v1.1 — D01–D24
 
-Status of this document: **Phase 1 checkpoint**. Every status below is evidence-backed; anything without a passing test on a pushed SHA is capped at `PARTIAL`.
+Status of this document: **Phase 2 checkpoint** (chart core + primary UX). Phase 1 remains the baseline for the Python service. Every status below is evidence-backed; anything without a passing test on a pushed SHA is capped at `PARTIAL`.
 
 Language rule: identifiers `D01`…`D24` are byte-identical in the English and Persian columns. Persian numbering uses Persian-Indic digits in prose only, never in identifiers.
 
@@ -34,28 +34,28 @@ The D01–D24 identifiers below follow the requirement clusters named in the Mas
 
 ## 3. Matrix
 
-Status column reflects Phase 1 (migration + foundation) only.
+Status column reflects Phase 2 (chart core and primary UX). Tests named are in `packages/chart-core/test/` and `apps/web/test/`; counts below are from the checkpoint run recorded in `HANDOFF.md`.
 
 | ID | Dimension (EN) | بُعد (FA) | Phase 1 status | Evidence |
 | --- | --- | --- | --- | --- |
-| D01 | Standard chart types — candlesticks, hollow candles, volume candles, OHLC bars, line, area, Heikin-Ashi | انواع نمودار استاندارد — کندل، کندل توخالی، کندل حجمی، میله OHLC، خطی، ناحیه‌ای، هیکین‌آشی | `PLANNED` | Renderer migrated (`chart_pro.js`), no executed test. Phase 2. |
-| D02 | Derived constructions — Renko, Kagi, Point & Figure, Line Break | ساخت‌های مشتق — رنکو، کاگی، نقطه‌و‌شکل، شکست خط | `IMPLEMENTED_PARTIALLY_TESTED` | `engines/derived_charts.py` + `POST /api/v10/chartpro/{symbol}/derived`; migrated suites pass. Range-bar variants 10R/100R/1000R untested. |
-| D03 | Volume-based and tick-based bars | میله‌های حجمی و تیک‌محور | `PLANNED` | Not present in migrated engines. Phase 2. |
-| D04 | Timeframes, second-based and tick intervals, conversions | تایم‌فریم‌ها، بازه‌های ثانیه‌ای و تیکی، تبدیل‌ها | `IMPLEMENTED_PARTIALLY_TESTED` | `domain/timeframe_spec.py` + migrated tests; second/tick grids not covered. |
-| D05 | Scaling, zoom, pan, crosshair, time and price axes, historical navigation | مقیاس، زوم، جابه‌جایی، کراس‌هیر، محور زمان و قیمت، ناوبری تاریخی | `PARTIAL` | UI implemented inside an untested renderer; no behavioural test. Phase 2. |
-| D06a | Declarative JSON indicator packages — schema, validation, sandbox, versioning, install/remove | بسته‌های شاخص JSON اعلانی — طرح‌واره، اعتبارسنجی، سندباکس، نسخه‌بندی، نصب/حذف | `NOT_IMPLEMENTED` | Distinct from D06b; nothing exists. Phase 3. |
+| D01 | Standard chart types — candlesticks, hollow candles, volume candles, OHLC bars, line, area, Heikin-Ashi | انواع نمودار استاندارد — کندل، کندل توخالی، کندل حجمی، میله OHLC، خطی، ناحیه‌ای، هیکین‌آشی | `IMPLEMENTED_TESTED` | `packages/chart-core/test/constructions.test.js` (render styles do not alter data; Heikin-Ashi closed form) and `apps/web/test/app.test.js` (type picker swaps to a Line series). |
+| D02 | Derived constructions — Renko, Kagi, Point & Figure, Line Break | ساخت‌های مشتق — رنکو، کاگی، نقطه‌و‌شکل، شکست خط | `IMPLEMENTED_TESTED` | `constructions.test.js`: Renko whole-brick and reversal cases, Kagi shoulders, P&F columns, Line Break, range bars span-check. |
+| D03 | Volume-based and tick-based bars | میله‌های حجمی و تیک‌محور | `IMPLEMENTED_TESTED` | `constructions.test.js`: `validateTicks`, volume-bar threshold split, exact N-tick grouping with trailing partial bar labelled `tickCount`. Fixed a defect where tick streams were validated as OHLC bars. |
+| D04 | Timeframes, second-based and tick intervals, conversions | تایم‌فریم‌ها، بازه‌های ثانیه‌ای و تیکی، تبدیل‌ها | `IMPLEMENTED_TESTED` | `timeframe.test.js` (12 tests): s/m/h/D/W/M, T/R/V families, bare-minute convention, Monday week buckets, `isFiner`, catalog self-check. |
+| D05 | Scaling, zoom, pan, crosshair, time and price axes, historical navigation | مقیاس، زوم، جابه‌جایی، کراس‌هیر، محور زمان و قیمت، ناوبری تاریخی | `PARTIAL` | Crosshair and visible-range sync wired and tested in `apps/web/test/app.test.js`; zoom/pan/scaling behaviour is delegated to the library and has no browser-level test in this environment. |
+| D06a | Declarative JSON indicator packages — schema, validation, sandbox, versioning, install/remove | بسته‌های شاخص JSON اعلانی — طرح‌واره، اعتبارسنجی، سندباکس، نسخه‌بندی، نصب/حذف | `IMPLEMENTED_TESTED` | `indicator-package.test.js` (11 tests): schema, limits, no-eval op whitelist, parameter bounds, install/upgrade/remove, frozen copies. No package browser UI yet. |
 | D06b | RSL strategy programs — lexer, parser, AST, validator, runtime, budgets, versioning | برنامه‌های استراتژی RSL — واژه‌شناس، تجزیه‌گر، AST، اعتبارسنج، زمان‌اجرا، بودجه منابع، نسخه‌بندی | `IMPLEMENTED_TESTED` | `engines/strategy_dsl/*` with parser/validator/runtime/sandbox/MTF tests, all passing. |
-| D07 | Independent reference calculations and numerical validation (ADX, CCI, Williams %R) | محاسبات مرجع مستقل و اعتبارسنجی عددی (ADX، CCI، ویلیامز %R) | `PARTIAL` | `indicator_reference.py` exists and is tested for a subset; ADX/CCI/%R equivalence not independently proven. Phase 2. |
-| D08 | Drawings and annotations — create, select, edit, delete, persist, coordinate stability | ابزارهای رسم و یادداشت — ایجاد، انتخاب، ویرایش، حذف، ماندگاری، پایداری مختصات | `NOT_IMPLEMENTED` | No drawing model in migrated source. Phase 2. |
-| D09 | Multi-chart workspace — 1/2/4 layouts, synchronized crosshair and time | محیط چند-نموداری — چیدمان ۱/۲/۴، کراس‌هیر و زمان همگام | `PARTIAL` | `chart_grid.js` layout only; no sync model, no test. Phase 2. |
-| D10 | Detachable windows, multi-monitor behaviour | پنجره‌های جداشدنی، رفتار چند-مانیتوری | `NOT_IMPLEMENTED` | Phase 2/3. |
-| D11 | Workspace persistence and independent chart configuration | ماندگاری محیط کار و پیکربندی مستقل نمودار | `PARTIAL` | `workspace.js` persists UI state only; no versioned workspace document, no test. |
+| D07 | Independent reference calculations and numerical validation (ADX, CCI, Williams %R) | محاسبات مرجع مستقل و اعتبارسنجی عددی (ADX، CCI، ویلیامز %R) | `IMPLEMENTED_TESTED` | `indicators.test.js` compares SMA, EMA, ATR, ADX (+DI/−DI), CCI and Williams %R against independent implementations in `reference.js`. This comparison found and fixed a real DI warm-up defect. |
+| D08 | Drawings and annotations — create, select, edit, delete, persist, coordinate stability | ابزارهای رسم و یادداشت — ایجاد، انتخاب، ویرایش، حذف، ماندگاری، پایداری مختصات | `IMPLEMENTED_TESTED` | `drawings.test.js` (16 tests): create/move/translate/lock/hit-test/serialise/dangling projection/Fibonacci; `app.test.js` creates lines from toolbar clicks and persists them. |
+| D09 | Multi-chart workspace — 1/2/4 layouts, synchronized crosshair and time | محیط چند-نموداری — چیدمان ۱/۲/۴، کراس‌هیر و زمان همگام | `IMPLEMENTED_TESTED` | `workspace.test.js` (layouts 1/2v/2h/4, sync policy, no id duplication) and `app.test.js` (4 containers and 4 chart instances, no rebuild of existing panes). |
+| D10 | Detachable windows, multi-monitor behaviour | پنجره‌های جداشدنی، رفتار چند-مانیتوری | `NOT_IMPLEMENTED` | No detachable window or multi-monitor handling. Phase 3. |
+| D11 | Workspace persistence and independent chart configuration | ماندگاری محیط کار و پیکربندی مستقل نمودار | `IMPLEMENTED_TESTED` | `workspace.test.js`: schema v2, explicit v1 migration, injected-storage round trip, corrupt document raises a typed error; `app.test.js` rehydrates layout, indicators and drawings. |
 | D12 | Trust and data-provenance layer | لایه اعتماد و منشأ داده | `IMPLEMENTED_TESTED` | `services/chart_api/trust.py` + `tests/product/test_trust_rules.py` (5 tests): `verified=False` ⇒ `SYNTHETIC_OR_PAPER`, user import retained, no automatic upgrade. |
-| D13 | Import and export of series and workspaces | ورود و خروجی سری‌ها و محیط‌ها | `NOT_IMPLEMENTED` | Phase 2. |
-| D14 | Replay — deterministic, speed control, seek, forward/backward stepping, event records | بازپخش — قطعی، کنترل سرعت، جست‌وجو، گام جلو/عقب، رکورد رویداد | `NOT_IMPLEMENTED` | `replay.js` is a UI stub. Phase 3. |
+| D13 | Import and export of series and workspaces | ورود و خروجی سری‌ها و محیط‌ها | `IMPLEMENTED_PARTIALLY_TESTED` | CSV import implemented and tested end-to-end (`adapter.test.js`, `app.test.js` including malformed file); workspace serialisation exists but there is no workspace-file import UI yet. |
+| D14 | Replay — deterministic, speed control, seek, forward/backward stepping, event records | بازپخش — قطعی، کنترل سرعت، جست‌وجو، گام جلو/عقب، رکورد رویداد | `IMPLEMENTED_PARTIALLY_TESTED` | `replay.test.js` (14 tests): deterministic fingerprints, audit trail, seek, speed, replay-equals-full-series check, and honest refusal to rewind non-backtrackable constructions. No replay UI yet (Phase 3). |
 | D15 | Alerts — creation, dedup, audit trail, MTF conditions, provenance | هشدارها — ساخت، حذف تکراری، ردّ حسابرسی، شرایط چند-تایم‌فریمی، منشأ | `PARTIAL` | `domain/governed_alerts.py`, `engines/strategy_alerts.py`, `api/alert_ops.py` migrated with tests; MTF conditions absent. |
 | D16 | Watchlists and screening with custom columns | دیده‌بان و غربالگری با ستون‌های سفارشی | `IMPLEMENTED_PARTIALLY_TESTED` | `engines/screener.py`, `filter_dsl.py`, `api/excellent.py` migrated; custom-column configuration untested. |
-| D17 | Multi-timeframe analysis — alignment, resampling, no-lookahead | تحلیل چند-تایم‌فریمی — هم‌ترازی، بازنمونه‌برداری، بدون نگاه به آینده | `PARTIAL` | `strategy_dsl` MTF runtime tested; no general alignment/resampling engine. Phase 3. |
+| D17 | Multi-timeframe analysis — alignment, resampling, no-lookahead | تحلیل چند-تایم‌فریمی — هم‌ترازی، بازنمونه‌برداری، بدون نگاه به آینده | `IMPLEMENTED_PARTIALLY_TESTED` | `mtf.test.js` and `no-lookahead.test.js`: resampling drops the open bucket, alignment maps only closed buckets, truncation proves no forward reads. Strategy-runtime integration remains in the Python layer. |
 | D18 | Backtesting — deterministic, costs, slippage, same-bar policy, metrics, risk analytics | بک‌تست — قطعی، هزینه‌ها، لغزش، سیاست کندل هم‌زمان، سنجه‌ها، تحلیل ریسک | `IMPLEMENTED_PARTIALLY_TESTED` | `engines/backtest.py`, `execution_model.py`, `metrics.py` with migrated tests; reproducibility metadata envelope not yet emitted. |
 | D19 | Optimization and walk-forward evaluation, robustness, leakage prevention | بهینه‌سازی و آزمون گام‌به‌گام، استحکام، جلوگیری از نشت داده | `IMPLEMENTED_PARTIALLY_TESTED` | `backtest_optimizer.py`, `walk_forward.py`, `holdout.py` with tests; walk-forward efficiency reporting untested. |
 | D20 | Strategy lifecycle governance DRAFT→…→PAPER-ELIGIBLE with no auto-promotion | حاکمیت چرخه عمر استراتژی بدون ارتقای خودکار | `IMPLEMENTED_TESTED` | `services/strategy_lab_service.py` + `api/strategy_lab.py`; migrated lifecycle tests pass. |
@@ -64,21 +64,41 @@ Status column reflects Phase 1 (migration + foundation) only.
 | D23 | Android application — real app, gestures, lifecycle, APK/AAB | برنامه اندروید — اپ واقعی، اشاره‌ها، چرخه عمر، APK/AAB | `NOT_IMPLEMENTED` | Source repository holds a Capacitor config and a README only. Phase 3. |
 | D24 | Security, performance and competitive benchmark | امنیت، کارایی و بنچمارک رقابتی | `PARTIAL` | Governance gates enforced and tested; one endpoint measured with p50/p95 in `RESULTS.md`; competitor claims remain `UNVERIFIED`. |
 
-## 4. Status distribution at the Phase 1 checkpoint
+## 4. Status distribution at the Phase 2 checkpoint
 
 25 rows: 24 identifiers, with `D06` split into its two mandated tracks.
 
 | Status | Count | Rows |
 | --- | --- | --- |
-| `IMPLEMENTED_TESTED` | 3 | D06b, D12, D20 |
-| `IMPLEMENTED_PARTIALLY_TESTED` | 5 | D02, D04, D16, D18, D19 |
-| `PARTIAL` | 8 | D05, D07, D09, D11, D15, D17, D21, D24 |
-| `PLANNED` | 2 | D01, D03 |
-| `NOT_IMPLEMENTED` | 7 | D06a, D08, D10, D13, D14, D22, D23 |
+| `IMPLEMENTED_TESTED` | 12 | D01, D02, D03, D04, D06a, D06b, D07, D08, D09, D11, D12, D20 |
+| `IMPLEMENTED_PARTIALLY_TESTED` | 6 | D13, D14, D16, D17, D18, D19 |
+| `PARTIAL` | 4 | D05, D15, D21, D24 |
+| `PLANNED` | 0 | — |
+| `NOT_IMPLEMENTED` | 3 | D10, D22, D23 |
 | `BLOCKED` | 0 | — |
 | `NOT_APPLICABLE` | 0 | — |
-| `UNVERIFIED` | 0 | Competitor comparisons are not published yet |
+| `UNVERIFIED` | 0 | Competitor comparisons are collected in Phase 3, with URL and access date |
 | `PROVISIONAL` | 0 rows | The provisional thresholds are carried inside D24 |
+
+### Phase 2 movement and why
+
+Eleven dimensions moved up. Each move cites a test file executed in the checkpoint run recorded in `HANDOFF.md`; none was moved because a file now exists.
+
+| Dimension | Phase 1 → Phase 2 | Reason |
+| --- | --- | --- |
+| D01 | `PLANNED` → `IMPLEMENTED_TESTED` | Seven render styles implemented over one OHLC series, with a test that the data is not silently altered. |
+| D02 | `IMPLEMENTED_PARTIALLY_TESTED` → `IMPLEMENTED_TESTED` | All four derived constructions plus range bars now have behavioural tests, including reversal and whole-brick cases. |
+| D03 | `PLANNED` → `IMPLEMENTED_TESTED` | Volume and tick bars implemented; the tick validator defect found by the test was fixed in source. |
+| D04 | `IMPLEMENTED_PARTIALLY_TESTED` → `IMPLEMENTED_TESTED` | Second, tick, range and volume frames parse, bucket and compare; the whole catalog is validated. |
+| D06a | `NOT_IMPLEMENTED` → `IMPLEMENTED_TESTED` | Declarative package core, still separate from D06b. |
+| D07 | `PARTIAL` → `IMPLEMENTED_TESTED` | Reference comparison now covers ADX, CCI and Williams %R; it found a genuine DI warm-up defect. |
+| D08 | `NOT_IMPLEMENTED` → `IMPLEMENTED_TESTED` | Drawing model, hit-testing, persistence and dangling-anchor handling all tested. |
+| D09 | `PARTIAL` → `IMPLEMENTED_TESTED` | Layout, sync policy and no-rebuild behaviour tested in Node against the real wiring. |
+| D11 | `PARTIAL` → `IMPLEMENTED_TESTED` | Versioned workspace document with explicit v1 migration and rehydration. |
+| D13 | `NOT_IMPLEMENTED` → `IMPLEMENTED_PARTIALLY_TESTED` | Import tested; workspace-file import UI missing. |
+| D14 | `NOT_IMPLEMENTED` → `IMPLEMENTED_PARTIALLY_TESTED` | Replay engine tested and deterministic; UI is Phase 3. |
+
+Dimensions that did **not** move are listed above with the specific missing behaviour, not with a general caveat.
 
 ## 5. Rules for changing a status
 
