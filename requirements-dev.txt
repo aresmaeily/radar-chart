@@ -1,0 +1,5 @@
+# Chart product test/build dependencies. Runtime deps mirror the migrated
+# snapshot's pinned requirements file so tests and service share one lockstep set.
+-r upstream/shekar-saham/backend/requirements.txt
+pytest>=9.0.3
+pytest-asyncio>=0.26.0

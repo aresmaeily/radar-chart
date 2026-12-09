@@ -1,0 +1,74 @@
+"""Test harness for the independent chart product.
+
+The migrated upstream tests were written against the website shell module
+``app.main``. This product does not ship that module, and it must not: importing
+it would drag in authentication, the scheduler and the AI-2 seams.
+
+Instead of editing the verbatim upstream tests, this conftest installs an
+explicit compatibility binding: ``app.main.app`` resolves to the independent
+chart application. That keeps the imported tests byte-identical while making
+them exercise the standalone service, which is the point of the migration.
+"""
+
+from __future__ import annotations
+
+import os
+import sys
+import types
+from pathlib import Path
+
+REPO_ROOT = Path(__file__).resolve().parent
+UPSTREAM_BACKEND = REPO_ROOT / "upstream" / "shekar-saham" / "backend"
+
+for path in (REPO_ROOT, UPSTREAM_BACKEND):
+    if str(path) not in sys.path:
+        sys.path.insert(0, str(path))
+
+
+def _install_app_main_shim() -> None:
+    if "app.main" in sys.modules:
+        return
+    import app as upstream_pkg  # the migrated package
+
+    resolved = Path(getattr(upstream_pkg, "__file__", "")).resolve()
+    if UPSTREAM_BACKEND.resolve() not in resolved.parents:
+        raise RuntimeError(f"'app' package resolved outside the migrated snapshot: {resolved}")
+
+    from services.chart_api.app import app as chart_app
+
+    shim = types.ModuleType("app.main")
+    shim.app = chart_app
+    shim.create_app = lambda: chart_app
+    sys.modules["app.main"] = shim
+    setattr(upstream_pkg, "main", shim)
+
+
+_install_app_main_shim()
+
+# The migrated tests address a few artefacts with repository-relative paths
+# (``app/engines/...``). They were authored to run from the backend directory,
+# so the harness reproduces that working directory rather than rewriting them.
+os.chdir(UPSTREAM_BACKEND)
+
+# Two migrated tests target website-shell endpoints (``/api/analyze`` and
+# ``/api/fundamental``) that live in ``app.api.routes``. That module is excluded
+# from this product by policy, so the endpoints genuinely do not exist here.
+# They are skipped — never deleted or edited — and the chart-side equivalent
+# trust propagation is covered by services/chart_api/tests/test_trust_rules.py.
+WEBSITE_ONLY_TESTS = {
+    "test_data_trust_hardening.py::test_api_propagates_data_trust_and_no_false_live",
+    "test_data_trust_hardening.py::test_fundamental_output_labels_synthetic",
+}
+
+
+def pytest_collection_modifyitems(config, items):
+    import pytest
+
+    for item in items:
+        for marker in WEBSITE_ONLY_TESTS:
+            if item.nodeid.endswith(marker):
+                item.add_marker(
+                    pytest.mark.skip(
+                        reason="website-only endpoint /api/analyze|/api/fundamental is not part of the chart product"
+                    )
+                )

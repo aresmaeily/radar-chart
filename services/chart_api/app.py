@@ -1,0 +1,165 @@
+"""Independent RADAR CHART HTTP service.
+
+This application mounts only the chart-facing routers. It does not import the
+website shell (``app.main``), authentication, the scheduler, AI-2 generation or
+multi-agent runtimes, so the chart workflows keep working when the website is
+absent.
+
+The routers themselves are the migrated implementations. No chart maths is
+rewritten here; this module only wires transport, governance and health.
+"""
+
+from __future__ import annotations
+
+import os
+import sys
+import time
+import uuid
+from pathlib import Path
+
+from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+
+from .governance import Gates, assert_safe
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+UPSTREAM_BACKEND = REPO_ROOT / "upstream" / "shekar-saham" / "backend"
+
+
+def _ensure_upstream_importable() -> None:
+    """Import the migrated snapshot as the reference engine package."""
+    path = str(UPSTREAM_BACKEND)
+    if path not in sys.path:
+        sys.path.insert(0, path)
+
+
+# Every router below comes from the migrated snapshot. The list is explicit on
+# purpose: an audit test asserts that no website-only module can appear here.
+CHART_ROUTERS: tuple[tuple[str, str], ...] = (
+    ("app.api.chart", "router"),
+    ("app.api.chart_pro", "router"),
+    ("app.api.indicator_api", "router"),
+    ("app.api.user_indicator_api", "router"),
+    ("app.api.strategy_lab", "router"),
+    ("app.api.analyst_api", "router"),
+    ("app.api.data_quality_api", "router"),
+    ("app.api.alert_ops", "router"),
+    ("app.api.analytics", "router"),
+    ("app.api.excellent", "router"),
+)
+
+FORBIDDEN_MODULES = (
+    "app.main",
+    "app.api.routes",
+    "app.api.auth",
+    "app.api.scheduler_api",
+    "app.api.ai2_generation_api",
+    "app.api.ai_ma_api",
+    "app.api.product_loops_api",
+    "app.services.internal_scheduler",
+    "app.services.multi_agent_runtime",
+)
+
+
+def create_app(include_routers: bool = True) -> FastAPI:
+    _ensure_upstream_importable()
+    gates = assert_safe(Gates.from_env())
+
+    app = FastAPI(
+        title="RADAR CHART API",
+        version="1.0.0",
+        description="Independent chart API — migrated engines, synthetic/paper data only",
+        docs_url="/docs",
+        redoc_url=None,
+        openapi_url="/openapi.json",
+    )
+    app.state.gates = gates
+
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=[o for o in os.getenv("CHART_CORS_ORIGINS", "http://localhost:5173").split(",") if o],
+        allow_credentials=False,
+        allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+        allow_headers=["X-Request-ID", "Content-Type"],
+        max_age=600,
+    )
+
+    @app.middleware("http")
+    async def request_id_middleware(request: Request, call_next):
+        rid = request.headers.get("X-Request-ID") or uuid.uuid4().hex[:12]
+        request.state.request_id = rid
+        response = await call_next(request)
+        response.headers["X-Request-ID"] = rid
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        response.headers["Referrer-Policy"] = "no-referrer"
+        response.headers["X-RADAR-Gates"] = (
+            f"ai2={int(gates.ai2_enabled)};sched={int(gates.scheduler_enabled)};"
+            f"live={int(gates.live_market_data)};broker={int(gates.broker_orders)}"
+        )
+        return response
+
+    @app.exception_handler(RequestValidationError)
+    async def validation_error_handler(request: Request, exc: RequestValidationError):
+        safe = [
+            {
+                "loc": [str(x) for x in err.get("loc", ())],
+                "msg": err.get("msg", "invalid input"),
+                "type": err.get("type", "validation"),
+            }
+            for err in exc.errors()
+        ]
+        return JSONResponse(status_code=422, content={"detail": safe})
+
+    @app.exception_handler(Exception)
+    async def unhandled_error_handler(request: Request, exc: Exception):
+        err_id = uuid.uuid4().hex[:8]
+        return JSONResponse(
+            status_code=500,
+            content={"detail": "internal error", "request_id": err_id},
+            headers={"X-Request-ID": getattr(request.state, "request_id", err_id)},
+        )
+
+    started = time.time()
+
+    @app.get("/health", tags=["ops"])
+    async def health() -> dict:
+        return {
+            "status": "ok",
+            "product": "radar-chart",
+            "version": "1.0.0",
+            "uptime_seconds": round(time.time() - started, 3),
+            "gates": gates.as_dict(),
+            "data_class": "SYNTHETIC_OR_PAPER",
+            "website_required": False,
+        }
+
+    @app.get("/governance", tags=["ops"])
+    async def governance() -> dict:
+        return {
+            "gates": gates.as_dict(),
+            "violations": gates.violations(),
+            "trust_rules": {
+                "verified_false_implies": "SYNTHETIC_OR_PAPER",
+                "user_import_retains": "USER_IMPORTED",
+                "verified_provider_history_may_retain": "HISTORICAL",
+                "automatic_upgrade": False,
+            },
+            "forbidden_modules": list(FORBIDDEN_MODULES),
+        }
+
+    if include_routers:
+        import importlib
+
+        for module_name, attr in CHART_ROUTERS:
+            module = importlib.import_module(module_name)
+            app.include_router(getattr(module, attr))
+
+    return app
+
+
+app = create_app()
+
+
+__all__ = ["app", "create_app", "CHART_ROUTERS", "FORBIDDEN_MODULES"]

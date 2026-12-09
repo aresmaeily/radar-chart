@@ -1,0 +1,42 @@
+{
+  "name": "radar-bourse-desktop",
+  "version": "3.0.0",
+  "description": "رادار بورس - نسخه دسکتاپ ویندوز - بهتر از فراز",
+  "main": "main.js",
+  "author": "RADAR BOURSE Team",
+  "license": "MIT",
+  "scripts": {
+    "start": "electron .",
+    "build": "electron-builder --win --x64",
+    "build:all": "electron-builder --win --mac --linux"
+  },
+  "dependencies": {},
+  "devDependencies": {
+    "electron": "^28.0.0",
+    "electron-builder": "^24.0.0"
+  },
+  "build": {
+    "appId": "com.radarbourse.desktop",
+    "productName": "رادار بورس",
+    "files": [
+      "main.js",
+      "backend_service.js"
+    ],
+    "extraResources": [
+      {
+        "from": "resources/",
+        "to": ".",
+        "filter": [
+          "**/*"
+        ]
+      }
+    ],
+    "win": {
+      "target": "nsis",
+      "icon": "icon.ico"
+    },
+    "directories": {
+      "output": "dist"
+    }
+  }
+}

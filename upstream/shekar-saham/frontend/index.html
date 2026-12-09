@@ -1,0 +1,1697 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>رادار بورس v3.0 | تابلوخوانی هوشمند</title>
+  <meta name="description" content="رادار بورس — لایو WebSocket، تلگرام، بک‌تست، اختیار معامله" />
+  <link rel="icon" href="/static/favicon.svg" type="image/svg+xml" />
+  <link rel="manifest" href="/static/manifest.json" />
+  <link rel="stylesheet" href="/static/css/tokens.css" />
+  <link rel="stylesheet" href="/static/css/app.css" />
+  <link rel="stylesheet" href="/static/css/symbol.css" />
+  <link rel="stylesheet" href="/static/css/chart_pro.css" />
+</head>
+<body>
+<svg xmlns="http://www.w3.org/2000/svg" style="display:none" aria-hidden="true">
+  <defs>
+    <symbol id="i-logo" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4.5"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3"/><circle cx="12" cy="12" r="1.4" fill="currentColor" stroke="none"/><path d="M12 12L18.5 5.5" stroke-width="1.2"/></symbol>
+    <symbol id="i-flag" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 21V4"/><path d="M5 4c4-2 7 2 11 0v8c-4 2-7-2-11 0"/></symbol>
+    <symbol id="i-crosshair" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="7"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/><circle cx="12" cy="12" r="1.2" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-logout" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h4a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1h-4"/><path d="M10 8l-4 4 4 4M6 12h10"/></symbol>
+    <symbol id="i-live" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="2" fill="currentColor" stroke="none"/><path d="M7.5 7.5a6.4 6.4 0 0 0 0 9M16.5 7.5a6.4 6.4 0 0 1 0 9M4.6 4.6a10.5 10.5 0 0 0 0 14.8M19.4 4.6a10.5 10.5 0 0 1 0 14.8"/></symbol>
+    <symbol id="i-chart-down" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5l6 6 4-4 8 8"/><path d="M21 10v5h-5"/></symbol>
+    <symbol id="i-ticket" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v2a2 2 0 0 0 0 4v2a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-2a2 2 0 0 0 0-4Z"/><path d="M13 6v2M13 11v2M13 16v2"/></symbol>
+    <symbol id="i-mail" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></symbol>
+    <symbol id="i-map" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2Z"/><path d="M9 4v14M15 6v14"/></symbol>
+    <symbol id="i-flask" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10 3v6L4.5 18a2 2 0 0 0 1.7 3h11.6a2 2 0 0 0 1.7-3L14 9V3"/><path d="M8 3h8M7.5 14h9"/></symbol>
+    <symbol id="i-nodes" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="6" cy="6" r="2.2"/><circle cx="18" cy="6" r="2.2"/><circle cx="12" cy="18" r="2.2"/><path d="M7.8 7.5 10.5 16M16.2 7.5 13.5 16M8.2 6h7.6"/></symbol>
+    <symbol id="i-bars" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 20V10M10 20V4M16 20v-8M21 20H3"/></symbol>
+    <symbol id="i-gem" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M7 4h10l4 5-9 11L3 9l4-5Z"/><path d="M3 9h18M12 20 8.5 9l2-5M12 20l3.5-11-2-5"/></symbol>
+    <symbol id="i-bolt" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M13 2 4.5 13.5H11L9.5 22 19 10h-6.5L13 2Z"/></symbol>
+    <symbol id="i-board" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M12 10v10"/></symbol>
+    <symbol id="i-flame" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3c1 3-2.5 4.5-2.5 8a4.5 4.5 0 0 0 9 .3C18.5 8 15 7 15 3c2 1 5 4.5 5 9a8 8 0 1 1-16 0c0-4 3-8 8-9Z"/></symbol>
+    <symbol id="i-dice" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="4" width="16" height="16" rx="3"/><circle cx="9" cy="9" r="1.2" fill="currentColor" stroke="none"/><circle cx="15" cy="15" r="1.2" fill="currentColor" stroke="none"/><circle cx="15" cy="9" r="1.2" fill="currentColor" stroke="none"/><circle cx="9" cy="15" r="1.2" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-factory" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21V9l6 4V9l6 4V9l6 4v8H3Z"/><path d="M7 17h2M13 17h2M18 17h1"/></symbol>
+    <symbol id="i-briefcase" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2M3 12h18"/></symbol>
+    <symbol id="i-bell" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 9a6 6 0 1 0-12 0c0 6-2 7-2 7h16s-2-1-2-7"/><path d="M10 20a2.2 2.2 0 0 0 4 0"/></symbol>
+    <symbol id="i-gear" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 0 0-.1-1.2l2-1.5-2-3.5-2.4 1a7 7 0 0 0-2-1.2L14 3h-4l-.5 2.6a7 7 0 0 0-2 1.2l-2.4-1-2 3.5 2 1.5A7 7 0 0 0 5 12c0 .4 0 .8.1 1.2l-2 1.5 2 3.5 2.4-1a7 7 0 0 0 2 1.2L10 21h4l.5-2.6a7 7 0 0 0 2-1.2l2.4 1 2-3.5-2-1.5c.06-.4.1-.8.1-1.2Z"/></symbol>
+    <symbol id="i-eye" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></symbol>
+    <symbol id="i-fx" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h13M14 4.5 17.5 8 14 11.5M20 16H7M10 12.5 6.5 16l3.5 3.5"/></symbol>
+    <symbol id="i-candle" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M7 4v3M7 17v3M5 7h4v10H5zM17 3v4M17 15v4M15 7h4v8h-4z"/></symbol>
+    <symbol id="i-beaker" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h6l-1 8a8 8 0 0 0 2 6l1 2H6a4 4 0 0 1-4-4l2-12Z"/><path d="M14 4h7l-2 12a4 4 0 0 1-4 3"/></symbol>
+    <symbol id="i-layers-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 9 5-9 5-9-5 9-5Z"/><path d="m3 13 9 5 9-5"/><path d="m9.5 13.5 2 2 3.5-3.5"/></symbol>
+    <symbol id="i-ff" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.5v13l8-6.5-8-6.5ZM13 5.5v13l8-6.5-8-6.5Z"/></symbol>
+    <symbol id="i-scan" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2"/><circle cx="12" cy="12" r="3"/><path d="M4 12h3M17 12h3"/></symbol>
+    <symbol id="i-loop" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9a8 8 0 0 1 14-3l2 2M20 15a8 8 0 0 1-14 3l-2-2"/><path d="M20 4v4h-4M4 20v-4h4"/></symbol>
+    <symbol id="i-robot" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="5" y="8" width="14" height="11" rx="2.5"/><path d="M12 8V4M9 4h6"/><circle cx="9.5" cy="13" r="1.2" fill="currentColor" stroke="none"/><circle cx="14.5" cy="13" r="1.2" fill="currentColor" stroke="none"/><path d="M9.5 16.5h5"/></symbol>
+    <symbol id="i-spark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3Z"/><path d="M19 16l.9 2.1L22 19l-2.1.9L19 22l-.9-2.1L16 19l2.1-.9L19 16Z"/></symbol>
+    <symbol id="i-book" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19a2 2 0 0 1 2-2h14"/><path d="M6 3h14v18H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z"/></symbol>
+    <symbol id="i-gauge" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 14a8 8 0 1 1 16 0"/><path d="M12 14 15.5 9.5"/><path d="M2.5 19h19"/></symbol>
+    <symbol id="i-chart-up" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 19l6-6 4 4 8-8"/><path d="M21 14V9h-5"/></symbol>
+    <symbol id="i-radar" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4.5"/><path d="M12 12 17 7"/><circle cx="12" cy="12" r="1.2" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-chev-down" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></symbol>
+  </defs>
+</svg>
+
+  <div class="bg-grid"></div>
+  <div class="bg-glow"></div>
+
+  <!-- v1.5: صفحه قفل حالت خصوصی (فقط مالک) -->
+  <div id="authLock" class="auth-lock hidden">
+    <div class="auth-card">
+      <div class="auth-logo">🔒</div>
+      <h2>رادار بورس — حالت خصوصی</h2>
+      <p class="muted">این داشبورد فقط برای مالک فعال است. برای مشاهده خروجی‌ها رمز را وارد کنید.</p>
+      <form id="authForm" autocomplete="off">
+        <input id="authPassword" class="text-input" type="password" placeholder="رمز مالک…" required autofocus />
+        <button class="btn primary" id="authBtn" type="submit">ورود</button>
+      </form>
+      <p class="muted" id="authMsg"></p>
+    </div>
+  </div>
+
+  <!-- P0-1: Trust level banner - برجسته و غیرقابل نادیده گرفتن -->
+  <div id="trustBanner" class="trust-banner hidden">
+    <span id="trustBannerIcon">⚠️</span>
+    <span id="trustBannerText">در حال بررسی سطح اعتماد داده...</span>
+  </div>
+
+  <header class="topbar">
+    <div class="brand">
+      <div class="logo" aria-hidden="true"><svg><use href="#i-logo"/></svg></div>
+      <div>
+        <h1>رادار بورس <span class="ver">v3.0.0</span></h1>
+        <p class="tagline">لایو · تلگرام · بک‌تست · اختیار</p>
+      </div>
+    </div>
+    <div class="top-actions">
+      <div class="source-pill" id="sourcePill" title="منبع داده">
+        <span class="dot"></span>
+        <span id="sourceText">در حال اتصال…</span>
+      </div>
+      <div class="source-pill" id="wsPill" title="WebSocket">
+        <span class="dot"></span>
+        <span id="wsText">WS…</span>
+      </div>
+      <div class="source-pill mock" id="trustPill" title="سطح اعتماد داده">
+        <span class="dot"></span>
+        <span id="trustText">trust…</span>
+      </div>
+      <button class="btn ghost" id="paletteBtn" title="پالت فرمان (Ctrl+K) — ناوبری و ابزارها، فقط با انتخاب صریح کاربر">⌘ فرمان</button>
+      <button class="btn ghost" id="btnTheme" title="تغییر تم صفحه 🌓">🌓</button>
+      <button class="btn ghost" id="btnLogout" title="خروج از حالت خصوصی" style="display:none">🚪 خروج</button>
+      <button class="btn ghost" id="btnRefresh" title="به‌روزرسانی">
+        <span class="icon">↻</span> بروزرسانی
+      </button>
+      <button class="btn primary" id="btnAuto" data-on="1">
+        <span class="icon">●</span> خودکار
+      </button>
+    </div>
+  </header>
+
+  <nav class="tabs" id="mainTabs" aria-label="ناوبری اصلی">
+<div class="nav-groups">
+    <div class="nav-group" data-group="g-market">
+      <button type="button" class="nav-group-btn" aria-expanded="false" aria-haspopup="true"><svg class="ic" aria-hidden="true"><use href="#i-gauge"/></svg>بازار و دیده‌بانی<svg class="chev" aria-hidden="true"><use href="#i-chev-down"/></svg></button>
+      <div class="nav-group-menu" role="group" aria-label="بازار و دیده‌بانی">
+        <button type="button" class="tab active" data-tab="final"><svg class="ic" aria-hidden="true"><use href="#i-flag"/></svg>جمع‌بندی نهایی</button>
+        <button type="button" class="tab" data-tab="watch"><svg class="ic" aria-hidden="true"><use href="#i-eye"/></svg>دیده‌بان</button>
+        <button type="button" class="tab" data-tab="tablo"><svg class="ic" aria-hidden="true"><use href="#i-board"/></svg>تابلو کستیک</button>
+        <button type="button" class="tab" data-tab="hot"><svg class="ic" aria-hidden="true"><use href="#i-flame"/></svg>پول داغ</button>
+        <button type="button" class="tab" data-tab="map"><svg class="ic" aria-hidden="true"><use href="#i-map"/></svg>نقشه بازار</button>
+        <button type="button" class="tab" data-tab="big"><svg class="ic" aria-hidden="true"><use href="#i-bolt"/></svg>تحرکات بزرگان</button>
+        <button type="button" class="tab" data-tab="game"><svg class="ic" aria-hidden="true"><use href="#i-dice"/></svg>بازی بازار</button>
+        <button type="button" class="tab" data-tab="live"><svg class="ic" aria-hidden="true"><use href="#i-live"/></svg>لایو</button>
+      </div>
+    </div>
+    <div class="nav-group" data-group="g-analysis">
+      <button type="button" class="nav-group-btn" aria-expanded="false" aria-haspopup="true"><svg class="ic" aria-hidden="true"><use href="#i-chart-up"/></svg>تحلیل و ارزش<svg class="chev" aria-hidden="true"><use href="#i-chev-down"/></svg></button>
+      <div class="nav-group-menu" role="group" aria-label="تحلیل و ارزش">
+        <button type="button" class="tab" data-tab="chartpro"><svg class="ic" aria-hidden="true"><use href="#i-candle"/></svg>چارت حرفه‌ای</button>
+        <button type="button" class="tab" data-tab="fund"><svg class="ic" aria-hidden="true"><use href="#i-bars"/></svg>بنیادی</button>
+        <button type="button" class="tab" data-tab="value"><svg class="ic" aria-hidden="true"><use href="#i-gem"/></svg>سهام ارزنده</button>
+        <button type="button" class="tab" data-tab="industry"><svg class="ic" aria-hidden="true"><use href="#i-factory"/></svg>صنعت</button>
+        <button type="button" class="tab" data-tab="options"><svg class="ic" aria-hidden="true"><use href="#i-ticket"/></svg>اختیار</button>
+        <button type="button" class="tab" data-tab="forex"><svg class="ic" aria-hidden="true"><use href="#i-fx"/></svg>فارکس</button>
+      </div>
+    </div>
+    <div class="nav-group" data-group="g-signal">
+      <button type="button" class="nav-group-btn" aria-expanded="false" aria-haspopup="true"><svg class="ic" aria-hidden="true"><use href="#i-crosshair"/></svg>سیگنال و هشدار<svg class="chev" aria-hidden="true"><use href="#i-chev-down"/></svg></button>
+      <div class="nav-group-menu" role="group" aria-label="سیگنال و هشدار">
+        <button type="button" class="tab" data-tab="hunt"><svg class="ic" aria-hidden="true"><use href="#i-crosshair"/></svg>شکار ورود</button>
+        <button type="button" class="tab" data-tab="exit"><svg class="ic" aria-hidden="true"><use href="#i-logout"/></svg>خروج</button>
+        <button type="button" class="tab" data-tab="filter"><svg class="ic" aria-hidden="true"><use href="#i-flask"/></svg>فیلترنویسی</button>
+        <button type="button" class="tab" data-tab="filter-intel"><svg class="ic" aria-hidden="true"><use href="#i-nodes"/></svg>هوش فیلتر</button>
+        <button type="button" class="tab" data-tab="alerts"><svg class="ic" aria-hidden="true"><use href="#i-bell"/></svg>هشدارها</button>
+        <button type="button" class="tab" data-tab="notify"><svg class="ic" aria-hidden="true"><use href="#i-mail"/></svg>اعلان‌ها</button>
+      </div>
+    </div>
+    <div class="nav-group" data-group="g-strategy">
+      <button type="button" class="nav-group-btn" aria-expanded="false" aria-haspopup="true"><svg class="ic" aria-hidden="true"><use href="#i-beaker"/></svg>استراتژی و آزمون<svg class="chev" aria-hidden="true"><use href="#i-chev-down"/></svg></button>
+      <div class="nav-group-menu" role="group" aria-label="استراتژی و آزمون">
+        <button type="button" class="tab" data-tab="strategylab"><svg class="ic" aria-hidden="true"><use href="#i-beaker"/></svg>آزمایشگاه استراتژی</button>
+        <button type="button" class="tab" data-tab="backtest"><svg class="ic" aria-hidden="true"><use href="#i-chart-down"/></svg>بک‌تست</button>
+        <button type="button" class="tab" data-tab="backtestcenter"><svg class="ic" aria-hidden="true"><use href="#i-layers-check"/></svg>مرکز بک‌تست</button>
+        <button type="button" class="tab" data-tab="forwardcenter"><svg class="ic" aria-hidden="true"><use href="#i-ff"/></svg>مرکز فوروارد تست</button>
+      </div>
+    </div>
+    <div class="nav-group" data-group="g-ai">
+      <button type="button" class="nav-group-btn" aria-expanded="false" aria-haspopup="true"><svg class="ic" aria-hidden="true"><use href="#i-robot"/></svg>هوش و داده<svg class="chev" aria-hidden="true"><use href="#i-chev-down"/></svg></button>
+      <div class="nav-group-menu" role="group" aria-label="هوش و داده">
+        <button type="button" class="tab" data-tab="loops"><svg class="ic" aria-hidden="true"><use href="#i-loop"/></svg>حلقه‌های محصول</button>
+        <button type="button" class="tab" data-tab="aistudio"><svg class="ic" aria-hidden="true"><use href="#i-robot"/></svg>استودیو AI-2</button>
+        <button type="button" class="tab" data-tab="aima"><svg class="ic" aria-hidden="true"><use href="#i-nodes"/></svg>هوش چندعاملی</button>
+        <button type="button" class="tab" data-tab="dataquality"><svg class="ic" aria-hidden="true"><use href="#i-scan"/></svg>مرکز کیفیت داده</button>
+        <button type="button" class="tab" data-tab="excellent"><svg class="ic" aria-hidden="true"><use href="#i-spark"/></svg>عالی</button>
+      </div>
+    </div>
+    <div class="nav-group" data-group="g-system">
+      <button type="button" class="nav-group-btn" aria-expanded="false" aria-haspopup="true"><svg class="ic" aria-hidden="true"><use href="#i-gear"/></svg>سیستم<svg class="chev" aria-hidden="true"><use href="#i-chev-down"/></svg></button>
+      <div class="nav-group-menu" role="group" aria-label="سیستم">
+        <button type="button" class="tab" data-tab="portfolio"><svg class="ic" aria-hidden="true"><use href="#i-briefcase"/></svg>پورتفو</button>
+        <button type="button" class="tab" data-tab="settings"><svg class="ic" aria-hidden="true"><use href="#i-gear"/></svg>تنظیمات</button>
+        <button type="button" class="tab" data-tab="guide"><svg class="ic" aria-hidden="true"><use href="#i-book"/></svg>راهنما</button>
+      </div>
+    </div>
+  </div>
+</nav>
+
+  <section class="stats" id="statsBar">
+    <div class="stat thermo-stat" id="thermoStat" title="دماسنج بازار — ترکیب عرض بازار، ارزش، پول داغ، هشدارها و خالص حقیقی">
+      <span class="label">🌡 دماسنج بازار</span>
+      <strong id="thermoScore">—</strong>
+      <div class="thermo-bar" id="thermoBar"><i id="thermoFill"></i></div>
+    </div>
+    <div class="stat"><span class="label">نمادها</span><strong id="stSymbols">—</strong></div>
+    <div class="stat up"><span class="label">مثبت</span><strong id="stPos">—</strong></div>
+    <div class="stat down"><span class="label">منفی</span><strong id="stNeg">—</strong></div>
+    <div class="stat accent"><span class="label">هشدار ورود</span><strong id="stEntry">—</strong></div>
+    <div class="stat warn"><span class="label">هشدار خروج</span><strong id="stExit">—</strong></div>
+    <div class="stat"><span class="label">تحرکات بزرگان</span><strong id="stBig">—</strong></div>
+    <div class="stat"><span class="label">پول داغ</span><strong id="stHot">—</strong></div>
+    <div class="stat"><span class="label">پورتفو / اسنپ‌شات</span><strong id="stPort">—</strong></div>
+  </section>
+
+  <main>
+    <section class="panel active" id="tab-final">
+      <div class="panel-head">
+        <div>
+          <h2>🏁 جمع‌بندی نهایی — تابلو + بنیادی + جریان ۱۰دقیقه</h2>
+          <p class="muted">سهام ارزنده بنیادی وقتی ورود/خروج پول قوی در سکانس ۱۰دقیقه‌ای ببینند → هشدار خرید/فروش (تلگرام و بله)</p>
+        </div>
+        <div class="filters">
+          <div class="seg" id="finalAction">
+            <button class="active" data-act="all">همه</button>
+            <button data-act="buy">خرید</button>
+            <button data-act="sell">فروش</button>
+            <button data-act="watch">رصد</button>
+          </div>
+          <button class="btn primary" id="btnFinalReload">↻ بروزرسانی</button>
+          <button class="btn ghost" id="btnFinalNotify">📨 ارسال هشدارها</button>
+        </div>
+      </div>
+      <div class="cards" id="finalSummary"></div>
+      <div class="table-wrap" style="margin-top:1rem">
+        <table class="data-table" id="finalTable">
+          <thead>
+            <tr>
+              <th>اقدام</th><th>امتیاز</th><th>نماد</th><th>صنعت</th><th>%</th><th>P/E</th>
+              <th>تابلو ورود</th><th>تابلو خروج</th><th>بنیادی</th>
+              <th>جریان ۱۰′</th><th>قدرت</th><th>حجم×</th><th>دلایل</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+      <p class="muted" id="finalMsg" style="margin-top:.75rem"></p>
+    </section>
+
+    <section class="panel" id="tab-hunt">
+      <div class="panel-head">
+        <div>
+          <h2>سیگنال‌های ورود — پول هوشمند + حجم + شکار منفی</h2>
+          <p class="muted">اولویت: ورود پول هوشمند، حجم غیرعادی، قیمت منفی نزدیک صف خرید، بنیادی مناسب</p>
+        </div>
+        <div class="filters">
+          <label class="chip"><input type="checkbox" id="fNegOnly" /> فقط منفی</label>
+          <label class="chip"><input type="checkbox" id="fFundOnly" /> بنیادی خوب</label>
+          <label class="chip">حداقل امتیاز
+            <input type="range" id="fMinScore" min="0" max="90" value="65" />
+            <span id="fMinScoreVal">65</span>
+          </label>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table class="data-table" id="entryTable">
+          <thead>
+            <tr>
+              <th></th><th>امتیاز</th><th>نماد</th><th>صنعت</th><th>آخرین</th><th>%</th>
+              <th>قدرت</th><th>حجم×</th><th>P/E</th><th>پول خالص</th><th>پول داغ</th><th>تگ‌ها</th><th>دلایل</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="panel" id="tab-live">
+      <div class="panel-head">
+        <div>
+          <h2>فید زنده WebSocket</h2>
+          <p class="muted">اتصال به <code>/ws/live</code> — با هر رفرش سرور، overview و سیگنال‌ها پوش می‌شوند</p>
+        </div>
+        <div class="filters">
+          <button class="btn primary" id="btnWsReconnect">↻ اتصال مجدد</button>
+          <button class="btn ghost" id="btnWsRefresh">درخواست refresh</button>
+        </div>
+      </div>
+      <div class="cards" id="liveCards"></div>
+      <div class="table-wrap" style="margin-top:1rem">
+        <table class="data-table" id="liveEntryTable">
+          <thead>
+            <tr><th>امتیاز</th><th>نماد</th><th>%</th><th>قدرت</th><th>حجم×</th><th>دلایل</th></tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+      <pre class="code" id="liveLog" style="margin-top:1rem;max-height:220px;overflow:auto"></pre>
+    </section>
+
+    <section class="panel" id="tab-backtest">
+      <div class="panel-head">
+        <div>
+          <h2>بک‌تست سیگنال ورود/خروج</h2>
+          <p class="muted">روی تاریخچه اسنپ‌شات یا مسیر مصنوعی — کارمزد تقریبی لحاظ می‌شود</p>
+        </div>
+        <div class="filters">
+          <button class="btn primary" id="btnBtRun">▶ اجرای بک‌تست</button>
+        </div>
+      </div>
+      <div class="settings-grid" id="btParams">
+        <div class="setting-card"><label>آستانه ورود</label><input id="btEntry" type="number" value="65" /></div>
+        <div class="setting-card"><label>آستانه خروج</label><input id="btExit" type="number" value="60" /></div>
+        <div class="setting-card"><label>حد سود ٪</label><input id="btTp" type="number" value="4" step="0.1" /></div>
+        <div class="setting-card"><label>حد ضرر ٪</label><input id="btSl" type="number" value="-3" step="0.1" /></div>
+        <div class="setting-card"><label>حداکثر نگهداری (بار)</label><input id="btHold" type="number" value="24" /></div>
+        <div class="setting-card"><label>کارمزد ٪</label><input id="btFee" type="number" value="0.5" step="0.1" /></div>
+        <div class="setting-card"><label>تعداد بار مصنوعی</label><input id="btBars" type="number" value="80" /></div>
+      </div>
+      <div class="cards" id="btCards" style="margin-top:1rem"></div>
+      <div id="btEquity" class="hist-spark" style="margin-top:1rem;min-height:80px"></div>
+      <div class="table-wrap" style="margin-top:1rem">
+        <table class="data-table" id="btTrades">
+          <thead>
+            <tr><th>نماد</th><th>ورود</th><th>خروج</th><th>بازده٪</th><th>نگهداری</th><th>دلیل خروج</th><th>امتیاز ورود</th></tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+      <p class="muted" id="btNotes" style="margin-top:.75rem"></p>
+    </section>
+
+    <section class="panel" id="tab-options">
+      <div class="panel-head">
+        <div>
+          <h2>اختیار معامله</h2>
+          <p class="muted">زنجیره مصنوعی Black-Scholes + پیشنهاد استراتژی بر اساس سیگنال تابلو</p>
+        </div>
+        <div class="filters">
+          <input class="text-input" id="optSymbol" placeholder="نماد مثلاً فملی" value="فملی" />
+          <button class="btn primary" id="btnOptLoad">بارگذاری زنجیره</button>
+        </div>
+      </div>
+      <div class="cards" id="optCards"></div>
+      <div class="panel-head" style="margin-top:1rem"><h3 style="margin:0">پیشنهاد استراتژی</h3></div>
+      <div id="optStrategies" class="cards"></div>
+      <div class="panel-head" style="margin-top:1rem"><h3 style="margin:0">ماشین‌حساب پرمیوم</h3></div>
+      <div class="settings-grid">
+        <div class="setting-card"><label>Spot</label><input id="opSpot" type="number" /></div>
+        <div class="setting-card"><label>Strike</label><input id="opStrike" type="number" /></div>
+        <div class="setting-card"><label>روز تا سررسید</label><input id="opDays" type="number" value="30" /></div>
+        <div class="setting-card"><label>نوسان (vol)</label><input id="opVol" type="number" value="0.35" step="0.01" /></div>
+        <div class="setting-card"><label>نرخ بهره</label><input id="opRate" type="number" value="0.25" step="0.01" /></div>
+        <div class="setting-card"><label>نوع</label>
+          <select id="opType" class="text-input"><option value="call">Call</option><option value="put">Put</option></select>
+        </div>
+      </div>
+      <div class="filters" style="margin-top:.5rem">
+        <button class="btn primary" id="btnOptPrice">محاسبه</button>
+      </div>
+      <div class="kv" id="optPriceOut" style="margin-top:.75rem"></div>
+      <div id="optPayoff" class="hist-spark" style="margin-top:1rem"></div>
+      <div class="table-wrap" style="margin-top:1rem">
+        <table class="data-table" id="optChainTable">
+          <thead>
+            <tr>
+              <th>اعمال</th><th>Call قیمت</th><th>Call Δ</th><th>Put قیمت</th><th>Put Δ</th><th>Moneyness</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="panel" id="tab-notify">
+      <div class="panel-head">
+        <div>
+          <h2>اعلان تلگرام / بله</h2>
+          <p class="muted">بدون توکن به‌صورت dry-run در لاگ ذخیره می‌شود. توکن را اینجا یا با env بدهید.</p>
+        </div>
+        <div class="filters">
+          <button class="btn primary" id="btnNotifySave">💾 ذخیره</button>
+          <button class="btn ghost" id="btnNotifyTest">ارسال تست</button>
+        </div>
+      </div>
+      <div class="settings-grid" id="notifyGrid">
+        <div class="setting-card"><label>فعال</label>
+          <select id="nfEnabled" class="text-input"><option value="0">خیر</option><option value="1">بله</option></select>
+        </div>
+        <div class="setting-card"><label>Telegram Bot Token</label><input id="nfTgToken" type="password" placeholder="123:ABC..." /></div>
+        <div class="setting-card"><label>Telegram Chat ID</label><input id="nfTgChat" type="text" /></div>
+        <div class="setting-card"><label>Bale Bot Token</label><input id="nfBaleToken" type="password" /></div>
+        <div class="setting-card"><label>Bale Chat ID</label><input id="nfBaleChat" type="text" /></div>
+        <div class="setting-card"><label>حداقل امتیاز ورود (تابلو خام)</label><input id="nfMinEntry" type="number" value="80" /></div>
+        <div class="setting-card"><label>حداقل امتیاز خروج (تابلو خام)</label><input id="nfMinExit" type="number" value="70" /></div>
+        <div class="setting-card"><label>حداقل خرید ترکیبی</label><input id="nfMinComboBuy" type="number" value="70" /></div>
+        <div class="setting-card"><label>حداقل فروش ترکیبی</label><input id="nfMinComboSell" type="number" value="65" /></div>
+        <div class="setting-card"><label>Cooldownoldown (ثانیه)</label><input id="nfCool" type="number" value="900" /></div>
+        <div class="setting-card"><label>فقط پورتفو</label>
+          <select id="nfPfOnly" class="text-input"><option value="0">خیر</option><option value="1">بله</option></select>
+        </div>
+        <div class="setting-card"><label>هشدار جمع‌بندی نهایی</label>
+          <select id="nfCombo" class="text-input"><option value="1">فعال</option><option value="0">خاموش</option></select>
+        </div>
+        <div class="setting-card"><label>هشدار خام تابلو (قدیمی)</label>
+          <select id="nfLegacy" class="text-input"><option value="0">خاموش</option><option value="1">فعال</option></select>
+        </div>
+      </div>
+      <p class="muted" id="notifyMsg" style="margin-top:.75rem"></p>
+      <div class="table-wrap" style="margin-top:1rem">
+        <table class="data-table" id="notifyLogTable">
+          <thead><tr><th>زمان</th><th>کانال</th><th>وضعیت</th><th>متن</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="panel" id="tab-map">
+      <div class="panel-head">
+        <div>
+          <h2>نقشه بازار (Treemap)</h2>
+          <p class="muted">اندازه و رنگ قابل تنظیم — کلیک روی هر نماد صفحه جزئیات را باز می‌کند</p>
+        </div>
+        <div class="filters">
+          <label class="chip">اندازه
+            <select id="mapSize" class="text-input" style="min-width:auto;padding:.25rem .4rem">
+              <option value="tval">ارزش معاملات</option>
+              <option value="tvol">حجم</option>
+              <option value="mv">ارزش بازار</option>
+              <option value="abs_net">|پول حقیقی|</option>
+              <option value="equal">یکسان</option>
+            </select>
+          </label>
+          <label class="chip">رنگ
+            <select id="mapColor" class="text-input" style="min-width:auto;padding:.25rem .4rem">
+              <option value="plp">درصد قیمت</option>
+              <option value="entry_score">امتیاز ورود</option>
+              <option value="exit_score">امتیاز خروج</option>
+              <option value="hot_net">پول داغ</option>
+              <option value="buy_power">قدرت خریدار</option>
+              <option value="individual_net">خالص حقیقی</option>
+            </select>
+          </label>
+          <button class="btn ghost" id="btnMapReload">↻ بروزرسانی نقشه</button>
+        </div>
+      </div>
+      <div id="marketMap" class="treemap"></div>
+      <p class="muted" id="mapMeta" style="margin-top:.5rem"></p>
+    </section>
+
+    <section class="panel" id="tab-filter">
+      <div class="panel-head">
+        <div>
+          <h2>فیلترنویسی سفارشی</h2>
+          <p class="muted">عبارت بولی شبیه tsetmc — مثال: buy_power &gt;= 2 and volume_ratio &gt;= 2 and plp &lt;= 0</p>
+        </div>
+        <div class="filters">
+          <button class="btn primary" id="btnFilterRun">▶ اجرا</button>
+          <button class="btn ghost" id="btnFilterSave">💾 ذخیره</button>
+        </div>
+      </div>
+      <div class="filters" style="margin-bottom:.5rem" id="filterPresets"></div>
+      <textarea id="filterExpr" class="filter-editor" spellcheck="false">plp &lt;= 0 and buy_power &gt;= 1.8 and volume_ratio &gt;= 2 and entry_score &gt;= 60</textarea>
+      <div class="field-chips" id="filterFields"></div>
+      <div class="filters" style="margin:.5rem 0">
+        <span class="muted" id="filterMsg">—</span>
+        <div id="savedFilters" class="filters"></div>
+      </div>
+      <div class="table-wrap">
+        <table class="data-table" id="filterTable">
+          <thead>
+            <tr>
+              <th></th><th>ورود</th><th>نماد</th><th>صنعت</th><th>%</th><th>قدرت</th>
+              <th>حجم×</th><th>P/E</th><th>طلایی</th><th>بنیادی</th><th>تگ‌ها</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="panel" id="tab-filter-intel">
+      <div class="panel-head">
+        <div>
+          <h2>هوش فیلتر — رجیستری، پیشنهاد و بازبینی انسانی</h2>
+          <p class="muted">قرارداد P3.41: Analyze → Propose → Validate → Human Review. تأیید پیشنهاد نسخهٔ ACTIVE را فعال نمی‌کند و معامله خودکار نیست.</p>
+        </div>
+        <div class="filters">
+          <button class="btn primary" id="btnFiReload">↻ بارگذاری رجیستری</button>
+          <button class="btn ghost" id="btnFiPropose">＋ پیشنهاد برای فیلتر انتخاب‌شده</button>
+        </div>
+      </div>
+      <div class="cards" id="fiTrustCards"></div>
+      <p class="muted" id="fiMsg" style="margin-top:.5rem">ابتدا رجیستری را بارگذاری کنید. عملکرد غیرزنده هرگز به‌عنوان LIVE نشان داده نمی‌شود.</p>
+      <div class="table-wrap" style="margin-top:1rem">
+        <table class="data-table" id="fiFilterTable">
+          <thead>
+            <tr>
+              <th>انتخاب</th><th>شناسه</th><th>نام</th><th>وضعیت</th><th>نسخه فعال</th><th>آخرین نسخه</th><th>بازار</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+      <div class="panel-head" style="margin-top:1rem">
+        <h3 style="margin:0">پیشنهادهای بهینه‌سازی</h3>
+      </div>
+      <div class="filters" style="margin:.5rem 0">
+        <input class="text-input" id="fiReviewer" placeholder="نام بازبین" value="human-reviewer" />
+        <input class="text-input" id="fiReason" placeholder="دلیل بازبینی (اختیاری)" />
+      </div>
+      <div class="table-wrap">
+        <table class="data-table" id="fiProposalTable">
+          <thead>
+            <tr>
+              <th>شناسه</th><th>فیلتر</th><th>از → به</th><th>وضعیت</th><th>اعتماد داده</th><th>فعال‌سازی خودکار</th><th>بازبینی</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+      <p class="muted" id="fiSafety" style="margin-top:.75rem">ایمنی: APPROVE فقط وضعیت پیشنهاد را عوض می‌کند. ساخت نسخهٔ immutable و فعال‌سازی جداگانه است. 24/7 scheduler و استقرار خودکار هنوز DEFERRED است.</p>
+      <div class="panel-head" style="margin-top:1.25rem">
+        <h3 style="margin:0">مقایسه عملکرد — فقط‌خواندنی</h3>
+      </div>
+      <p class="muted">مقایسه نسخهٔ موجود را نشان می‌دهد. بهترین عدد ACTIVE نمی‌شود. ارزیابی زنده اجرا نمی‌شود.</p>
+      <div class="filters" style="margin:.5rem 0">
+        <label class="chip">نسخه چپ
+          <select id="fiLeftVersion" class="text-input" style="min-width:auto;padding:.25rem .4rem"></select>
+        </label>
+        <label class="chip">نسخه راست
+          <select id="fiRightVersion" class="text-input" style="min-width:auto;padding:.25rem .4rem"></select>
+        </label>
+        <button class="btn primary" id="btnFiCompare">⚖ مقایسه فقط‌خواندنی</button>
+        <button class="btn ghost" id="btnFiPerf">نمایش سوابق موجود</button>
+      </div>
+      <p class="muted" id="fiCompareMsg">یک فیلتر انتخاب کنید، دو نسخه بگذارید، سپس مقایسه کنید. این کار فعال‌سازی نیست.</p>
+      <div class="table-wrap">
+        <table class="data-table" id="fiCompareTable">
+          <thead>
+            <tr>
+              <th>معیار</th><th>چپ</th><th>راست</th><th>وضعیت</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+      <div class="table-wrap" style="margin-top:1rem">
+        <table class="data-table" id="fiPerfTable">
+          <thead>
+            <tr>
+              <th>نسخه</th><th>حالت</th><th>طبقه‌بندی</th><th>سیگنال</th><th>برد٪</th><th>بازده</th><th>PF</th><th>اعتماد داده</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="panel" id="tab-fund">
+      <div class="panel-head">
+        <div>
+          <h2>تحلیل بنیادی ۵محوره</h2>
+          <p class="muted">روند · سودآوری · بدهی/نقدینگی · کیفیت سود · قوت/ریسک — کلیک روی نماد = گزارش کامل</p>
+        </div>
+        <div class="filters">
+          <input class="text-input" id="deepSym" placeholder="نماد برای گزارش عمیق" value="فملی" />
+          <button class="btn primary" id="btnDeepFund">📄 گزارش عمیق</button>
+          <label class="chip">حداقل امتیاز
+            <input type="range" id="fFundMin" min="0" max="90" value="0" />
+            <span id="fFundMinVal">0</span>
+          </label>
+        </div>
+      </div>
+      <div class="guide" style="margin-bottom:1rem">
+        <div class="guide-grid">
+          <article><h3>۱) روند کلی</h3><p class="muted">درآمد، سود ناخالص/عملیاتی/خالص، دارایی، بدهی، حقوق صاحبان سهام + ٪تغییر ۳ دوره</p></article>
+          <article><h3>۲) سودآوری</h3><p class="muted">حاشیه ناخالص/عملیاتی/خالص، ROA، ROE و نقش اقلام غیرعملیاتی</p></article>
+          <article><h3>۳) بدهی و نقدینگی</h3><p class="muted">جاری، آنی، بدهی، D/E، سرمایه در گردش، مطالبات و تسهیلات</p></article>
+          <article><h3>۴) کیفیت سود</h3><p class="muted">CFO در برابر سود خالص و سرمایه در گردش</p></article>
+          <article><h3>۵) قوت و ریسک</h3><p class="muted">۵ قوت، ۵ ریسک، ۵ سؤال + بند حسابرس و اشخاص وابسته</p></article>
+          <article class="warn-box"><h3>evidence</h3><p class="muted">definite = از جدول · analytical = برداشت · insufficient = بدون حدس عدد</p></article>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table class="data-table" id="fundTable">
+          <thead>
+            <tr>
+              <th>ارزندگی</th><th>درجه</th><th>نماد</th><th>صنعت</th><th>P/E</th>
+              <th>ROE</th><th>رشد سود</th><th>رشد فروش</th><th>بدهی</th><th>جاری</th><th>یادداشت</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="panel" id="tab-value">
+      <div class="panel-head">
+        <div>
+          <h2>💎 جدول سهام ارزنده / پرپتانسیل بنیادی</h2>
+          <p class="muted">رتبه‌بندی ترکیبی P/E + روند + سودآوری + نقدینگی + کیفیت سود + حسابرس</p>
+        </div>
+        <div class="filters">
+          <label class="chip">حداکثر P/E
+            <input type="number" id="valMaxPe" class="text-input" style="width:70px" value="18" />
+          </label>
+          <label class="chip">حداقل امتیاز
+            <input type="number" id="valMinScore" class="text-input" style="width:70px" value="55" />
+          </label>
+          <button class="btn primary" id="btnValueReload">↻ بروزرسانی</button>
+        </div>
+      </div>
+      <div class="cards" id="valueScoreLegend"></div>
+      <div class="table-wrap" style="margin-top:1rem">
+        <table class="data-table" id="valueTable">
+          <thead>
+            <tr>
+              <th>رتبه</th><th>امتیاز</th><th>درجه</th><th>نماد</th><th>صنعت</th><th>P/E</th>
+              <th>PEG</th><th>ROE</th><th>حاشیه٪</th><th>CFO/سود</th><th>بدهی</th>
+              <th>رشد سود</th><th>رشد فروش</th><th>جزئیات امتیاز</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="panel" id="tab-exit">
+      <div class="panel-head">
+        <div>
+          <h2>هشدار خروج</h2>
+          <p class="muted">خروج پول حقیقی، ضعف قدرت خریدار، فروش درشت و تحرکات منفی</p>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table class="data-table" id="exitTable">
+          <thead>
+            <tr>
+              <th></th><th>ریسک</th><th>نماد</th><th>صنعت</th><th>آخرین</th><th>%</th>
+              <th>قدرت</th><th>حجم×</th><th>پول خالص</th><th>پول داغ</th><th>دلایل</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="panel" id="tab-big">
+      <div class="panel-head">
+        <div>
+          <h2>تحرکات بزرگان — پنجره زمانی</h2>
+          <p class="muted">مقایسه ورود/خروج پول داغ، سرانه، حجم و تأثیر قیمت نسبت به چند دقیقه قبل (پیش‌فرض ۱۰ دقیقه)</p>
+        </div>
+        <div class="filters">
+          <div class="seg" id="bigWindow">
+            <button data-w="300">۵ دقیقه</button>
+            <button class="active" data-w="600">۱۰ دقیقه</button>
+            <button data-w="900">۱۵ دقیقه</button>
+            <button data-w="1800">۳۰ دقیقه</button>
+          </div>
+          <div class="seg" id="bigSide">
+            <button class="active" data-side="all">همه</button>
+            <button data-side="inflow">ورود</button>
+            <button data-side="outflow">خروج</button>
+          </div>
+          <div class="seg" id="bigView">
+            <button class="active" data-view="table">📋 جدول</button>
+            <button data-view="matrix">🌡 ماتریس گرمایی</button>
+          </div>
+        </div>
+      </div>
+      <div class="cards" id="bigMatrix" style="display:none"></div>
+      <div class="table-wrap" id="bigTableWrap">
+        <table class="data-table" id="bigTable">
+          <thead>
+            <tr>
+              <th>امتیاز</th><th>نماد</th><th>سمت</th><th>صنعت</th><th>Δ پول خالص</th>
+              <th>Δ %</th><th>Δ قدرت</th><th>Δ پول داغ</th><th>قیمت</th><th>یادداشت</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+      <!-- WDA-3 (2026-11-02): جمع‌بندی جریان پول تحلیلی — افزودنی از /api/v10/analytics/flow (بدون تغییر تب‌ها) -->
+      <div class="cards" id="analyticsFlowPanel" style="margin-top:1rem"></div>
+    </section>
+
+    <section class="panel" id="tab-tablo">
+      <div class="panel-head">
+        <div>
+          <h2>تابلو کستیک — D⁺ · M⁺ · عدد طلایی · کیفیت</h2>
+          <p class="muted">شاخص‌های ترکیبی تابلو برای سنجش کیفیت ورود پول و وضعیت تقاضا</p>
+        </div>
+        <div class="filters">
+          <label class="chip">حداقل کیفیت
+            <input type="range" id="fTabloQ" min="0" max="90" value="0" />
+            <span id="fTabloQVal">0</span>
+          </label>
+          <div class="seg" id="tabloGrade">
+            <button class="active" data-g="all">همه</button>
+            <button data-g="A">A</button>
+            <button data-g="B">B</button>
+            <button data-g="C">C+</button>
+          </div>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table class="data-table" id="tabloTable">
+          <thead>
+            <tr>
+              <th>درجه</th><th>کیفیت</th><th>نماد</th><th>عدد طلایی</th><th>D⁺</th><th>M⁺</th>
+              <th>M/D</th><th>صف</th><th>%</th><th>ساعت</th><th>کراس</th><th>یادداشت</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="panel" id="tab-hot">
+      <div class="panel-head">
+        <div>
+          <h2>پول داغ و پول داغ پلاس</h2>
+          <p class="muted">سرانه حقیقی درشت — آستانه‌ها از تب تنظیمات قابل تغییر است</p>
+        </div>
+        <div class="filters">
+          <div class="seg" id="hotTier">
+            <button class="active" data-tier="hot">پول داغ</button>
+            <button data-tier="plus">پلاس</button>
+            <button data-tier="all">همه</button>
+          </div>
+          <div class="seg" id="hotView">
+            <button class="active" data-view="table">📋 جدول</button>
+            <button data-view="heat">🔥 هیتمپ</button>
+          </div>
+        </div>
+      </div>
+      <div class="cards" id="hotHeatmap" style="display:none"></div>
+      <div class="table-wrap" id="hotTableWrap">
+        <table class="data-table" id="hotTable">
+          <thead>
+            <tr>
+              <th>سطح</th><th>نماد</th><th>سمت</th><th>صنعت</th><th>سرانه</th>
+              <th>قدرت</th><th>%</th><th>حجم×</th><th>برآیند</th><th>جریان</th><th>امتیاز</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="panel" id="tab-game">
+      <div class="panel-head">
+        <div>
+          <h2>بازی بازار — بزرگان / متوسط / خرد</h2>
+          <p class="muted">رفتار لایه‌های سرمایه حقیقی + قهرمانان شکار (ورود پول در قیمت منفی)</p>
+        </div>
+      </div>
+      <div class="panel-head" style="margin-top:.5rem"><h3 style="margin:0">🎯 قهرمانان شکار — ورود پول هوشمند در قیمت منفی</h3></div>
+      <div class="cards" id="huntChampions"></div>
+      <div class="table-wrap" style="margin-top:1rem">
+        <table class="data-table" id="gameTable">
+          <thead>
+            <tr>
+              <th>نماد</th><th>صنعت</th><th>بزرگان</th><th>متوسط</th><th>خرد</th>
+              <th>غالب</th><th>%</th><th>حجم×</th><th>قدرت</th><th>یادداشت</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="panel" id="tab-industry">
+      <div class="panel-head">
+        <div>
+          <h2>شکار صنعت</h2>
+          <p class="muted">جریان نقدینگی گروهی و کاندیداهای ورود</p>
+        </div>
+      </div>
+      <div class="cards" id="industryCards"></div>
+      <div class="table-wrap" style="margin-top:1rem">
+        <table class="data-table" id="industryTable">
+          <thead>
+            <tr>
+              <th>امتیاز</th><th>صنعت</th><th>تعداد</th><th>میانگین %</th><th>ارزش</th>
+              <th>خالص حقیقی</th><th>قدرت</th><th>حجم×</th><th>کاندید</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="panel" id="tab-portfolio">
+      <div class="panel-head">
+        <div>
+          <h2>پورتفو مجازی</h2>
+          <p class="muted">نمادهای تحت‌نظر با امتیاز لحظه‌ای ورود/خروج و شاخص‌های تابلو کستیک</p>
+        </div>
+        <div class="filters">
+          <input class="text-input" id="pfSymbol" placeholder="نماد مثلاً فملی" />
+          <input class="text-input" id="pfNote" placeholder="یادداشت (اختیاری)" />
+          <button class="btn primary" id="btnPfAdd">＋ افزودن</button>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table class="data-table" id="pfTable">
+          <thead>
+            <tr>
+              <th>نماد</th><th>%</th><th>ورود</th><th>خروج</th><th>قدرت</th>
+              <th>طلایی</th><th>D⁺</th><th>M⁺</th><th>درجه</th><th>سمت</th><th>یادداشت</th><th></th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="panel" id="tab-alerts">
+      <div class="panel-head">
+        <div>
+          <h2>تاریخچه هشدارها</h2>
+          <p class="muted">هشدارهای ثبت‌شده هنگام رصد بازار (dedupe هر ۱۵ دقیقه)</p>
+        </div>
+        <div class="filters">
+          <div class="seg" id="alertSide">
+            <button class="active" data-side="all">همه</button>
+            <button data-side="entry">ورود</button>
+            <button data-side="exit">خروج</button>
+          </div>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table class="data-table" id="alertTable">
+          <thead>
+            <tr>
+              <th>زمان</th><th>سمت</th><th>نماد</th><th>امتیاز</th><th>%</th><th>تگ‌ها</th><th>دلایل</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+
+      <div class="panel-head" style="margin-top:1.25rem">
+        <div>
+          <h2>صندوق هشدارهای عملیاتی</h2>
+          <p class="muted">D-AI-30 — فقط Synthetic/Paper · تحویل درون‌محصولی · بدون ارسال خارجی
+            <span id="alertOpsChip" class="muted">—</span></p>
+        </div>
+        <div class="filters">
+          <button class="btn ghost" id="btnAlertOpsRefresh">🔄 بازخوانی</button>
+        </div>
+      </div>
+      <div class="muted" id="alertOpsStatus" style="margin:.25rem 0 .5rem">—</div>
+      <div class="table-wrap">
+        <table class="data-table" id="alertOpsInboxTable">
+          <thead>
+            <tr><th>زمان</th><th>نوع</th><th>موضوع</th><th>خلاصه</th><th>برچسب اجباری</th></tr>
+          </thead>
+          <tbody id="alertOpsInboxBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="panel" id="tab-settings">
+      <div class="panel-head">
+        <div>
+          <h2>تنظیم آستانه‌ها</h2>
+          <p class="muted">تغییرات ذخیره می‌شود و از رفرش بعدی روی موتور سیگنال اعمال می‌گردد</p>
+        </div>
+        <div class="filters">
+          <button class="btn primary" id="btnSaveTh">💾 ذخیره</button>
+          <button class="btn ghost" id="btnResetTh">بازنشانی پیش‌فرض</button>
+        </div>
+      </div>
+      <div class="settings-grid" id="settingsGrid"></div>
+      <p class="muted" id="settingsMsg" style="margin-top:.75rem"></p>
+    </section>
+
+    <section class="panel" id="tab-watch">
+      <div class="panel-head">
+        <div>
+          <h2>دیده‌بان</h2>
+          <p class="muted">نمادهای در حال شکل‌گیری قبل از آستانه هشدار</p>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table class="data-table" id="watchTable">
+          <thead>
+            <tr>
+              <th></th><th>امتیاز</th><th>نماد</th><th>صنعت</th><th>%</th><th>قدرت</th><th>حجم×</th><th>تگ‌ها</th><th>دلایل</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </section>
+
+    
+    
+    <section class="panel" id="tab-forex">
+      <div class="panel-head">
+        <div>
+          <h2>💱 فارکس و طلا و شاخص‌های جهانی — مثل faraz.io ولی بهتر</h2>
+          <p class="muted">طلا XAU/USD با بروکر BlackBull / Pepperstone / FXCM · GC1 (COMEX) · DXY (TVC) · S&P 500 · US100 · US30 · نفت برنت (Capital.com) — دیتای واقعی رایگان</p>
+        </div>
+        <div class="filters">
+          <div class="seg" id="forexSymbols"></div>
+          <div class="seg" id="forexBrokers"></div>
+          <div class="seg" id="forexTf">
+            <button class="active" data-tf="1m">1m</button>
+            <button data-tf="5m">5m</button>
+            <button data-tf="15m">15m</button>
+            <button data-tf="30m">30m</button>
+            <button data-tf="1h">1h</button>
+            <button data-tf="1D">1D</button>
+            <button data-tf="10R" title="رنج بار ۱۰ (قیمت‌محور مثل تریدینگ ویو)">10R</button>
+            <button data-tf="100R" title="رنج بار ۱۰۰">100R</button>
+            <button data-tf="1000R" title="رنج بار ۱۰۰۰">1000R</button>
+          </div>
+          <div style="display:flex;gap:.5rem;align-items:center;flex-wrap:wrap">
+            <button class="btn tiny" id="vpToggle" title="نمایش ولیو پرفایل (POC/VAH/VAL)">📊 ولیو پرفایل</button>
+            <div class="seg" id="vpMode" style="display:none">
+              <button class="active" data-mode="visible" title="محاسبه روی محدوده نمایان — مثل تریدینگ ویو (با زوم/اسکرول به‌روز می‌شود)">محدوده نمایان</button>
+              <button data-mode="full" title="محاسبه روی همه کندل‌های لودشده">کل داده</button>
+            </div>
+            <button class="btn tiny" id="srToggle" title="حمایت/مقاومت خودکار (نقاط چرخش)">🛡 حمایت/مقاومت</button>
+            <button class="btn tiny" id="replayToggle" title="رپلای — پخش کندل به کندل مثل تریدینگ ویو">⏪ رپلای</button>
+            <span id="vpInfo" style="display:inline-flex;gap:.4rem;align-items:center;flex-wrap:wrap"></span>
+            <span class="muted" id="srInfo"></span>
+          </div>
+        </div>
+      </div>
+      <div class="filters" style="margin-top:.5rem">
+        <span class="muted">📈 اندیکاتور:</span>
+        <div class="seg" id="indOsc">
+          <button class="active" data-osc="RSI">RSI</button>
+          <button data-osc="MACD">MACD</button>
+          <button data-osc="Stoch">Stoch</button>
+          <button data-osc="CCI">CCI</button>
+          <button data-osc="OBV">OBV</button>
+          <button data-osc="Williams">Williams</button>
+          <button data-osc="ADX">ADX</button>
+        </div>
+        <div class="seg" id="indOverlay">
+          <button data-ov="boll">Bollinger</button>
+          <button data-ov="vwap">VWAP</button>
+        </div>
+      </div>
+      <div id="forexChart" class="chart-box" style="height:500px"></div>
+      <div id="forexOscChart" class="chart-box" style="height:150px;margin-top:.6rem"></div>
+      <div id="replayBar" class="replay-bar hidden" style="margin-top:.6rem">
+        <button class="btn tiny primary" id="rpPlay" title="پخش / توقف">⏸</button>
+        <div class="seg" id="rpSpeeds">
+          <button data-sp="0.5" title="نیم‌سرعت — مشاهده دقیق‌تر کندل‌به‌کندل">۰.۵×</button>
+          <button data-sp="1">1×</button>
+          <button class="active" data-sp="5">5×</button>
+          <button data-sp="10">10×</button>
+          <button data-sp="25">25×</button>
+        </div>
+        <input type="range" id="rpSlider" min="0" max="100" value="0" title="پرش به لحظه دلخواه" />
+        <span class="muted" id="rpStatus" style="white-space:nowrap">—</span>
+        <button class="btn tiny danger-outline" id="rpClose" title="بستن">✕</button>
+      </div>
+      <div class="cards" id="forexInfo" style="margin-top:1rem"></div>
+      <div class="panel-head" style="margin-top:1.5rem"><h3>🎨 اندیکاتور شخصی (قابلیتی که فراز نداره)</h3></div>
+      <div id="forexCustomIndicator"></div>
+    </section>
+
+    <section class="panel" id="tab-chartpro">
+      <div class="panel-head">
+        <div>
+          <h2>📈 چارت حرفه‌ای — کلاس فرازچارت/تریدینگ‌ویو</h2>
+          <p class="muted">کندل و حجم، اندیکاتورها (MA20/MA50/EMA20/BB/RSI/MACD)، ابزار رسم (خط روند، خط افقی، فیبوناچی)، هشدار قیمتی محلی، دیده‌بان و ذخیره تحلیل — داده شبیه‌سازی‌شده با برچسب صادقانه</p>
+        </div>
+        <div class="filters">
+          <span class="cp-badge" id="cpSourceBadge" title="سطح اعتماد داده — هرگز داده شبیه‌سازی‌شده لایو نمایش داده نمی‌شود">منبع: —</span>
+        </div>
+      </div>
+
+      <div class="cp-toolbar">
+        <div class="cp-row">
+          <input class="text-input cp-symbol-input" id="cpSymbolInput" list="cpSymbolList" placeholder="نماد… مثلاً فملی" autocomplete="off" />
+          <datalist id="cpSymbolList"></datalist>
+          <div class="seg" id="cpTfSeg">
+            <button class="active" data-tf="1m">1m</button>
+            <button data-tf="5m">5m</button>
+            <button data-tf="15m">15m</button>
+            <button data-tf="1h">1h</button>
+            <button data-tf="1D">1D</button>
+          </div>
+          <span class="cp-vsep"></span>
+          <span class="muted">نوع نمودار:</span>
+          <div class="seg" id="cpTypeSeg" title="نوع نمایش — هایکین‌آشی بازنمایی بصری همان داده است؛ رنکو/رنج/کاگی/PnF/لاین‌بریک ساخت‌های تحلیلیِ مشتق (DERIVED) از همان داده seed-شده هستند — نه داده واقعی بازار و نه منبع داده مستقل">
+            <button class="active" data-ctype="candles">کندل</button>
+            <button data-ctype="line">خطی</button>
+            <button data-ctype="area">ناحیه</button>
+            <button data-ctype="ha">هایکین‌آشی</button>
+            <button data-ctype="renko" title="رنکو — ساخت مشتق (آجر ثابت یا ATR) — برچسب DERIVED">رنکو</button>
+            <button data-ctype="range" title="رنج — ساخت مشتق (بازه قیمتی ثابت) — برچسب DERIVED">رنج</button>
+            <button data-ctype="kagi" title="کاگی — ساخت مشتق (درصد برگشت) — برچسب DERIVED">کاگی</button>
+            <button data-ctype="pnf" title="نقطه‌وخط (PnF) — ساخت مشتق (اندازه خانه/برگشت) — برچسب DERIVED">PnF</button>
+            <button data-ctype="linebreak" title="لاین‌بریک — ساخت مشتق (شکست n خطی) — برچسب DERIVED">لاین‌بریک</button>
+          </div>
+          <span class="cp-vsep"></span>
+          <span class="muted">اندیکاتور:</span>
+          <div class="seg" id="cpIndSeg">
+            <button class="active" data-ind="ma20">MA20</button>
+            <button class="active" data-ind="ma50">MA50</button>
+            <button data-ind="ema20">EMA20</button>
+            <button data-ind="bb">BB</button>
+            <button data-ind="rsi">RSI</button>
+            <button data-ind="macd">MACD</button>
+          </div>
+        </div>
+        <div class="cp-row">
+          <span class="muted">ابزار رسم:</span>
+          <div class="seg" id="cpDrawSeg">
+            <button data-draw="trend">خط روند</button>
+            <button data-draw="hline">خط افقی</button>
+            <button data-draw="fib">فیبوناچی</button>
+            <button data-draw="delete" title="حذف رسم: روی خط کلیک کنید">حذف</button>
+          </div>
+          <button class="btn tiny" id="cpClearDraw" title="پاک‌سازی همه رسم‌های این نماد">پاک‌سازی</button>
+          <span class="cp-vsep"></span>
+          <input class="text-input cp-alert-input" id="cpAlertPrice" type="number" step="any" min="0" placeholder="قیمت هشدار…" />
+          <button class="btn tiny" id="cpAddAlert" title="هشدار قیمتی محلی (فقط درون‌محصولی)">هشدار</button>
+          <span class="cp-vsep"></span>
+          <button class="btn tiny" id="cpSaveLayout" title="ذخیره تحلیل فعلی">💾 ذخیره تحلیل</button>
+          <button class="btn tiny" id="cpLoadLayout" title="بازیابی تحلیل ذخیره‌شده">📂 بارگذاری</button>
+          <button class="btn tiny" id="cpExportLayouts" title="دانلود JSON همه تحلیل‌ها">⬇ خروجی JSON</button>
+          <span id="cpStatus">—</span>
+        </div>
+      </div>
+
+      <div class="cp-layout">
+        <aside class="cp-watchlist" id="cpWatchlist" aria-label="دیده‌بان نمادها">
+          <div class="cp-watch-head">👁 دیده‌بان</div>
+          <div class="cp-watch-body" id="cpWatchBody">
+            <div class="cp-watch-empty muted">در حال بارگذاری فهرست نمادها…</div>
+          </div>
+        </aside>
+        <div class="cp-chart-wrap">
+          <div id="cpChart" class="cp-chart" aria-label="چارت حرفه‌ای کندل‌استیک"></div>
+          <div id="cpCrossReadout" class="cp-cross-readout" title="خط‌خوانی کراس‌هیر — فقط مقادیر همان داده بارگذاری‌شده؛ هیچ مقدار ساختگی نمایش داده نمی‌شود"></div>
+        </div>
+      </div>
+      <div id="cpOscChart" class="cp-osc" style="display:none" aria-label="پنل اسیلاتور RSI/MACD"></div>
+      <!-- MASTER-RADAR WAVE-3 (2026-11-04): شبکه چندچارتی با همگام‌سازی پیکربندی‌پذیر (MR-B2-01) —
+           نوار کنترل + کانتینر پنل‌های فرعی؛ ماژول chart_grid.js تدافعی است و بدون این کانتینرها هیچ می‌ماند -->
+      <div id="cpGridBar" aria-label="نوار شبکه چندچارتی"></div>
+      <div id="cpGridRoot" aria-label="پنل‌های فرعی شبکه چندچارتی"></div>
+      <!-- MASTER-RADAR WAVE-B (2026-11-04): پنل اندیکاتور کاربر UIDL-1 — ماژول
+           user_indicator_ui.js تدافعی است و بدون این کانتینر هیچ می‌ماند -->
+      <div id="cpUserIndRoot" aria-label="اندیکاتور شخصی UIDL-1"></div>
+    </section>
+
+    <section class="panel" id="tab-strategylab">
+      <div class="panel-head">
+        <div>
+          <h2>🧪 آزمایشگاه استراتژی — DSL نسخه RSL-1</h2>
+          <p class="muted">اعتبارسنجی، مشخصات رسمی، بک‌تست و بازپخش کاغذی روی داده سینتتیک seed شده + مدیریت اندیکاتورها — زنجیره تأیید کاربر (پیش‌نویس → تأییدشده → ارتقایافته) — هیچ مسیر زنده یا بروکری وجود ندارد</p>
+        </div>
+        <div class="filters">
+          <span class="cp-badge" id="slTrustBadge">اعتماد: —</span>
+        </div>
+      </div>
+
+      <div class="cp-toolbar">
+        <div class="seg" id="slViewSeg">
+          <button class="active" data-slab-view="studio">استودیو استراتژی</button>
+          <button data-slab-view="indicators">مدیر اندیکاتور</button>
+        </div>
+      </div>
+
+      <div id="slStudioView">
+        <div class="cp-toolbar">
+          <div class="cp-row">
+            <button class="btn tiny" id="slValidate">اعتبارسنجی</button>
+            <button class="btn tiny" id="slSpec">مشخصات رسمی</button>
+            <button class="btn tiny" id="slBacktest">بک‌تست</button>
+            <button class="btn tiny" id="slPaper">بازپخش کاغذی</button>
+            <span class="cp-vsep"></span>
+            <span class="muted">نماد:</span>
+            <input class="text-input" id="slSymbol" value="FOLAD" style="max-width:120px" />
+            <select class="text-input" id="slTimeframe" style="max-width:90px">
+              <option value="1D" selected>1D</option>
+              <option value="1h">1h</option>
+              <option value="15m">15m</option>
+            </select>
+            <span class="muted">تعداد:</span>
+            <input class="text-input" id="slCount" type="number" value="200" min="50" max="1000" style="max-width:90px" />
+          </div>
+        </div>
+        <div class="cp-layout">
+          <div style="flex:1 1 320px">
+            <label class="muted" for="slDslSource">منبع استراتژی (DSL نسخه RSL-1 — توسط کاربر نوشته می‌شود؛ مسیر پیشنهاد AI عمداً قطع است)</label>
+            <textarea id="slDslSource" class="text-input" rows="10" style="width:100%;direction:ltr;font-family:monospace" spellcheck="false"></textarea>
+            <div class="cp-row" style="margin-top:8px">
+              <input class="text-input" id="slName" placeholder="نام استراتژی…" style="max-width:200px" />
+              <button class="btn tiny" id="slRegisterDraft">ثبت نسخه (پیش‌نویس)</button>
+              <button class="btn tiny" id="slRegisterApproved">ثبت و تأیید کاربر</button>
+              <button class="btn tiny" id="slRefreshVersions">به‌روزرسانی فهرست نسخه‌ها</button>
+            </div>
+            <p class="muted" style="font-size:12px">زنجیره تأیید §C3: پیش‌نویس → تأییدشده (تأیید صریح کاربر) → ارتقایافته به آزمون کاغذی. ثبت نسخه‌ها فقط در حافظه فرآیند سرور است.</p>
+          </div>
+          <div style="flex:1 1 420px">
+            <pre id="slOut" class="muted" style="white-space:pre-wrap;font-size:12px;max-height:420px;overflow:auto">نتیجه اینجا نمایش داده می‌شود…</pre>
+          </div>
+        </div>
+        <div>
+          <h3>نسخه‌ها</h3>
+          <table class="data-table" id="slVersionsTable">
+            <thead><tr><th>شناسه</th><th>نام</th><th>وضعیت</th><th>دایجست</th><th>عملیات</th></tr></thead>
+            <tbody id="slVersionsBody"><tr><td colspan="5" class="muted">فهرست خالی است</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div id="slIndicatorsView" style="display:none">
+        <div class="cp-toolbar">
+          <div class="cp-row">
+            <button class="btn tiny" id="imRefresh">بارگذاری کاتالوگ</button>
+            <span class="muted" id="imCount">—</span>
+          </div>
+        </div>
+        <div class="cp-layout">
+          <div style="flex:1 1 340px;max-height:480px;overflow:auto">
+            <table class="data-table" id="imTable">
+              <thead><tr><th>اندیکاتور</th><th>دسته</th><th>گرم‌شدن</th><th>بازترسیم</th></tr></thead>
+              <tbody id="imBody"><tr><td colspan="4" class="muted">کاتالوگ بارگذاری نشده</td></tr></tbody>
+            </table>
+          </div>
+          <div style="flex:1 1 420px">
+            <div id="imDetail" class="muted" style="font-size:12px">جزئیات اندیکاتور اینجا نمایش داده می‌شود…</div>
+            <pre id="imPreview" class="muted" style="white-space:pre-wrap;font-size:11px;max-height:220px;overflow:auto"></pre>
+          </div>
+        </div>
+      </div>
+    </section>
+    <section class="panel" id="tab-backtestcenter">
+      <div class="panel-head">
+        <div>
+          <h2>🧪 مرکز بک‌تست — موتور محصول + خروجی + بهینه‌ساز</h2>
+          <p class="muted">اجرای بک‌تست کامل (متریکس، منحنی سرمایه، معاملات، رژیم‌های بازار)، خروجی CSV/JSON و بهینه‌ساز (grid/randomized/evolutionary) روی داده سینتتیک seed شده — همه محاسبات روی داده سینتتیک است؛ زنده نیست و مبنای تصمیم واقعی قرار نگیرد — انتخاب برنده فقط با هدف درون‌نمونه‌ای (IS) و تأیید OOS فقط پس از ثابت‌شدن برنده</p>
+        </div>
+        <div class="filters">
+          <span class="cp-badge" id="bcTrustBadge">اعتماد: —</span>
+        </div>
+      </div>
+
+      <div class="cp-toolbar">
+        <div class="cp-row">
+          <button class="btn tiny" id="bcRun">اجرای بک‌تست</button>
+          <span class="cp-vsep"></span>
+          <span class="muted">نماد:</span>
+          <input class="text-input" id="bcSymbol" value="FOLAD" style="max-width:120px" />
+          <select class="text-input" id="bcTimeframe" style="max-width:90px">
+            <option value="1D" selected>1D</option>
+            <option value="1h">1h</option>
+            <option value="15m">15m</option>
+          </select>
+          <span class="muted">تعداد:</span>
+          <input class="text-input" id="bcCount" type="number" value="200" min="50" max="1000" style="max-width:90px" />
+          <span class="cp-vsep"></span>
+          <button class="btn tiny" id="bcExportCsv">خروجی CSV</button>
+          <button class="btn tiny" id="bcExportJson">خروجی JSON</button>
+          <button class="btn tiny" id="bcExportPdf">خروجی PDF</button>
+        </div>
+        <div class="cp-row" style="margin-top:8px">
+          <label class="muted" for="bcDslSource" style="flex:0 0 100%">منبع استراتژی (DSL نسخه RSL-1 — توسط کاربر نوشته می‌شود؛ مسیر پیشنهاد AI عمداً قطع است)</label>
+          <textarea id="bcDslSource" class="text-input" rows="6" style="width:100%;direction:ltr;font-family:monospace" spellcheck="false" placeholder="ENTRY close > sma(close, 5) …"></textarea>
+        </div>
+      </div>
+
+      <div class="cp-layout">
+        <div style="flex:1 1 340px">
+          <h3>متریکس گزارش</h3>
+          <table class="data-table" id="bcMetricsTable">
+            <thead><tr><th>سنجه</th><th>مقدار</th></tr></thead>
+            <tbody id="bcMetricsBody"><tr><td colspan="2" class="muted">هنوز بک‌تستی اجرا نشده — همه اعداد پس از اجرا از پاسخ سرور پر می‌شوند</td></tr></tbody>
+          </table>
+        </div>
+        <div style="flex:1 1 420px">
+          <h3>منحنی سرمایه (نمودار اولیه)</h3>
+          <canvas id="bcEquityCanvas" width="640" height="200" class="muted" style="max-width:100%;border:1px dashed #8888"></canvas>
+          <p class="muted" style="font-size:11px">نمودار اولیه (placeholder) — ترسیم ساده خطی از سری سرمایهِ پاسخ سرور؛ هیچ داده‌ای اینجا تولید یا برآورد نمی‌شود</p>
+        </div>
+      </div>
+
+      <div class="cp-layout">
+        <div style="flex:1 1 420px">
+          <h3>معاملات</h3>
+          <table class="data-table" id="bcTradesTable">
+            <thead><tr><th>نماد</th><th>جهت</th><th>ورود</th><th>خروج</th><th>سود/زیان خالص</th></tr></thead>
+            <tbody id="bcTradesBody"><tr><td colspan="5" class="muted">فهرست معاملات پس از اجرا از پاسخ سرور پر می‌شود</td></tr></tbody>
+          </table>
+        </div>
+        <div style="flex:1 1 340px">
+          <h3>رژیم‌های بازار</h3>
+          <table class="data-table" id="bcRegimeTable">
+            <thead><tr><th>رژیم</th><th>معاملات</th><th>نرخ برد</th><th>بازده کل</th></tr></thead>
+            <tbody id="bcRegimeBody"><tr><td colspan="4" class="muted">بخش‌بندی رژیم پس از اجرا از پاسخ سرور پر می‌شود</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+
+      <pre id="bcOut" class="muted" style="white-space:pre-wrap;font-size:12px;max-height:240px;overflow:auto">نتیجه اینجا نمایش داده می‌شود…</pre>
+
+      <div class="panel-head" style="margin-top:1.5rem">
+        <div>
+          <h3>بهینه‌ساز — انتخاب درون‌نمونه‌ای (IS) و تأیید OOS</h3>
+          <p class="muted">روش grid/randomized/evolutionary — بذر (seed) الزامی است (تکرارپذیری §D4)؛ رتبه‌بندی فقط با مقدار هدف درون‌نمونه‌ای انجام می‌شود و داده برون‌نمونه (OOS) فقط یک‌بار پس از ثابت‌شدن برنده برای تأیید ارزیابی می‌شود — هیچ عددی اینجا جعل نمی‌شود</p>
+        </div>
+      </div>
+      <div class="cp-toolbar">
+        <div class="cp-row">
+          <span class="muted">روش:</span>
+          <select class="text-input" id="bcOptMethod" style="max-width:150px">
+            <option value="grid" selected>grid</option>
+            <option value="randomized">randomized</option>
+            <option value="evolutionary">evolutionary</option>
+          </select>
+          <span class="muted">حد ارزیابی‌ها:</span>
+          <input class="text-input" id="bcOptMaxEvals" type="number" value="50" min="1" max="500" style="max-width:90px" />
+          <span class="muted">بذر (الزامی):</span>
+          <input class="text-input" id="bcOptSeed" type="number" placeholder="مثلاً 1400" style="max-width:110px" required />
+          <label class="muted" style="display:inline-flex;align-items:center;gap:4px"><input type="checkbox" id="bcOptOos" /> تأیید OOS پس از انتخاب</label>
+          <button class="btn tiny" id="bcOptRun">اجرای بهینه‌سازی</button>
+        </div>
+        <div class="cp-row" style="margin-top:6px">
+          <span class="muted">فضای جست‌وجو (JSON — grid یا bounds):</span>
+          <textarea id="bcOptSpace" class="text-input" rows="2" style="width:100%;direction:ltr;font-family:monospace" spellcheck="false" placeholder='{"grid": {"period": [10, 20, 50]}}'></textarea>
+        </div>
+      </div>
+      <div>
+        <button class="btn tiny" id="bcOptExportPdf">خروجی PDF بهینه‌ساز</button>
+        <button class="btn tiny" id="bcOptExportCsv">خروجی CSV بهینه‌ساز</button>
+        <button class="btn tiny" id="bcOptExportJson">خروجی JSON بهینه‌ساز</button>
+      </div>
+      <div id="bcOptWinner" class="muted" style="font-size:12px">برنده درون‌نمونه‌ای (IS) و تأیید OOS اینجا نمایش داده می‌شود…</div>
+      <table class="data-table" id="bcOptResultsTable">
+        <thead><tr><th>#</th><th>پارامترها</th><th>هدف IS</th><th>وضعیت</th></tr></thead>
+        <tbody id="bcOptResultsBody"><tr><td colspan="4" class="muted">نتایج بهینه‌سازی پس از اجرا از پاسخ سرور پر می‌شود</td></tr></tbody>
+      </table>
+    </section>
+    <section class="panel" id="tab-forwardcenter">
+      <div class="panel-head">
+        <div>
+          <h2>⏩ مرکز فوروارد تست — بازپخش کاغذی</h2>
+          <p class="muted">اجرای بازپخش فوروارد روی داده سینتتیک seed شده + دفتر رخدادها (ledger) و مقایسه انتظار/واقعیت و مقایسه با بک‌تست — فقط آزمون کاغذی (PAPER) — نه معامله زنده؛ هیچ سفارش واقعی یا مسیر بروکری وجود ندارد و مشاهده فوروارد زنده عمداً قطع مانده است (R-6)</p>
+        </div>
+        <div class="filters">
+          <span class="cp-badge" id="fcTrustBadge">اعتماد: —</span>
+        </div>
+      </div>
+
+      <div class="cp-toolbar">
+        <div class="cp-row">
+          <button class="btn tiny" id="fcRun">اجرای بازپخش کاغذی</button>
+          <span class="cp-vsep"></span>
+          <span class="muted">نماد:</span>
+          <input class="text-input" id="fcSymbol" value="FOLAD" style="max-width:120px" />
+          <select class="text-input" id="fcTimeframe" style="max-width:90px">
+            <option value="1D" selected>1D</option>
+            <option value="1h">1h</option>
+            <option value="15m">15m</option>
+          </select>
+          <span class="muted">تعداد:</span>
+          <input class="text-input" id="fcCount" type="number" value="200" min="50" max="1000" style="max-width:90px" />
+          <span class="muted">نام استراتژی:</span>
+          <input class="text-input" id="fcName" placeholder="dsl.strategy" style="max-width:160px" />
+        </div>
+        <div class="cp-row" style="margin-top:8px">
+          <label class="muted" for="fcDslSource" style="flex:0 0 100%">منبع استراتژی (DSL نسخه RSL-1 — همان منبع آزمایشگاه استراتژی؛ توسط کاربر نوشته می‌شود)</label>
+          <textarea id="fcDslSource" class="text-input" rows="6" style="width:100%;direction:ltr;font-family:monospace" spellcheck="false" placeholder="ENTRY close > sma(close, 5) …"></textarea>
+        </div>
+      </div>
+
+      <div class="warn-box guide-grid" style="margin-top:8px">
+        <article>
+          <h3>⚠ صادق‌نگه‌داشتن دامنه</h3>
+          <p class="muted">این مرکز فقط «بازپخش کاغذی» روی کندل‌های سینتتیک تاریخچه است — نه معامله زنده، نه اتصال بروکر، نه زمان‌بند. یادداشت رسمی سرور (not_live_note) بدون تغییر زیر نمایش داده می‌شود.</p>
+        </article>
+      </div>
+      <p class="muted" id="fcNotLiveNote" style="font-size:12px">—</p>
+
+      <div class="cp-layout">
+        <div style="flex:1 1 340px">
+          <h3>خلاصه اجرا</h3>
+          <table class="data-table" id="fcSummaryTable">
+            <thead><tr><th>سنجه</th><th>مقدار</th></tr></thead>
+            <tbody id="fcSummaryBody"><tr><td colspan="2" class="muted">هنوز بازپخشی اجرا نشده</td></tr></tbody>
+          </table>
+        </div>
+        <div style="flex:1 1 340px">
+          <h3>انتظار در برابر واقعیت (دلتاها)</h3>
+          <table class="data-table" id="fcDeltasTable">
+            <thead><tr><th>سنجه</th><th>مقدار</th></tr></thead>
+            <tbody id="fcDeltasBody"><tr><td colspan="2" class="muted">دلتاهای قیمت (میانگین/بیشینه قدرمطلق و تعداد مشاهده) پس از اجرا از پاسخ سرور پر می‌شوند</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+
+      <h3>دفتر رخدادها (ledger)</h3>
+      <table class="data-table" id="fcLedgerTable">
+        <thead><tr><th>کندل/زمان</th><th>رویداد</th><th>نماد</th><th>قیمت</th><th>تعداد</th><th>توضیح</th></tr></thead>
+        <tbody id="fcLedgerBody"><tr><td colspan="6" class="muted">رخدادهای دفتر پس از اجرا از پاسخ سرور پر می‌شوند</td></tr></tbody>
+      </table>
+
+      <h3>مقایسه با بک‌تست</h3>
+      <div id="fcCompareMount" class="muted" style="font-size:12px">جدول مقایسه با بک‌تست پس از اجرا از پاسخ سرور پر می‌شود…</div>
+
+      <!-- WAVE-AB2 (2026-11-08): تریگر UI walk-forward — بستن گپ ثبت‌شده WAVE-AD؛
+           اتصال به همان API آزموده (/api/v10/strategylab/walkforward + /export) -->
+      <h3>تحلیل walk-forward — انتخاب درون‌نمونه‌ای در هر فولد + تأیید OOS</h3>
+      <div class="cp-toolbar">
+        <div class="cp-row">
+          <button class="btn tiny" id="fcWfRun">اجرای walk-forward</button>
+          <span class="cp-vsep"></span>
+          <span class="muted">فولدها:</span>
+          <input class="text-input" id="fcWfN" type="number" value="3" min="2" max="12" style="max-width:70px" />
+          <span class="muted">کندل آموزش:</span>
+          <input class="text-input" id="fcWfTrain" type="number" value="60" min="30" style="max-width:80px" />
+          <span class="muted">کندل آزمون:</span>
+          <input class="text-input" id="fcWfTest" type="number" value="20" min="10" style="max-width:70px" />
+          <span class="muted">بودجه هر فولد:</span>
+          <input class="text-input" id="fcWfMaxEvals" type="number" value="9" min="1" max="100" style="max-width:70px" />
+          <span class="muted">بذر:</span>
+          <input class="text-input" id="fcWfSeed" type="number" value="42" min="0" style="max-width:80px" />
+          <select class="text-input" id="fcWfObjective" style="max-width:140px">
+            <option value="SHARPE" selected>SHARPE</option>
+            <option value="CALMAR">CALMAR</option>
+            <option value="PROFIT_FACTOR">PROFIT_FACTOR</option>
+          </select>
+          <span class="cp-vsep"></span>
+          <button class="btn tiny" id="fcWfExportJson" disabled>خروجی JSON</button>
+          <button class="btn tiny" id="fcWfExportCsv" disabled>خروجی CSV</button>
+          <button class="btn tiny" id="fcWfExportPdf" disabled>خروجی PDF</button>
+        </div>
+        <div class="cp-row" style="margin-top:8px">
+          <label class="muted" for="fcWfSpace" style="flex:0 0 100%">فضای جست‌وجوی شبکه‌ای (JSON — فقط grid؛ bounds اینجا پذیرفته نمی‌شود؛ همان منبع DSL بالای این بخش استفاده می‌شود)</label>
+          <textarea id="fcWfSpace" class="text-input" rows="2" style="width:100%;direction:ltr;font-family:monospace" spellcheck="false" placeholder='{"grid": {"len": [5, 10, 20]}}'></textarea>
+        </div>
+      </div>
+      <p class="muted" id="fcWfNote" style="font-size:12px">در هر فولد فقط پنجره آموزش در انتخاب می‌بیند؛ پنجره آزمون دقیقاً یک‌بار با برنده منجمد ارزیابی می‌شود و هرگز در انتخاب نقش ندارد. بذر هر فولد پایه‌ای است: fold_seed = بذر + شماره فولد.</p>
+      <table class="data-table" id="fcWfFoldsTable">
+        <thead><tr><th>فولد</th><th>آموزش</th><th>آزمون</th><th>بذر فولد</th><th>بهترین پارامترها</th><th>هدف IS</th><th>هدف OOS</th><th>ارزیابی‌ها</th><th>وضعیت</th></tr></thead>
+        <tbody id="fcWfFoldsBody"><tr><td colspan="9" class="muted">فولدها پس از اجرای walk-forward از پاسخ سرور پر می‌شوند</td></tr></tbody>
+      </table>
+      <table class="data-table" id="fcWfAggregateTable">
+        <thead><tr><th>سنجه تجمیعی</th><th>مقدار</th></tr></thead>
+        <tbody id="fcWfAggregateBody"><tr><td colspan="2" class="muted">تجمیع فولدها پس از اجرا از پاسخ سرور پر می‌شود</td></tr></tbody>
+      </table>
+
+      <pre id="fcOut" class="muted" style="white-space:pre-wrap;font-size:12px;max-height:240px;overflow:auto">نتیجه اینجا نمایش داده می‌شود…</pre>
+    </section>
+    <section class="panel" id="tab-dataquality">
+      <div class="panel-head">
+        <div>
+          <h2>🔬 مرکز کیفیت داده — پوشش و ممیزی نمادها</h2>
+          <p class="muted">گزارش پوشش و ممیزی هر نماد بر اساس موتور کیفیت داده جهان-نماد — همه داده‌های این مرکز از کلاس SYNTHETIC است (فیکسچر seed شده) — هیچ داده واقعی یا تأییدشده‌ای اینجا نمایش داده نمی‌شود و برچسب کلاس اعتماد فقط از پاسخ سرور خوانده می‌شود</p>
+        </div>
+        <div class="filters">
+          <span class="cp-badge" id="dqTrustBadge">اعتماد: —</span>
+        </div>
+      </div>
+
+      <div class="cp-toolbar">
+        <div class="cp-row">
+          <span class="muted">بازار:</span>
+          <select class="text-input" id="dqMarket" style="max-width:220px">
+            <option value="">در حال بارگذاری بازارها از سرور…</option>
+          </select>
+          <button class="btn tiny" id="dqRefresh">به‌روزرسانی گزارش‌ها</button>
+        </div>
+      </div>
+
+      <div class="warn-box guide-grid" style="margin-top:8px">
+        <article>
+          <h3>⚠ یادداشت صداقت داده</h3>
+          <p class="muted">در وضعیت فعلی مخزن، همه ردیف‌های این مرکز عملاً از کلاس SYNTHETIC هستند (فیکسچر seed شده)؛ ورود داده واقعی نیازمند تصمیم صریح مالک (R-3/R-7) است و عمداً بسته مانده — کلاس هر ردیف فقط از برچسب سرور خوانده می‌شود و اینجا ارتقا داده نمی‌شود.</p>
+        </article>
+      </div>
+
+      <h3>گزارش پوشش (خلاصه بازار — از CoverageReport سرور)</h3>
+      <table class="data-table" id="dqCoverageTable">
+        <thead><tr><th>بازار</th><th>تعداد نماد</th><th>تاریخچه معتبر</th><th>اولین</th><th>آخرین</th><th>تکراری</th><th>نامعتبر</th><th>کهنه</th><th>تعارض ارائه‌دهنده</th><th>اقدام شرکتی</th><th>PIT</th><th>کلاس</th></tr></thead>
+        <tbody id="dqCoverageBody"><tr><td colspan="12" class="muted">گزارش پوشش پس از باز کردن تب از سرور بارگذاری می‌شود</td></tr></tbody>
+      </table>
+
+      <h3>تقویم‌های اعلامی بازار (کلاس اعتماد: DECLARED — اعلام مخزن، نه جدول تعطیلات مأخذ‌دار)</h3>
+      <div class="warn-box" style="margin-bottom:8px">
+        <p class="muted">این تقویم‌ها «اعلان مخزن» هستند (DECLARED) — جدول تعطیلات مأخذ‌دار و تأییدشده به تصمیم مالک و کلید دوگانه (R-3/R-7) بسته است. محدوده اعلامی فقط قانون روز-ثابت و پنجره‌های هفتگی است؛ جابجایی تعطیلات مجاور آخر هفته، روزهای جایگزین، تعطیلی‌های موردی و فازهای حراج مدل نمی‌شود. تعیین وضعیت هرگز از ساعت سرور استفاده نمی‌کند — لحظه را شما اعلام می‌کنید.</p>
+      </div>
+      <table class="data-table" id="dqCalendarTable">
+        <thead><tr><th>تقویم</th><th>بازار</th><th>منطقه زمانی</th><th>پنجره‌های هفتگی</th><th>قوانین تعطیلات اعلامی</th><th>نسخه</th><th>کلاس</th></tr></thead>
+        <tbody id="dqCalendarBody"><tr><td colspan="7" class="muted">تقویم‌های اعلامی پس از باز کردن تب از سرور بارگذاری می‌شود</td></tr></tbody>
+      </table>
+      <div class="cp-toolbar" style="margin-top:8px">
+        <div class="cp-row">
+          <span class="muted">وضعیت اعلامی در لحظه:</span>
+          <select class="text-input" id="dqCalSelect" style="max-width:260px"><option value="">—</option></select>
+          <input class="text-input" id="dqCalAsOf" style="max-width:230px;direction:ltr" placeholder="2026-11-09T12:00:00Z" spellcheck="false">
+          <button class="btn tiny" id="dqCalCheck">بررسی وضعیت</button>
+        </div>
+        <div class="muted" id="dqCalState" style="margin-top:6px">— لحظه باید ISO-8601 با آفست صریح باشد (مثال: 2026-11-09T12:00:00Z). سرور هرگز ساعت خودش را نمی‌خواند.</div>
+      </div>
+
+      <h3>ممیزی نمادها (ردیف‌های ممیزی مکانیکی هر نماد)</h3>
+      <table class="data-table" id="dqAuditTable">
+        <thead><tr><th>نماد</th><th>کندل‌ها</th><th>اولین</th><th>آخرین</th><th>تکراری</th><th>نامرتب</th><th>نامعتبر</th><th>کهنه</th><th>شکاف‌ها</th><th>کلاس اعتماد</th><th>جزئیات</th></tr></thead>
+        <tbody id="dqAuditBody"><tr><td colspan="11" class="muted">ممیزی نمادها پس از باز کردن تب از سرور بارگذاری می‌شود</td></tr></tbody>
+      </table>
+
+      <h3>راهنمای کلاس‌های اعتماد (legend)</h3>
+      <table class="data-table" id="dqLegendTable">
+        <thead><tr><th>کلاس</th><th>معنا</th></tr></thead>
+        <tbody>
+          <tr><td style="direction:ltr">REAL_VERIFIED</td><td class="muted">داده واقعیِ تأییدشده — در این مخزن فعلاً وجود ندارد</td></tr>
+          <tr><td style="direction:ltr">REAL_UNVERIFIED</td><td class="muted">داده واقعیِ تأییدنشده</td></tr>
+          <tr><td style="direction:ltr">DELAYED</td><td class="muted">واقعی اما با تأخیر</td></tr>
+          <tr><td style="direction:ltr">SYNTHETIC</td><td class="muted">شبیه‌سازی‌شده / فیکسچر seed شده — کلاس تمام داده‌های فعلی این مرکز</td></tr>
+          <tr><td style="direction:ltr">PAPER</td><td class="muted">کاغذی (نتایج شبیه‌سازی اجرا، نه داده بازار)</td></tr>
+          <tr><td style="direction:ltr">STALE</td><td class="muted">واقعی اما کهنه/قدیمی</td></tr>
+          <tr><td style="direction:ltr">MISSING</td><td class="muted">ناموجود — داده‌ای گزارش نشده</td></tr>
+        </tbody>
+      </table>
+      <p class="muted" style="font-size:12px">کلاس REAL_VERIFIED فقط با شواهد صلاحیت منبع و تأیید مالک قابل ثبت است؛ هیچ‌یک از مسیرهای این داشبورد خودشان کلاس داده را «ارتقا» نمی‌دهند.</p>
+
+      <pre id="dqOut" class="muted" style="white-space:pre-wrap;font-size:12px;max-height:240px;overflow:auto">نتیجه اینجا نمایش داده می‌شود…</pre>
+    </section>
+
+    <!-- MASTER-RADAR WAVE-F (2026-11-05): پنل حلقه‌های محصول — سطح حاکمیت‌شده
+         پنج حلقه بسته §5 از /api/v10/productloops؛ همه داده‌ها SYNTHETIC/DECLARED؛
+         بدون زمان‌بند و بدون خروج شبکه (R-6/R-9)؛ لحظه‌های زمانی ورودی کاربرند -->
+    <section class="panel" id="tab-loops">
+      <div class="panel-head">
+        <div>
+          <h2>🔄 حلقه‌های محصول — پنج حلقه بسته حاکمیت‌شده (§5)</h2>
+          <p class="muted">نظارت بازار · هوش شرکتی · پژوهش حاکمیت‌شده · هوش محصول (تابلوخوانی) · بازخورد پیش‌بینی — همه داده‌های این مرکز از کلاس SYNTHETIC/DECLARED است (فیکسچر اعلامی مخزن)؛ بدون زمان‌بند و بدون داده زنده؛ ورود منابع بیرونی مالک-گیت است (R-3/R-7)؛ برچسب اعتماد فقط از پاسخ سرور خوانده می‌شود</p>
+        </div>
+        <div class="filters">
+          <span class="cp-badge" id="plTrustBadge">اعتماد: —</span>
+        </div>
+      </div>
+
+      <h3>فهرست حلقه‌ها (نسخه اعلامی)</h3>
+      <div class="cp-toolbar"><button class="btn tiny" id="plManifestReload">بارگذاری فهرست</button></div>
+      <div id="plManifestOut" class="muted">فهرست پنج حلقه و وضعیت هر یک اینجا رندر می‌شود…</div>
+
+      <h3>۱) نظارت و هوش بازار (چرخه فقط-با-فراخوان)</h3>
+      <div class="cp-toolbar"><button class="btn tiny" id="plMarketCycle">اجرای یک چرخه نظارت</button></div>
+      <div id="plMarketOut" class="muted">نتیجه چرخه نظارت اینجا رندر می‌شود…</div>
+
+      <h3>۲) هوش شرکتی — پرونده اعلامی با برش PIT</h3>
+      <div class="cp-toolbar">
+        <select class="text-input" id="plDossierSymbol" style="max-width:140px">
+          <option value="فملی">فملی</option>
+          <option value="فولاد">فولاد</option>
+        </select>
+        <input class="text-input" id="plDossierCutoff" placeholder="cutoff_utc مثل 2025-12-25T00:00:00Z" style="max-width:280px" />
+        <button class="btn tiny" id="plDossierLoad">ساخت پرونده در قطع</button>
+      </div>
+      <div id="plDossierOut" class="muted">پرونده اعلامی (سنجه‌ها، بازبیانی، تعارض منابع، داده غایب) اینجا رندر می‌شود…</div>
+
+      <h3>۳) پژوهش حاکمیت‌شده</h3>
+      <div class="cp-toolbar"><button class="btn tiny" id="plResearchStatus">وضعیت حاکمیت و اجازه اجرا</button></div>
+      <div id="plResearchOut" class="muted">وضعیت job اعلامی، ردیف‌های رد زنده و وضعیت AI-2 اینجا رندر می‌شود…</div>
+      <div class="cp-toolbar">
+        <textarea class="text-input" id="plHypBody" rows="3" style="max-width:560px;font-size:12px">{"family_id":"FAM-1","method":"BONFERRONI","alpha":0.05,"members":[{"hypothesis_id":"H1","attempt_index":1,"metric_name":"hit_rate","pvalue":0.01},{"hypothesis_id":"H2","attempt_index":2,"metric_name":"hit_rate","pvalue":0.5}]}</textarea>
+        <button class="btn tiny" id="plHypEval">ارزیابی قطعی فرضیه‌ها</button>
+      </div>
+      <div id="plHypOut" class="muted">حکم‌های تعدیل‌شده (BONFERRONI/BH) و digest بازپخش اینجا رندر می‌شود…</div>
+
+      <h3>۴) هوش محصول — ممیزی در-خواستی تابلوخوانی</h3>
+      <div class="cp-toolbar">
+        <input class="text-input" id="plAuditStart" placeholder="window_start_utc مثل 2026-11-05T00:00:00Z" style="max-width:280px" />
+        <input class="text-input" id="plAuditEnd" placeholder="window_end_utc مثل 2026-11-05T01:00:00Z" style="max-width:280px" />
+        <button class="btn tiny" id="plAuditRun">اجرای ممیزی (۳ سنجه واقعی)</button>
+      </div>
+      <div id="plAuditOut" class="muted">سنجه‌های اندازه‌گیری‌شده، حکم drift نسبت به بیس‌لاین اعلامی و پیشنهادهای مشورتی اینجا رندر می‌شود…</div>
+
+      <h3>۵) بازخورد پیش‌بینی — ریجستری الحاقی (فرایند-محلی)</h3>
+      <div class="cp-toolbar">
+        <input class="text-input" id="plPredId" placeholder="شناسه پیش‌بینی" style="max-width:160px" />
+        <input class="text-input" id="plPredSubject" placeholder="موضوع (مثل SYNTHETIC:فملی)" style="max-width:180px" />
+        <input class="text-input" id="plPredRegAt" placeholder="registered_at_utc" style="max-width:200px" />
+        <input class="text-input" id="plPredHorizon" placeholder="outcome_horizon_end_utc" style="max-width:210px" />
+        <button class="btn tiny" id="plPredRegister">ثبت پیش‌بینی</button>
+      </div>
+      <div class="cp-toolbar">
+        <input class="text-input" id="plOutPid" placeholder="شناسه پیش‌بینی" style="max-width:160px" />
+        <input class="text-input" id="plOutAt" placeholder="observed_at_utc" style="max-width:200px" />
+        <input class="text-input" id="plOutVal" placeholder="مقدار 0 یا 1" style="max-width:120px" />
+        <button class="btn tiny" id="plOutcomeRecord">ثبت برون‌داد</button>
+      </div>
+      <div class="cp-toolbar">
+        <input class="text-input" id="plPredAsOf" placeholder="as_of_utc برای بلوغ" style="max-width:220px" />
+        <button class="btn tiny" id="plPredList">فهرست پیش‌بینی‌ها</button>
+      </div>
+      <div id="plPredOut" class="muted">ریجستری پیش‌بینی (الحاقی، نگهبانی نشت برچسب) اینجا رندر می‌شود…</div>
+      <div class="cp-toolbar">
+        <textarea class="text-input" id="plCalPairs" rows="2" style="max-width:420px;font-size:12px">[{"prediction_id":"P-1","predicted_probability":0.9,"observed":1.0}]</textarea>
+        <input class="text-input" id="plCalAt" placeholder="measured_at_utc" style="max-width:200px" />
+        <button class="btn tiny" id="plCalRun">محاسبه Brier/ECE</button>
+      </div>
+      <div id="plCalOut" class="muted">Brier، ECE و سطوح قابلیت اعتماد اینجا رندر می‌شود…</div>
+
+      <!-- 2026-11-08 owner directive (AI-3 real integration): حافظه پژوهش
+           ماندگار + ردیف حسابرسی دسترسی — همه چیز فقط-خواندنی و سرور-محور؛
+           بدون مسیر حذف؛ هر کنش فقط با کلیک صریح کاربر -->
+      <h3>۶) حافظه پژوهش ماندگار و ردیف حسابرسی دسترسی (AI-3)</h3>
+      <div class="cp-toolbar">
+        <button class="btn tiny" id="plMemPosture" data-palette-label="حافظه پژوهش: خواندن وضعیت">وضعیت و پشتوانه ماندگاری</button>
+        <button class="btn tiny" id="plMemIntegrity" data-palette-label="حافظه پژوهش: بررسی صحت">بررسی صحت (محتوا + زنجیره حسابرسی)</button>
+        <button class="btn tiny" id="plMemAudit" data-palette-label="حافظه پژوهش: ردیف حسابرسی">ردیف حسابرسی دسترسی</button>
+        <button class="btn tiny" id="plMemBackup" data-palette-label="حافظه پژوهش: پشتیبان تأییدشده">پشتیبان تأییدشده (D5)</button>
+      </div>
+      <div id="plMemOut" class="muted">وضعیت حافظه پژوهش ماندگار (SQLite/WAL + AES-GCM، زنجیره حسابرسی SHA-256، وضعیت گیت) اینجا رندر می‌شود…</div>
+
+      <!-- 2026-11-08 owner directive (AI-7): گزارش نسخه‌دار Golden Set v2 —
+           baseline و candidate جدا؛ بدون هیچ ادعای برتری -->
+      <h3>۷) گزارش Golden Set v2 (baseline و candidate جدا؛ بدون ادعای برتری)</h3>
+      <div class="cp-toolbar">
+        <button class="btn tiny" id="plGs2Report" data-palette-label="حلقه‌های محصول: گزارش Golden Set v2">خواندن گزارش نسخه‌دار</button>
+      </div>
+      <div id="plGs2Out" class="muted">گزارش نسخه‌دار GS2 (کورپس با digest پین‌شده، FP/FN، پنج نوع توانایی) اینجا رندر می‌شود…</div>
+    </section>
+    <section class="panel" id="tab-aistudio">
+      <div class="panel-head">
+        <div>
+          <h2>🤖 استودیو AI-2 — مسیر تولید حاکمیت‌شده (WAVE-K/L)</h2>
+          <p class="muted">پرسش → شفاف‌سازی → spec تایپ‌شده → تولید قطعی RSL-1 → بک‌تست SYNTHETIC seed-دار → نامزد نسخه‌دار با تأیید انسانی نام‌دار. مدل هیچ اختیاری روی تأیید/ارتقا ندارد؛ ارتقا فقط کاغذی است (هیچ‌گاه لایو، هیچ‌گاه بروکر، هیچ‌گاه اعلان بیرونی). با پیش‌فرض مخزن AI2_ENABLED=0 هر تولید نتیجهٔ صادقانهٔ gated_not_executed می‌گیرد و همین عیناً نمایش داده می‌شود. ریجستری نامزدها فقط-در-حافظه است (تصمیم ماندگاری مالک-گیت). بدون خروج به بیرون و بدون زمان‌بند؛ هر فراخوان با کنش صریح کاربر.</p>
+        </div>
+        <div class="filters">
+          <span class="cp-badge" id="ai2TrustBadge">اعتماد: —</span>
+        </div>
+      </div>
+
+      <h3>وضعیت گیت‌ها (فقط-خواندنی، صادقانه)</h3>
+      <div class="cp-toolbar"><button class="btn tiny" id="ai2PostureReload">خواندن وضعیت</button></div>
+      <div id="ai2PostureOut" class="muted">وضعیت گیت‌ها، حالت اجرا، سیاست فراهم‌کننده و پاکت صداقت سرور اینجا رندر می‌شود…</div>
+
+      <h3>تولید حاکمیت‌شده (NL → spec → RSL-1 → ارزیابی قطعی)</h3>
+      <div class="cp-toolbar">
+        <textarea class="text-input" id="ai2Question" rows="2" style="max-width:560px;font-size:12px" placeholder="مثلاً: یک استراتژی کراس میانگین متحرک با خروج روی RSI اشباع بساز"></textarea>
+        <input class="text-input" id="ai2Symbol" placeholder="نماد (مثل فملی)" style="max-width:120px" value="فملی" />
+        <select class="text-input" id="ai2Timeframe" style="max-width:90px">
+          <option value="1D" selected>1D</option>
+          <option value="1h">1h</option>
+          <option value="15m">15m</option>
+          <option value="5m">5m</option>
+          <option value="1m">1m</option>
+        </select>
+        <input class="text-input" id="ai2Bars" type="number" min="50" max="500" value="200" style="max-width:90px" title="تعداد کندل (50..500)" />
+      </div>
+      <div class="cp-toolbar">
+        <textarea class="text-input" id="ai2Clarifs" rows="2" style="max-width:560px;font-size:12px" placeholder="شفاف‌سازی‌ها: یک key=value در هر خط، حداکثر ۸ (مثلاً fast=10)"></textarea>
+        <input class="text-input" id="ai2EndBar" placeholder="اندیس انتهایی (اختیاری)" style="max-width:160px" />
+        <input class="text-input" id="ai2IdemKey" placeholder="کلید یکسان‌سازی ≥۸ (اختیاری)" style="max-width:200px" />
+        <input class="text-input" id="ai2ParentRun" placeholder="parent_run_id (اختیاری)" style="max-width:180px" />
+        <input class="text-input" id="ai2HypId" placeholder="hypothesis_id (اختیاری)" style="max-width:160px" />
+        <button class="btn tiny" id="ai2Generate">ارسال تولید (گیت سمت سرور)</button>
+      </div>
+      <div id="ai2GenOut" class="muted">نتیجهٔ صادقانهٔ تولید (وضعیت، سنجه‌های تیتر، شواهد مبدأ، منبع RSL-1) اینجا رندر می‌شود…</div>
+
+      <h3>نامزدهای نسخه‌دار + تأیید/ارتقای انسانی نام‌دار</h3>
+      <div class="cp-toolbar"><button class="btn tiny" id="ai2CandidatesReload">خواندن فهرست نامزدها</button></div>
+      <div id="ai2CandOut" class="muted">فهرست نامزدها (وضعیت DRAFT/APPROVED/PROMOTED، حکم دستکاری) اینجا رندر می‌شود…</div>
+      <div class="cp-toolbar">
+        <input class="text-input" id="ai2CandId" placeholder="شناسه نامزد" style="max-width:240px" />
+        <button class="btn tiny" id="ai2CandLoad">نمایش جزئیات</button>
+        <input class="text-input" id="ai2Approver" placeholder="نام تأییدکنندهٔ انسانی (≥۴ کاراکتر)" style="max-width:220px" />
+        <button class="btn tiny" id="ai2Approve">تأیید انسانی</button>
+        <button class="btn tiny" id="ai2Promote">ارتقا (فقط کاغذی)</button>
+      </div>
+      <div id="ai2CandDetailOut" class="muted">جزئیات نامزد (منبع RSL-1، شواهد مبدأ، حکم دستکاری) اینجا رندر می‌شود…</div>
+      <div id="ai2ActionOut" class="muted">نتیجهٔ تأیید/ارتقا اینجا رندر می‌شود…</div>
+
+      <h3>دفتر کل اجراها (فقط-الحاقی)</h3>
+      <div class="cp-toolbar"><button class="btn tiny" id="ai2RunsReload">خواندن دفتر کل</button></div>
+      <div id="ai2RunsOut" class="muted">دُم دفتر کل اجراها (append-only؛ بی‌اعتب‌سازی با رکورد جدید) اینجا رندر می‌شود…</div>
+    </section>
+
+    <!-- WAVE-AI (2026-11-08, WP-C): پنل هوش چندعاملی — وضعیت واقعی زمان اجرای
+         AI-MA از /api/v10/aima (posture + orchestrate)؛ اجرای موازی محدود دو
+         شاخه مستقل مشورتی؛ artifact-first با شاخص محتوایی؛ سنتز قطعی؛ فقط
+         SYNTHETIC_OR_PAPER؛ بدون LLM و بدون فراخوانی شبکه؛ هر فراخوان فقط با
+         کنش صریح کاربر؛ برچسب اعتماد فقط از فیلدهای سرور -->
+    <section class="panel" id="tab-aima">
+      <div class="panel-head">
+        <div>
+          <h2>🧠 هوش چندعاملی — ارکستراسیون مشورتی حاکمیت‌شده (AI-MA)</h2>
+          <p class="muted">سه متخصص حکم‌محور (پیش‌نویس فرضیه · تفسیر · چالش یادگیری) با اجرای موازی محدود دو شاخه مستقل؛ تبادل artifact-first با digest محتوایی؛ سنتز قطعی با ردیف‌های ردِ قابل‌مشاهده؛ همه چیز ADVISORY_ONLY و SYNTHETIC_OR_PAPER — بدون LLM، بدون شبکه، بدون تغییر وضعیت تولید؛ سقف خودمختاری L2 درون زمان اجرا اعمال می‌شود؛ هر فراخوان فقط با کنش صریح کاربر و برچسب اعتماد فقط از فیلدهای سرور خوانده می‌شود.</p>
+        </div>
+        <div class="filters">
+          <span class="cp-badge" id="amTrustBadge">اعتماد: —</span>
+        </div>
+      </div>
+
+      <h3>وضعیت زمان اجرا (سه متخصص، ابزار قطعی، پاکت صداقت)</h3>
+      <div class="cp-toolbar"><button class="btn tiny" id="amPostureReload" data-palette-label="هوش چندعاملی: خواندن وضعیت متخصص‌ها">خواندن وضعیت</button></div>
+      <div id="amPostureOut" class="muted">وضعیت سه متخصص (قرارداد، ابزار مجاز، سقف فراخوانی، timeout)، واژگان بسته ابزار قطعی و پاکت صداقت سرور اینجا رندر می‌شود…</div>
+
+      <h3>اجرای ارکستراسیون (پلن ثابت سرور: فرضیه → {تفسیر ∥ چالش})</h3>
+      <div class="cp-toolbar">
+        <textarea class="text-input" id="amQuestion" rows="2" style="max-width:560px;font-size:12px" placeholder="پرسش پژوهشی (۳ تا ۳۰۰ نویسه) — مثلاً: آیا فملی در فاز صعودی است؟"></textarea>
+        <button class="btn tiny" id="amRunBtn" data-palette-label="هوش چندعاملی: اجرای ارکستراسیون">اجرای ارکستراسیون</button>
+        <button class="btn tiny" id="amHistoryReload" data-palette-label="هوش چندعاملی: تاریخچه اجرای نشست">تاریخچه اجرای نشست</button>
+      </div>
+      <div id="amRunOut" class="muted">رکورد اجرا (موج‌ها، شاخه‌ها با artifact و digest و نمایشگر محتوای هر artifact، سنتز قطعی، ردیف‌های رد، ردگیری گام‌به‌گام، رکورد حاکمیت) اینجا رندر می‌شود…</div>
+      <h4 style="margin:8px 0 4px">تاریخچه اجراهای این نشست (فقط حافظه نشست — بدون persist)</h4>
+      <div id="amHistoryOut" class="muted">تاریخچه اجراهای این نشست اینجا رندر می‌شود…</div>
+    </section>
+    <section class="panel" id="tab-excellent">
+      <div class="panel-head">
+        <div>
+          <h2>✨ نسخه عالی — امکانات خلاقانه</h2>
+          <p class="muted">AI توضیح سیگنال، مدیریت ریسک، کیفیت داده، تشخیص آنومالی، معماری رویداد-محور، متریکس پرومتئوس</p>
+        </div>
+        <div class="filters">
+          <button class="btn primary" onclick="location.reload()">↻ بروزرسانی عالی</button>
+        </div>
+      </div>
+      <div class="guide">
+        <div class="guide-grid">
+          <article><h3>🧠 AI توضیح سیگنال</h3><p class="muted">هر سیگنال خرید/فروش با زبان طبیعی فارسی توضیح داده می‌شود - چرا بخریم؟</p><div id="excellentAI" class="muted">برای دیدن توضیح، روی یک نماد در جدول جمع‌بندی کلیک کنید و سپس /api/v07/ai-explain/{نماد}</div></article>
+          <article><h3>⚠️ مدیریت ریسک</h3><p class="muted">محاسبه حجم موقعیت بر اساس Kelly و حد ضرر پیشنهادی</p><div id="excellentRisk" class="muted">در حال بارگذاری...</div></article>
+          <article><h3>📊 کیفیت داده</h3><p class="muted">امتیاز کیفیت داده هر نماد - تازگی، کامل بودن، دقت</p><div id="excellentQuality" class="muted">در حال بارگذاری...</div></article>
+          <article><h3>🚨 تشخیص آنومالی</h3><p class="muted">تشخیص جهش قیمت مشکوک، حجم غیرعادی، عدم تعادل دفتر سفارش</p><div id="excellentAnomalies" class="muted">در حال بارگذاری...</div></article>
+          <article><h3>📡 معماری رویداد-محور</h3><p class="muted">EventBus داخلی - system.startup, ws.connected, market.refresh</p><div id="excellentEvents" class="muted"><a href="/api/v07/events" target="_blank">/api/v07/events</a> - <a href="/api/v07/metrics" target="_blank">/metrics</a></div></article>
+          <article><h3>🔒 امنیت عالی</h3><p class="muted">Request ID، Audit Log، Rate Limit per-path، Encryption at rest، Security Headers</p><div class="muted">X-Request-ID, X-Frame-Options, CSP nonce-ready</div></article>
+        </div>
+      </div>
+      <div class="panel-head" style="margin-top:1.5rem"><h3>🎯 بهینه‌سازی پرتفو (MPT)</h3></div>
+      <div id="excellentPortfolio" class="muted">در حال بارگذاری پرتفو بهینه...</div>
+    </section>
+
+    <section class="panel" id="tab-guide">
+      <div class="guide">
+        <h2>راهنمای فاز ۲</h2>
+        <div class="guide-grid">
+          <article>
+            <h3>تحرکات بزرگان</h3>
+            <p>هر رفرش، اسنپ‌شات نمادها در SQLite ذخیره می‌شود. اختلاف پول خالص، سرانه، قدرت خریدار و قیمت نسبت به ۱۰ دقیقه قبل امتیازدهی می‌شود — مشابه «بازی بزرگان» تابلوخوانی.</p>
+          </article>
+          <article>
+            <h3>تابلو کستیک</h3>
+            <ul>
+              <li><b>D⁺</b> قدرت تقاضای لحظه‌ای</li>
+              <li><b>M⁺</b> مومنتوم پول حقیقی</li>
+              <li><b>عدد طلایی</b> ترکیب سرانه/قدرت/حجم/تقاضا</li>
+              <li><b>کراس / ساعت</b> رابطه آخرین و پایانی</li>
+            </ul>
+          </article>
+          <article>
+            <h3>پورتفو مجازی</h3>
+            <p>نماد اضافه کنید تا همیشه امتیاز ورود/خروج و شاخص‌های تابلو را یکجا ببینید. از جدول‌ها با دکمه ＋ هم می‌توانید اضافه کنید.</p>
+          </article>
+          <article>
+            <h3>تنظیمات</h3>
+            <p>آستانه پول داغ، حجم مشکوک، قدرت خریدار، امتیاز ورود/خروج و پنجره تحرکات را مطابق سبک معاملاتی خود تنظیم کنید.</p>
+          </article>
+          <article>
+            <h3>APIهای جدید</h3>
+            <pre class="code">GET  /api/big-moves?window_sec=600
+GET  /api/tablocastic
+GET  /api/alerts
+GET  /api/portfolio
+POST /api/portfolio  {"symbol":"فملی"}
+PUT  /api/config/thresholds
+GET  /api/history/فملی?hours=6</pre>
+          </article>
+          <article class="warn-box">
+            <h3>⚠ سلب مسئولیت</h3>
+            <p>ابزار کمک‌تحلیلی است؛ سیگنال تضمینی خرید/فروش نیست.</p>
+          </article>
+        </div>
+        <h3 style="margin-top:1.5rem">نقشه راه</h3>
+        <ol class="roadmap">
+          <li class="done"><b>فاز ۱:</b> هسته شکار، پول داغ، بازی بازار، صنایع</li>
+          <li class="done"><b>فاز ۲:</b> اسنپ‌شات، تحرکات بزرگان، تابلو کستیک، پورتفو، هشدارها</li>
+          <li class="done"><b>فاز ۳:</b> صفحه نماد + نمودار، نقشه بازار، فیلترنویسی، بنیادی</li>
+          <li class="done"><b>فاز ۴ (فعلی):</b> WebSocket، تلگرام/بله، بک‌تست، اختیار معامله</li>
+        </ol>
+      </div>
+    </section>
+  </main>
+
+  <div class="modal hidden" id="symbolModal">
+    <div class="modal-card wide">
+      <button class="modal-close" id="modalClose">×</button>
+      <div id="modalBody"></div>
+    </div>
+  </div>
+
+  <div class="modal hidden" id="deepFundModal">
+    <div class="modal-card wide" style="width:min(980px,100%);max-height:92vh">
+      <button class="modal-close" id="deepFundClose">×</button>
+      <div id="deepFundBody"></div>
+    </div>
+  </div>
+
+  <footer class="footer">
+    <span>رادار بورس v3.0.0 — معماری Meta · WebSocket · حالت خصوصی · فارکس/طلا</span>
+    <span id="lastUpdate">—</span>
+  </footer>
+
+  <div id="paletteRoot"></div>
+  <script src="/static/vendor/lightweight-charts.standalone.production.js"></script>
+  <script type="module" src="/static/js/main.js"></script>
+  <script src="/static/js/sw-register.js"></script>
+</body>
+</html>

@@ -1,0 +1,15 @@
+RADAR CHART
+Copyright (c) 2026 aresmaeily
+
+This product contains code migrated verbatim from aresmaeily/shekar-saham
+(commit 7a41563968dc5ac5d57f5f3d7ac3a674e735ee58), licensed MIT. Those files
+keep their original paths under upstream/shekar-saham/.
+
+Third-party components:
+- TradingView Lightweight Charts v4.2.0
+  Copyright (c) 2024 TradingView, Inc.
+  Licensed under the Apache License 2.0
+  https://www.apache.org/licenses/LICENSE-2.0
+  Vendored at upstream/shekar-saham/frontend/vendor/lightweight-charts.standalone.production.js
+- Vazirmatn font family (SIL Open Font License 1.1)
+  Vendored at upstream/shekar-saham/frontend/fonts/
