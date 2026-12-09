@@ -149,6 +149,10 @@ def create_app(include_routers: bool = True) -> FastAPI:
             "forbidden_modules": list(FORBIDDEN_MODULES),
         }
 
+    from .routes import router as product_router
+
+    app.include_router(product_router)
+
     if include_routers:
         import importlib
 

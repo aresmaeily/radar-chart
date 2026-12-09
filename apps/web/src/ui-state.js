@@ -30,10 +30,17 @@ export const Status = Object.freeze({
 export const CHART_TYPES = Object.freeze([
   'candlestick',
   'hollow-candles',
+  'volume-candles',
   'ohlc-bars',
   'line',
   'area',
   'heikin-ashi',
+  // Sequence constructions: these replace the bar series, not just its style.
+  'renko',
+  'range',
+  'line-break',
+  'kagi',
+  'point-and-figure',
 ]);
 
 export const LOCALES = Object.freeze({ fa: 'fa', en: 'en' });

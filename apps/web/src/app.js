@@ -22,6 +22,7 @@ import { ChartView } from './chart-view.js';
 import { loadSeries } from '../../../packages/chart-core/src/data/adapter.js';
 import { DrawingStore, DrawingType, fibonacciLevels } from '../../../packages/chart-core/src/drawings.js';
 import { LAYOUTS, createWorkspace, updateChart, WorkspaceStore } from '../../../packages/chart-core/src/workspace.js';
+import { createMtfController, createPackageController, createReplayController } from './panels.js';
 
 /** Every id the wiring expects to find in index.html. */
 export const REQUIRED_IDS = Object.freeze([
@@ -50,7 +51,35 @@ export const REQUIRED_IDS = Object.freeze([
   'locale-toggle',
   'sync-crosshair',
   'sync-time-range',
+  'replay-start',
+  'replay-toggle',
+  'replay-forward',
+  'replay-back',
+  'replay-speed',
+  'replay-seek',
+  'replay-status',
+  'mtf-select',
+  'mtf-apply',
+  'mtf-status',
+  'package-input',
+  'package-install',
+  'package-list',
+  'package-status',
+  'program-list',
 ]);
+
+/**
+ * Chart type to replay series kind. Time-based rendering replays exactly; the
+ * derived constructions cannot be rewound mid-brick, and the replay engine says
+ * so instead of inventing a bar.
+ */
+const SERIES_KIND = Object.freeze({
+  renko: 'renko',
+  range: 'range',
+  kagi: 'kagi',
+  'point-and-figure': 'point-and-figure',
+  'line-break': 'line-break',
+});
 
 const DRAWING_TOOLS = Object.freeze(['cursor', DrawingType.TREND_LINE, DrawingType.HORIZONTAL_LINE, DrawingType.RECTANGLE, DrawingType.FIBONACCI, DrawingType.TEXT]);
 
@@ -63,7 +92,15 @@ const TOOL_LABELS = Object.freeze({
   [DrawingType.TEXT]: { fa: 'متن', en: 'Text' },
 });
 
-export function mountApp({ document: doc, createChart, adapters, storage, locale = 'fa', autoLoad = true }) {
+export function mountApp({
+  document: doc,
+  createChart,
+  adapters,
+  storage,
+  locale = 'fa',
+  autoLoad = true,
+  programs = () => [],
+}) {
   if (!doc) throw new Error('mountApp needs a document');
   if (!Array.isArray(adapters) || adapters.length === 0) throw new Error('mountApp needs at least one data adapter');
 
@@ -80,6 +117,7 @@ export function mountApp({ document: doc, createChart, adapters, storage, locale
   const store = new WorkspaceStore(storage);
   let activeTool = 'cursor';
   let pendingPoint = null;
+  let replayActiveFor = null;
 
   const grid = byId('chart-grid');
   const overlayElement = byId('state-overlay');
@@ -145,6 +183,105 @@ export function mountApp({ document: doc, createChart, adapters, storage, locale
     byId('state-message').textContent = message;
   }
 
+  const replay = createReplayController({ onUpdate: (snapshot) => renderReplay(snapshot) });
+  const mtf = createMtfController({ baseTimeframe: state.timeframe });
+  const packages = createPackageController({ programs });
+
+  function activeModel() {
+    return chartById(state, state.activeChartId);
+  }
+
+  function barsForRender(model) {
+    const snapshot = replay.getState();
+    if (snapshot.active && replayActiveFor === model.id && snapshot.visibleBars.length) {
+      return snapshot.visibleBars;
+    }
+    return model.bars;
+  }
+
+  function renderReplay(snapshot) {
+    const fa = state.locale === 'fa';
+    const el = byId('replay-status');
+    if (!snapshot.active) {
+      el.textContent = fa ? 'بازپخش فعال نیست' : 'Replay is off';
+    } else {
+      const refusal = snapshot.refusal ? ` — ${snapshot.refusal.message}` : '';
+      el.textContent = `${snapshot.phase} · ${snapshot.cursor + 1}/${snapshot.total} · ${snapshot.speed}${refusal}`;
+    }
+    el.className = `panel-status${snapshot.refusal ? ' warn' : ''}`;
+    byId('replay-toggle').textContent = snapshot.phase === 'playing' ? (fa ? 'توقف' : 'Pause') : fa ? 'پخش' : 'Play';
+    byId('replay-back').disabled = !snapshot.active;
+    byId('replay-forward').disabled = !snapshot.active;
+    byId('replay-seek').max = String(Math.max(0, snapshot.total - 1));
+    byId('replay-seek').value = String(Math.max(0, snapshot.cursor));
+    byId('replay-speed').value = snapshot.speed;
+    if (snapshot.active) renderCharts();
+  }
+
+  function renderMtf() {
+    const snapshot = mtf.getState();
+    const el = byId('mtf-status');
+    if (!snapshot.higherTimeframe) {
+      el.textContent = state.locale === 'fa' ? 'تایم‌فریم بالاتر را انتخاب کنید' : 'Pick a higher timeframe';
+    } else if (snapshot.refusal) {
+      el.textContent = snapshot.refusal.message;
+    } else {
+      el.textContent = `${snapshot.higherTimeframe}: ${snapshot.higherCount} ${state.locale === 'fa' ? 'کندل بسته' : 'closed bars'} · ${snapshot.closedRows}/${snapshot.baseCount} ${state.locale === 'fa' ? 'ردیف هم‌تراز' : 'rows aligned'}`;
+    }
+    el.className = `panel-status${snapshot.refusal ? ' warn' : ''}`;
+  }
+
+  function renderPackages() {
+    const snapshot = packages.getState();
+    const list = byId('package-list');
+    while (list.firstChild) list.removeChild(list.firstChild);
+    for (const pkg of snapshot.packages) {
+      const chip = doc.createElement('span');
+      chip.className = 'chip';
+      chip.dataset.track = 'package';
+      chip.textContent = `${pkg.id}@${pkg.version}`;
+      const remove = doc.createElement('button');
+      remove.className = 'chip-remove';
+      remove.textContent = '×';
+      remove.setAttribute('aria-label', `${state.locale === 'fa' ? 'حذف بسته' : 'Remove package'} ${pkg.id}`);
+      on(remove, 'click', () => {
+        packages.remove(pkg.id);
+        render();
+      });
+      chip.appendChild(remove);
+      list.appendChild(chip);
+    }
+
+    const programList = byId('program-list');
+    while (programList.firstChild) programList.removeChild(programList.firstChild);
+    for (const program of snapshot.programs) {
+      const chip = doc.createElement('span');
+      chip.className = 'chip readonly';
+      chip.dataset.track = 'rsl-program';
+      chip.textContent = `${program.id}${program.version ? `@${program.version}` : ''}`;
+      chip.setAttribute('title', state.locale === 'fa' ? 'برنامه RSL — فقط نمایش' : 'RSL program — display only');
+      programList.appendChild(chip);
+    }
+
+    const status = byId('package-status');
+    if (snapshot.refusal) {
+      status.textContent = snapshot.refusal.message;
+      status.className = 'panel-status warn';
+    } else if (snapshot.lastAction) {
+      status.textContent = `${snapshot.lastAction.action}: ${snapshot.lastAction.id}@${snapshot.lastAction.version}`;
+      status.className = 'panel-status';
+    } else {
+      status.textContent = '';
+      status.className = 'panel-status';
+    }
+  }
+
+  function renderPanels() {
+    renderReplay(replay.getState());
+    renderMtf();
+    renderPackages();
+  }
+
   function render() {
     byId('status-line').textContent = statusMessage(state);
 
@@ -162,6 +299,7 @@ export function mountApp({ document: doc, createChart, adapters, storage, locale
     renderIndicators();
     renderToolbar();
     renderOverlay();
+    renderPanels();
   }
 
   function renderOverlay() {
@@ -209,7 +347,7 @@ export function mountApp({ document: doc, createChart, adapters, storage, locale
       }
       view.model = model;
       if (state.status === Status.READY) {
-        view.render(model);
+        view.render({ ...model, bars: barsForRender(model) });
         view.renderDrawings(drawingStoreFor(model.id).list());
       }
     }
@@ -446,6 +584,46 @@ export function mountApp({ document: doc, createChart, adapters, storage, locale
   on(byId('sync-crosshair'), 'change', (event) => dispatch({ type: 'sync/set', channel: 'crosshair', enabled: event.target.checked }));
   on(byId('sync-time-range'), 'change', (event) => dispatch({ type: 'sync/set', channel: 'timeRange', enabled: event.target.checked }));
 
+  on(byId('replay-start'), 'click', () => {
+    const model = activeModel();
+    if (!model || !Array.isArray(model.bars) || model.bars.length === 0) {
+      toast(state.locale === 'fa' ? 'ابتدا داده بارگذاری کنید' : 'Load data first');
+      return;
+    }
+    replayActiveFor = model.id;
+    const seriesKind = SERIES_KIND[model.chartType] ?? 'time-bars';
+    const start = Math.max(0, Math.floor(model.bars.length * 0.5));
+    const snapshot = replay.start({ bars: model.bars, seriesKind, startIndex: start });
+    if (snapshot.refusal) toast(snapshot.refusal.message);
+    render();
+  });
+
+  on(byId('replay-toggle'), 'click', () => replay.toggle());
+  on(byId('replay-forward'), 'click', () => replay.stepForward());
+  on(byId('replay-back'), 'click', () => {
+    const snapshot = replay.stepBack();
+    if (snapshot.refusal) toast(snapshot.refusal.message);
+  });
+  on(byId('replay-speed'), 'change', (event) => replay.setSpeed(event.target.value));
+  on(byId('replay-seek'), 'change', (event) => replay.seek(Number(event.target.value)));
+
+  on(byId('mtf-apply'), 'click', () => {
+    const model = activeModel();
+    if (!model || !Array.isArray(model.bars) || model.bars.length === 0) {
+      toast(state.locale === 'fa' ? 'ابتدا داده بارگذاری کنید' : 'Load data first');
+      return;
+    }
+    mtf.select(model.bars, byId('mtf-select').value);
+    render();
+  });
+
+  on(byId('package-install'), 'click', () => {
+    const model = activeModel();
+    const bars = Array.isArray(model?.bars) ? model.bars : [];
+    packages.install(byId('package-input').value, { bars });
+    render();
+  });
+
   on(byId('import-input'), 'change', async (event) => {
     const file = event.target.files?.[0];
     if (!file) return;
@@ -494,8 +672,12 @@ export function mountApp({ document: doc, createChart, adapters, storage, locale
     hydrate,
     getView: (chartId) => views.get(chartId),
     drawingStoreFor,
+    replay,
+    mtf,
+    packages,
     destroy() {
       for (const { el, type, handler } of listeners) el.removeEventListener(type, handler);
+      replay.dispose();
       for (const view of views.values()) view.destroy();
       views.clear();
     },

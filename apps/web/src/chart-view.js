@@ -9,9 +9,77 @@
  * not depend on a global at module load time.
  */
 
-import { applyRenderStyle } from '../../../packages/chart-core/src/constructions.js';
+import {
+  applyRenderStyle,
+  heikinAshi,
+  kagi,
+  lineBreak,
+  pointAndFigure,
+  rangeBars,
+  renko,
+  ConstructionError,
+} from '../../../packages/chart-core/src/constructions.js';
 import { projectDrawing } from '../../../packages/chart-core/src/drawings.js';
 import { indicatorPanels } from './ui-state.js';
+
+/**
+ * Constructions that replace the bar sequence instead of restyling it.
+ *
+ * Renko, range and line-break produce OHLC bars, so they render as candles.
+ * Kagi and Point & Figure do not produce bars at all: they produce turning
+ * points and columns. Rendering them as candles would be a lie, so they are
+ * projected to a line over the same time axis and labelled as such.
+ */
+const DERIVED = Object.freeze({
+  renko: { style: 'candlestick', build: (bars) => renko(bars, { brickSize: defaultBrick(bars) }).bars },
+  range: { style: 'candlestick', build: (bars) => rangeBars(bars, { rangeSize: defaultRange(bars) }) },
+  'line-break': { style: 'candlestick', build: (bars) => lineBreak(bars, { lineCount: 3 }) },
+  kagi: { style: 'line', build: (bars) => kagiToBars(bars) },
+  'point-and-figure': { style: 'line', build: (bars) => pnfToBars(bars) },
+});
+
+export const DERIVED_TYPES = Object.freeze(Object.keys(DERIVED));
+
+function averageClose(bars) {
+  const closes = bars.map((b) => b.close);
+  return closes.reduce((a, b) => a + b, 0) / Math.max(1, closes.length);
+}
+
+function defaultBrick(bars) {
+  // One percent of the average close: a stable, explainable default rather than
+  // a magic constant that would behave differently on every symbol.
+  return Math.max(0.01, averageClose(bars) * 0.01);
+}
+
+function defaultRange(bars) {
+  return Math.max(0.01, averageClose(bars) * 0.01);
+}
+
+function kagiToBars(bars) {
+  const points = kagi(bars, { reversal: Math.max(0.01, averageClose(bars) * 0.02) });
+  return points.map((p) => ({ time: p.time, open: p.value, high: p.value, low: p.value, close: p.value }));
+}
+
+function pnfToBars(bars) {
+  const box = Math.max(0.01, averageClose(bars) * 0.01);
+  const columns = pointAndFigure(bars, { boxSize: box, reversal: 3 });
+  return columns.map((c) => {
+    const value = c.to * box;
+    return { time: c.time, open: value, high: value, low: value, close: value };
+  });
+}
+
+/** Apply a chart type, derived or not, and report what was actually rendered. */
+export function resolveChartType(chartType, bars) {
+  const derived = DERIVED[chartType];
+  if (!derived) return { bars, style: chartType, derived: false };
+  try {
+    return { bars: derived.build(bars), style: derived.style, derived: true };
+  } catch (error) {
+    if (error instanceof ConstructionError) throw error;
+    throw new ConstructionError(`cannot render ${chartType}: ${error.message}`);
+  }
+}
 
 const LIBRARY_STYLES = {
   candlestick: 'Candlestick',
@@ -66,7 +134,8 @@ export class ChartView {
     if (model) this.model = model;
     this.#clearSeries();
 
-    const styled = applyRenderStyle(this.model.bars, this.model.chartType);
+    const resolved = resolveChartType(this.model.chartType, this.model.bars);
+    const styled = applyRenderStyle(resolved.bars, resolved.style);
     const bars = styled.bars;
     const { overlays, panes } = indicatorPanels({ ...this.model, bars });
 

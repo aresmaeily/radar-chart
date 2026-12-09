@@ -34,7 +34,7 @@ The D01–D24 identifiers below follow the requirement clusters named in the Mas
 
 ## 3. Matrix
 
-Status column reflects Phase 2 (chart core and primary UX), verified on pushed commit `c6a15cb` in CI run 48272563340 and in a fresh clone (see `RESULTS.md` R-10, R-11). Tests named are in `packages/chart-core/test/` and `apps/web/test/`; counts below are from the checkpoint run recorded in `HANDOFF.md`.
+Status column reflects Phase 3 (advanced analysis, replay/MTF UX, lifecycle governance, platform reality), verified on the Phase 3 checkpoint SHA recorded in `HANDOFF.md`. Tests named are in `packages/chart-core/test/`, `apps/web/test/` and `tests/product/`; counts below are from the checkpoint run recorded in `HANDOFF.md`.
 
 | ID | Dimension (EN) | بُعد (FA) | Phase 1 status | Evidence |
 | --- | --- | --- | --- | --- |
@@ -52,17 +52,17 @@ Status column reflects Phase 2 (chart core and primary UX), verified on pushed c
 | D11 | Workspace persistence and independent chart configuration | ماندگاری محیط کار و پیکربندی مستقل نمودار | `IMPLEMENTED_TESTED` | `workspace.test.js`: schema v2, explicit v1 migration, injected-storage round trip, corrupt document raises a typed error; `app.test.js` rehydrates layout, indicators and drawings. |
 | D12 | Trust and data-provenance layer | لایه اعتماد و منشأ داده | `IMPLEMENTED_TESTED` | `services/chart_api/trust.py` + `tests/product/test_trust_rules.py` (5 tests): `verified=False` ⇒ `SYNTHETIC_OR_PAPER`, user import retained, no automatic upgrade. |
 | D13 | Import and export of series and workspaces | ورود و خروجی سری‌ها و محیط‌ها | `IMPLEMENTED_PARTIALLY_TESTED` | CSV import implemented and tested end-to-end (`adapter.test.js`, `app.test.js` including malformed file); workspace serialisation exists but there is no workspace-file import UI yet. |
-| D14 | Replay — deterministic, speed control, seek, forward/backward stepping, event records | بازپخش — قطعی، کنترل سرعت، جست‌وجو، گام جلو/عقب، رکورد رویداد | `IMPLEMENTED_PARTIALLY_TESTED` | `replay.test.js` (14 tests): deterministic fingerprints, audit trail, seek, speed, replay-equals-full-series check, and honest refusal to rewind non-backtrackable constructions. No replay UI yet (Phase 3). |
+| D14 | Replay — deterministic, speed control, seek, forward/backward stepping, event records | بازپخش — قطعی، کنترل سرعت، جست‌وجو، گام جلو/عقب، رکورد رویداد | `IMPLEMENTED_TESTED` | `replay.test.js` (14 tests) for the engine, `apps/web/test/panels.test.js` (29 tests) for the controller and `phase3-wiring.test.js` for the DOM wiring: play/pause, forward, backward, seek, five speeds, audit records, and an explicit refusal to rewind non-backtrackable constructions. |
 | D15 | Alerts — creation, dedup, audit trail, MTF conditions, provenance | هشدارها — ساخت، حذف تکراری، ردّ حسابرسی، شرایط چند-تایم‌فریمی، منشأ | `PARTIAL` | `domain/governed_alerts.py`, `engines/strategy_alerts.py`, `api/alert_ops.py` migrated with tests; MTF conditions absent. |
 | D16 | Watchlists and screening with custom columns | دیده‌بان و غربالگری با ستون‌های سفارشی | `IMPLEMENTED_PARTIALLY_TESTED` | `engines/screener.py`, `filter_dsl.py`, `api/excellent.py` migrated; custom-column configuration untested. |
-| D17 | Multi-timeframe analysis — alignment, resampling, no-lookahead | تحلیل چند-تایم‌فریمی — هم‌ترازی، بازنمونه‌برداری، بدون نگاه به آینده | `IMPLEMENTED_PARTIALLY_TESTED` | `mtf.test.js` and `no-lookahead.test.js`: resampling drops the open bucket, alignment maps only closed buckets, truncation proves no forward reads. Strategy-runtime integration remains in the Python layer. |
-| D18 | Backtesting — deterministic, costs, slippage, same-bar policy, metrics, risk analytics | بک‌تست — قطعی، هزینه‌ها، لغزش، سیاست کندل هم‌زمان، سنجه‌ها، تحلیل ریسک | `IMPLEMENTED_PARTIALLY_TESTED` | `engines/backtest.py`, `execution_model.py`, `metrics.py` with migrated tests; reproducibility metadata envelope not yet emitted. |
-| D19 | Optimization and walk-forward evaluation, robustness, leakage prevention | بهینه‌سازی و آزمون گام‌به‌گام، استحکام، جلوگیری از نشت داده | `IMPLEMENTED_PARTIALLY_TESTED` | `backtest_optimizer.py`, `walk_forward.py`, `holdout.py` with tests; walk-forward efficiency reporting untested. |
-| D20 | Strategy lifecycle governance DRAFT→…→PAPER-ELIGIBLE with no auto-promotion | حاکمیت چرخه عمر استراتژی بدون ارتقای خودکار | `IMPLEMENTED_TESTED` | `services/strategy_lab_service.py` + `api/strategy_lab.py`; migrated lifecycle tests pass. |
-| D21 | AI chart analysis, Golden Set evaluation, bounded research memory | تحلیل نمودار با هوش مصنوعی، ارزیابی Golden Set، حافظه پژوهشی کرانمند | `PARTIAL` | Golden Set v1/v2 + evaluation harness migrated and tested; AI-2 seam disabled (`AI2_ENABLED=0`), advisory-only path unbuilt. |
-| D22 | Windows application — packaging, installer, multi-window, monitor behaviour | برنامه ویندوز — بسته‌بندی، نصب‌کننده، چند-پنجره، رفتار مانیتور | `NOT_IMPLEMENTED` | Only the website `electron/` shell migrated. Phase 3. |
-| D23 | Android application — real app, gestures, lifecycle, APK/AAB | برنامه اندروید — اپ واقعی، اشاره‌ها، چرخه عمر، APK/AAB | `NOT_IMPLEMENTED` | Source repository holds a Capacitor config and a README only. Phase 3. |
-| D24 | Security, performance and competitive benchmark | امنیت، کارایی و بنچمارک رقابتی | `PARTIAL` | Governance gates enforced and tested; one endpoint measured with p50/p95 in `RESULTS.md`; competitor claims remain `UNVERIFIED`. |
+| D17 | Multi-timeframe analysis — alignment, resampling, no-lookahead | تحلیل چند-تایم‌فریمی — هم‌ترازی، بازنمونه‌برداری، بدون نگاه به آینده | `IMPLEMENTED_TESTED` | `mtf.test.js` and `no-lookahead.test.js` for resampling and alignment, plus `panels.test.js` (MTF controller: base-timeframe mismatch refused, closed-bucket-only rows) and the DOM wiring test. |
+| D18 | Backtesting — deterministic, costs, slippage, same-bar policy, metrics, risk analytics | بک‌تست — قطعی، هزینه‌ها، لغزش، سیاست کندل هم‌زمان، سنجه‌ها، تحلیل ریسک | `IMPLEMENTED_TESTED` | Migrated `engines/backtest.py` with its tests, plus `tests/product/test_backtest_envelope.py` (20 tests): bars digest, cost model, same-bar policy, payload digest, and a raised `TRUST_CONTRADICTION` when a run claims verification without historical provenance. |
+| D19 | Optimization and walk-forward evaluation, robustness, leakage prevention | بهینه‌سازی و آزمون گام‌به‌گام، استحکام، جلوگیری از نشت داده | `IMPLEMENTED_PARTIALLY_TESTED` | `tests/product/test_walk_forward_reuse.py` (8 tests) exercises the migrated walk-forward engine directly: rolling disjoint test windows, per-fold seed derivation, out-of-sample confirmed exactly once per fold, reproducibility digest stability, and an envelope binding the fold table to the exact bars. Walk-forward efficiency reporting is still not computed. |
+| D20 | Strategy lifecycle governance DRAFT→…→PAPER-ELIGIBLE with no auto-promotion | حاکمیت چرخه عمر استراتژی بدون ارتقای خودکار | `IMPLEMENTED_TESTED` | `services/chart_api/lifecycle.py` + `tests/product/test_lifecycle.py` (21 tests) and `test_product_routes.py`: six ordered states, skip and backwards transitions refused, human-only approval, self-approval refused, evidence required per state, no automatic promotion, and refusals recorded in the audit trail. |
+| D21 | AI chart analysis, Golden Set evaluation, bounded research memory | تحلیل نمودار با هوش مصنوعی، ارزیابی Golden Set، حافظه پژوهشی کرانمند | `IMPLEMENTED_PARTIALLY_TESTED` | `services/chart_api/ai_analysis.py` + `tests/product/test_ai_analysis.py` (10 tests): the advisory-only seam refuses with `AI2_DISABLED` while the gate is closed and with `AI2_NO_PROVIDER` even if the gate were opened, produces an audit record either way, and contains no network or execution surface. No provider is implemented, by decision. |
+| D22 | Windows application — packaging, installer, multi-window, monitor behaviour | برنامه ویندوز — بسته‌بندی، نصب‌کننده، چند-پنجره، رفتار مانیتور | `BLOCKED` | No Windows host, installer toolchain or signing key in this environment; the order forbids inventing platform builds. Recorded as `H-04` for the owner. Only the migrated `electron/` shell exists. |
+| D23 | Android application — real app, gestures, lifecycle, APK/AAB | برنامه اندروید — اپ واقعی، اشاره‌ها، چرخه عمر، APK/AAB | `BLOCKED` | No Android SDK, device or keystore in this environment. The source repository holds a Capacitor config and a README only. Recorded as `H-04`. |
+| D24 | Security, performance and competitive benchmark | امنیت، کارایی و بنچمارک رقابتی | `PARTIAL` | Governance gates enforced and tested; five benchmark families measured with p50/p95 over 120 samples (still `PROVISIONAL`); competitor claims are now dated and cited in `docs/benchmark/COMPETITIVE.md`, with two claims still `UNVERIFIED` there. No platform binaries, so the dimension cannot close. |
 
 ## 4. Status distribution at the Phase 2 checkpoint
 
@@ -70,15 +70,28 @@ Status column reflects Phase 2 (chart core and primary UX), verified on pushed c
 
 | Status | Count | Rows |
 | --- | --- | --- |
-| `IMPLEMENTED_TESTED` | 12 | D01, D02, D03, D04, D06a, D06b, D07, D08, D09, D11, D12, D20 |
-| `IMPLEMENTED_PARTIALLY_TESTED` | 6 | D13, D14, D16, D17, D18, D19 |
-| `PARTIAL` | 4 | D05, D15, D21, D24 |
+| `IMPLEMENTED_TESTED` | 15 | D01, D02, D03, D04, D06a, D06b, D07, D08, D09, D11, D12, D14, D17, D18, D20 |
+| `IMPLEMENTED_PARTIALLY_TESTED` | 3 | D13, D16, D19 |
+| `PARTIAL` | 3 | D05, D15, D24 |
 | `PLANNED` | 0 | — |
-| `NOT_IMPLEMENTED` | 3 | D10, D22, D23 |
-| `BLOCKED` | 0 | — |
+| `NOT_IMPLEMENTED` | 1 | D10 |
+| `BLOCKED` | 2 | D22, D23 |
 | `NOT_APPLICABLE` | 0 | — |
-| `UNVERIFIED` | 0 | Competitor comparisons are collected in Phase 3, with URL and access date |
+| `UNVERIFIED` | 0 rows | Competitor claims moved into `docs/benchmark/COMPETITIVE.md`; C-08 and C-09 stay `UNVERIFIED` there |
 | `PROVISIONAL` | 0 rows | The provisional thresholds are carried inside D24 |
+
+D21 moved from `PARTIAL` to `IMPLEMENTED_PARTIALLY_TESTED`; D16 and D13 stayed where Phase 2 left them because no Phase 3 work touched them.
+### Phase 3 movement and why
+
+| Dimension | Phase 2 → Phase 3 | Reason |
+| --- | --- | --- |
+| D14 | `IMPLEMENTED_PARTIALLY_TESTED` → `IMPLEMENTED_TESTED` | The replay engine gained a real UI: play/pause, forward, backward, seek, speed control, audit records, and a tested refusal to rewind constructions that cannot be reconstructed backwards. |
+| D17 | `IMPLEMENTED_PARTIALLY_TESTED` → `IMPLEMENTED_TESTED` | MTF moved from library-only to a controller and a panel, with the base-timeframe mismatch refused in a test rather than silently resampled. |
+| D18 | `IMPLEMENTED_PARTIALLY_TESTED` → `IMPLEMENTED_TESTED` | The reproducibility envelope is now emitted and re-verified: bars digest, cost model, payload digest, and a trust contradiction raised when a claim outruns its provenance. |
+| D20 | `IMPLEMENTED_TESTED` (no move) | Phase 2 credited the migrated lifecycle; Phase 3 added a product-owned state machine with the stricter rules the order requires (human-only approval, self-approval refused, evidence per state). The status did not change, the evidence did. |
+| D21 | `PARTIAL` → `IMPLEMENTED_PARTIALLY_TESTED` | The advisory-only seam exists, refuses in two distinct ways, and audits both. It remains partial because no provider is implemented — deliberately, with `AI2_ENABLED=0`. |
+| D22 | `NOT_IMPLEMENTED` → `BLOCKED` | The move is a correction of honesty, not of progress: the work cannot be done in this environment and is now recorded against the owner item `H-04`. |
+| D23 | `NOT_IMPLEMENTED` → `BLOCKED` | As D22. |
 
 ### Phase 2 movement and why
 

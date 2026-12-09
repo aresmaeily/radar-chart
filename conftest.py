@@ -14,11 +14,21 @@ from __future__ import annotations
 
 import os
 import sys
+import tempfile
 import types
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent
 UPSTREAM_BACKEND = REPO_ROOT / "upstream" / "shekar-saham" / "backend"
+
+# The migrated backend keeps its runtime files (market cache, history snapshots,
+# SQLite database) under ``<repo>/data`` by default, which is inside the verbatim
+# snapshot. Tests that touch those stores would then dirty files that the
+# provenance manifest promises are untouched. The backend already reads
+# ``RADAR_DATA_DIR`` for exactly this case, so the harness points it at a
+# throwaway directory before any ``app`` module is imported.
+_RUNTIME_DATA_DIR = Path(tempfile.mkdtemp(prefix="radar-chart-runtime-"))
+os.environ["RADAR_DATA_DIR"] = str(_RUNTIME_DATA_DIR)
 
 for path in (REPO_ROOT, UPSTREAM_BACKEND):
     if str(path) not in sys.path:

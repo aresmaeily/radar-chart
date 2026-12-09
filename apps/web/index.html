@@ -70,6 +70,51 @@
 
   <div id="drawing-toolbar" class="drawing-toolbar" role="toolbar" aria-label="ابزارهای ترسیم"></div>
 
+  <section class="panels" aria-label="ابزارهای تحلیل / Analysis tools">
+    <div class="panel" id="replay-panel">
+      <h2 class="panel-title">بازپخش / Replay</h2>
+      <div class="panel-row">
+        <button id="replay-start" type="button" class="button">شروع بازپخش</button>
+        <button id="replay-toggle" type="button" class="button">پخش</button>
+        <button id="replay-back" type="button" class="button ghost" aria-label="گام عقب">◀</button>
+        <button id="replay-forward" type="button" class="button ghost" aria-label="گام جلو">▶</button>
+        <select id="replay-speed" aria-label="سرعت بازپخش">
+          <option value="1x">1x</option>
+          <option value="2x">2x</option>
+          <option value="5x">5x</option>
+          <option value="10x">10x</option>
+        </select>
+        <input id="replay-seek" type="range" min="0" max="100" value="0" aria-label="جست‌وجوی بازپخش" />
+      </div>
+      <p id="replay-status" class="panel-status" aria-live="polite">بازپخش فعال نیست</p>
+    </div>
+
+    <div class="panel" id="mtf-panel">
+      <h2 class="panel-title">چند-تایم‌فریمی / Multi-timeframe</h2>
+      <div class="panel-row">
+        <select id="mtf-select" aria-label="تایم‌فریم بالاتر">
+          <option value="4h">4h</option>
+          <option value="1D">1D</option>
+          <option value="1W">1W</option>
+        </select>
+        <button id="mtf-apply" type="button" class="button">محاسبه</button>
+      </div>
+      <p id="mtf-status" class="panel-status" aria-live="polite">تایم‌فریم بالاتر را انتخاب کنید</p>
+    </div>
+
+    <div class="panel" id="package-panel">
+      <h2 class="panel-title">بسته شاخص / Indicator package</h2>
+      <textarea id="package-input" rows="4" spellcheck="false" aria-label="JSON بسته شاخص"></textarea>
+      <div class="panel-row">
+        <button id="package-install" type="button" class="button">نصب بسته</button>
+      </div>
+      <p id="package-status" class="panel-status" aria-live="polite"></p>
+      <div id="package-list" class="chips" aria-label="بسته‌های نصب‌شده"></div>
+      <h3 class="panel-subtitle">برنامه‌های RSL (فقط نمایش)</h3>
+      <div id="program-list" class="chips"></div>
+    </div>
+  </section>
+
   <main id="chart-grid" class="chart-grid layout-1">
     <div id="state-overlay" class="state-overlay empty" aria-hidden="false">
       <div class="state-box">

@@ -7,107 +7,122 @@
 | Field | Value |
 | --- | --- |
 | Branch | `feat/radar-chart-three-phase-build` (fork `aresmaeily2/radar-chart`) |
-| HEAD SHA | `c6a15cbab463dd3b26bcc8d5dbf418eecbc48306` |
+| HEAD SHA | `e182c99` (Phase 3 checkpoint) |
 | Phase 1 commit | `c0a6ba4` — migration, audit, foundation |
 | Phase 2 commit | `531055b` — chart core and primary UX |
 | Gate hardening | `bfee9fe`, `c6a15cb` — governance scan strengthened, CI job split |
+| Phase 2 docs checkpoint | `c034347` |
 | Base | `aresmaeily/radar-chart@main` = `1f95d7adcc83b49c2ec31191f953f1c9ee2a8054` |
-| Last green CI run | [48272563340](https://github.com/aresmaeily2/radar-chart/actions/runs/48272563340) — all four jobs |
-| Completed phase | **Phase 2 — independent chart core and primary chart UX** |
+| Completed phase | **Phase 3 — advanced analysis, platforms, acceptance evidence** (platforms blocked, see below) |
 | Delivered via | `aresmaeily2/radar-chart` (fork) → draft PR to `aresmaeily/radar-chart` |
-| Merged | Never. No PR was merged, no release, no deployment, no settings change. |
+| Merged | Never. No PR merged, no release, no deployment, no settings change. |
 
 ## Delivery route and its constraint
 
 The connected GitHub account is `aresmaeily2`, which has **read-only** permission
-on `aresmaeily/radar-chart` (`pull: true`, `push: false`). Direct commits to the
-upstream repository are therefore impossible from this session. Delivery is:
+on `aresmaeily/radar-chart` (`pull: true`, `push: false`). Delivery is therefore:
 
-1. commits on `feat/radar-chart-three-phase-build` in the fork `aresmaeily2/radar-chart`;
-2. a **draft** pull request from that branch into `aresmaeily/radar-chart:main`, unmerged;
-3. a ZIP archive plus a `git apply`-able patch against `1f95d7a` for manual
-   application by the owner, for the case where the fork route is not wanted.
+1. commits on `feat/radar-chart-three-phase-build` in the fork;
+2. a **draft** pull request into `aresmaeily/radar-chart:main`, unmerged;
+3. a ZIP plus a `git apply`-able patch against `1f95d7a` for manual application.
 
-## Phase 2 gate — evidence
+## Phase 3 gate — evidence
 
 | Gate item | State | Evidence |
 | --- | --- | --- |
-| ADR-001 written and committed | DONE | `docs/decisions/ADR-001-chart-product-independence.md` |
-| Chart types: candlestick, hollow, volume, OHLC, line, area, Heikin-Ashi | DONE | `packages/chart-core/src/constructions.js`, `test/constructions.test.js` |
-| Derived constructions: Renko, Kagi, P&F, Line Break, range 10R/100R/1000R | DONE | same, including reversal and whole-brick cases |
-| Volume and tick bars | DONE | `volumeBars`, `tickBars`, `validateTicks` |
-| Timeframes and intervals | DONE | `src/timeframe.js`, 12 tests, full catalog self-check |
-| Multi-chart 1 / 2 / 4 with synchronised crosshair | DONE | `src/workspace.js`, `apps/web/src/app.js`, `test/workspace.test.js` |
-| Drawings with persistence and coordinate stability | DONE | `src/drawings.js`, 16 tests |
-| Independent ADX / CCI / Williams %R reference validation | DONE | `src/reference.js` vs `src/indicators.js`; found and fixed a real DI warm-up defect |
-| Loading, empty, error and trust states | DONE | `ui-state.js`, `index.html`, `app.test.js` |
-| Build from a clean checkout | DONE | R-10 in `RESULTS.md`, fresh clone of `c6a15cb` |
-| Governance gates untouched and still enforced | DONE | strengthened, not weakened: R-09 |
-| No `market_service` / website coupling in the chart request path | DONE | `apps/web/test/independence.test.js`, ADR-001 |
+| Replay with speed, seek, forward/backward, audit | DONE | `apps/web/src/panels.js`, `apps/web/test/panels.test.js` (29), `phase3-wiring.test.js` (11) |
+| Backward stepping refused where the construction cannot be reconstructed | DONE | `NOT_BACKTRACKABLE` refusal tested in `panels.test.js` and `replay.test.js` |
+| Multi-timeframe alignment / resampling / no-lookahead in the UI | DONE | MTF controller in `panels.js`; mismatch refused, not silently resampled |
+| Indicator packages (D06a) vs strategy programs (D06b) kept separate | DONE | separate tracks in `panels.js`; `/api/v10/chart/programs` returns the program track with `execution: disabled`, and the package registry never executes code |
+| Lifecycle DRAFT→…→PAPER-ELIGIBLE, no auto-promotion | DONE | `services/chart_api/lifecycle.py`, `test_lifecycle.py` (21), `test_product_routes.py` (16) |
+| Human-only approval, self-approval refused, evidence per state | DONE | same files; `HUMAN_REQUIRED`, `SELF_APPROVAL_REFUSED`, `EVIDENCE_MISSING` |
+| Backtest reproducibility envelope | DONE | `backtest_envelope.py`, `test_backtest_envelope.py` (20) |
+| Walk-forward reuses the migrated engine, out-of-sample confirmed once | DONE | `test_walk_forward_reuse.py` (8) against `app.engines.walk_forward` |
+| AI chart analysis with AI-2 disabled | DONE (refusal) | `ai_analysis.py`, `test_ai_analysis.py` (10): `AI2_DISABLED`, `AI2_NO_PROVIDER`, audit record, no network surface |
+| Windows application | **BLOCKED** | no Windows host, installer toolchain or signing key; `H-04` |
+| Android application | **BLOCKED** | no Android SDK, device or keystore; `H-04` |
+| Security gates still closed and enforced | DONE | `scripts/check_governance.py` (AST + JS scan), six-gate CI grep, runtime defaults check; scanned 63 files clean |
+| Performance p50/p95 over ≥100 samples | `PROVISIONAL` | R-08, 120 samples, five families; thresholds unapproved (`H-03`) |
+| Competitive evidence with URL and access date | DONE | `COMPETITIVE.md`, ten claims, access date 2026-12-09, two still `UNVERIFIED` |
+| Evidence-backed D01–D24 | DONE | `STATUS.md` |
 
 ## D01–D24 at this checkpoint
 
-12 `IMPLEMENTED_TESTED` (D01, D02, D03, D04, D06a, D06b, D07, D08, D09, D11, D12, D20) ·
-6 `IMPLEMENTED_PARTIALLY_TESTED` (D13, D14, D16, D17, D18, D19) ·
-4 `PARTIAL` (D05, D15, D21, D24) ·
-3 `NOT_IMPLEMENTED` (D10, D22, D23).
-No dimension is `BLOCKED`, `NOT_APPLICABLE`, `UNVERIFIED` or `PROVISIONAL` **as a row**;
-competitor claims and the performance thresholds are recorded as `UNVERIFIED` /
-`PROVISIONAL` inside the dimensions that carry them. Full table with evidence in `STATUS.md`.
+15 `IMPLEMENTED_TESTED` (D01, D02, D03, D04, D06a, D06b, D07, D08, D09, D11, D12, D14, D17, D18, D20) ·
+3 `IMPLEMENTED_PARTIALLY_TESTED` (D13, D16, D19) ·
+3 `PARTIAL` (D05, D15, D24) ·
+1 `NOT_IMPLEMENTED` (D10) ·
+2 `BLOCKED` (D22, D23).
+
+`D22` and `D23` moved from `NOT_IMPLEMENTED` to `BLOCKED`: that is a correction of
+honesty about a hard environmental limit, not progress. Full table with evidence
+in `STATUS.md`; the movement rationale is in section 4 of the same file.
 
 ## Tests run and exact results
 
-Run locally on the working tree and again in a fresh clone of `c6a15cb`:
+Run on the working tree at this checkpoint:
 
 | Command | Result |
 | --- | --- |
 | `python3 scripts/verify_import.py --source ../shekar-saham` | `entries=258 text=249 binary=9 bytes=3797691 source_rehashed=258 ok=True` |
-| `python -m pytest upstream/shekar-saham/backend/tests` | `848 passed, 2 skipped` |
-| `python -m pytest tests` | `39 passed` (27 Phase 1 + 12 governance scanner) |
-| combined | `887 passed, 2 skipped` |
+| `.venv/bin/python -m pytest upstream/shekar-saham/backend/tests` | `848 passed, 2 skipped` |
+| `.venv/bin/python -m pytest tests` | `117 passed` |
+| combined | `963 passed, 2 skipped` |
 | `npm test` in `packages/chart-core` | 132 passed, 0 failed |
-| `npm test` in `apps/web` | 47 passed, 0 failed |
-| `npm run build` in `apps/web` | 18 files, 295.1 KiB |
-| `python scripts/check_governance.py .` | `gates closed: scanned 51 source files` |
+| `npm test` in `apps/web` | 87 passed, 0 failed |
+| `npm run build` in `apps/web` | `built 19 files, 319.8 KiB` |
+| `.venv/bin/python scripts/check_governance.py .` | `gates closed: scanned 63 source files, no gate opened` |
 
-Failing tests: none. Skips: 2, both website-only endpoints, reason recorded in
-the pytest summary.
+Failing tests: none. Skips: 2, both website-only endpoints, reason visible in the
+pytest summary.
+
+## Defects found by tests in this phase, and fixed
+
+| Defect | Where it showed up | Fix |
+| --- | --- | --- |
+| Replay could not step backward because the checkpoint was taken at the wrong cursor | `panels.test.js` | `createReplayController` marks a checkpoint at the current cursor before stepping |
+| MTF silently accepted a higher timeframe that was not a multiple of the base | `panels.test.js` | explicit refusal with a typed reason instead of an approximate resample |
+| Lifecycle snapshot dropped refusal records, hiding them from the audit trail | `test_product_routes.py` | `snapshot()` now emits a `refusals` list |
+| The self-approval rule had been written as "approver ≠ actor" instead of "approver ≠ strategy author" | `test_lifecycle.py` | rule corrected, with a test for the exact case |
+| Package install accepted a step list with no `source` step | `panels.test.js` | schema now requires a leading `{op:'source'}` step |
+| A full test run wrote the backend's market cache and SQLite file into the verbatim snapshot, dirtying files the provenance manifest calls untouched | `git status` after the run | the harness points `RADAR_DATA_DIR` at a temp directory before importing `app`, and `tests/migration/test_runtime_data_isolation.py` keeps it there |
 
 ## Data and trust limitations
 
 - Every series served today is deterministic seeded synthetic data
   (`trust_level: synthetic`, `data_trust.state: mock`). No live provider, no
-  historical verified provider. The chart UI shows this rather than hiding it.
+  verified historical provider. The UI shows this rather than hiding it.
 - No browser or GPU is available in this environment. The web app is exercised
-  against a stub DOM and a recording chart factory; that proves state, wiring and
-  generated markup, and proves nothing about pixels. D05 (`PARTIAL`) and the
-  renderer parity claims rest on that boundary. Do not upgrade D05 without a real
-  browser run.
-- Windows and Android deliverables are not built. There is no Windows/Android
-  build host and no signing material in this session.
-- Competitor claims are `UNVERIFIED` until Phase 3 collects public evidence with
-  URL and access date.
+  against a stub DOM and a recording chart factory. That proves state, wiring and
+  generated markup; it proves nothing about pixels. D05 stays `PARTIAL` and must
+  not be upgraded without a real browser run.
+- `AI2_ENABLED=0`, `SCHEDULER_ENABLED=0`. No AI provider client exists in this
+  repository. The analysis endpoint refuses; it does not pretend to work.
+- No Windows or Android build was produced. A binary claim would be a lie, so the
+  dimensions are `BLOCKED`.
+- Performance figures are `PROVISIONAL`: p50/p95 over 120 samples, no owner
+  approval of the thresholds.
 
 ## Open items requiring owner decisions
 
 | ID | Item |
 | --- | --- |
-| `H-01` | The nine status labels were reconstructed from the execution order's own wording because the source matrix was not supplied. Confirm or correct the labels and their definitions before Phase 3 benchmarking. |
-| `H-02` | The D01–D24 dimension wording was derived from the requirement clusters in the order. Confirm against the original matrix text. |
-| `H-03` | Confirm whether the 40,000-bar / 2 s and 1,000-bar / 100 ms figures are to become mandatory acceptance thresholds. They remain `PROVISIONAL` until then. |
-| `H-04` | Decide whether the Windows and Android deliverables must be signed/installable artefacts (needs certificates and a build host) or unsigned local builds. |
+| `H-01` | The nine status labels were reconstructed from the order's own wording because the source matrix was not supplied. Confirm or correct them. |
+| `H-02` | The D01–D24 wording was derived from the requirement clusters. Confirm against the original matrix. |
+| `H-03` | Decide whether 40,000 bars / 2 s and 1,000 bars / 100 ms become mandatory acceptance thresholds. They stay `PROVISIONAL` until then. |
+| `H-04` | Windows and Android need a build host and signing material. Decide signed installable artefacts versus unsigned local builds, and provide access. |
 | `H-05` | Grant `aresmaeily2` write access to `aresmaeily/radar-chart` if direct branch pushes are preferred over the fork+PR route. |
 
-## Next three concrete actions (Phase 3)
+## Next three concrete actions
 
-1. Wire replay into the UI: speed control, seek, forward/backward stepping, and
-   the visible refusal for non-backtrackable constructions; keep the audit trail.
-2. Wire MTF alignment and the declarative indicator packages into the UI, with
-   the strategy-program track (D06b) kept visibly separate from the package
-   track (D06a).
-3. Build the lifecycle state machine DRAFT→VALIDATED→BACKTESTED→REVIEWED→APPROVED→PAPER-ELIGIBLE
-   with no automatic promotion, plus the AI-2-disabled analysis seam and the
-   evidence-backed competitive benchmark.
+1. Run the web app in a real Chromium instance (or on a machine that has one) and
+   record pixel-level evidence for zoom, pan, crosshair and renderer parity; only
+   then may D05 move.
+2. Build the Windows and Android deliverables once `H-04` is answered; the
+   Capacitor scaffold and the migrated `electron/` shell are the starting points,
+   and neither is currently a working application.
+3. Replace the `PROVISIONAL` performance thresholds with owner-approved ones and
+   re-measure on the merge candidate, keeping p50/p95 over at least 100 samples.
 
 ## How to resume
 
@@ -116,11 +131,11 @@ git fetch fork
 git checkout feat/radar-chart-three-phase-build
 git log --oneline -10
 python3 -m venv .venv && .venv/bin/pip install -r requirements-dev.txt
-python scripts/verify_import.py
+python3 scripts/verify_import.py
 .venv/bin/python -m pytest
 (cd packages/chart-core && npm test)
 (cd apps/web && npm test && npm run build)
+.venv/bin/python scripts/check_governance.py .
 ```
 
-Then continue from the next action above. Do not assume any status is higher than
-`STATUS.md` records.
+Do not assume any status is higher than `STATUS.md` records.

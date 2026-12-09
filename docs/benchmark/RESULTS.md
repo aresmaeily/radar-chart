@@ -209,3 +209,42 @@ Run [48272563340](https://github.com/aresmaeily2/radar-chart/actions/runs/482725
 `governance-gates` all green. The earlier run `48271954197` failed only on the
 governance text scan described in R-09; `48270338451` (Phase 1) failed because
 the chart packages did not exist yet.
+
+## R-12 — Phase 3 suite counts at the checkpoint
+
+Commands, all from a clean working tree:
+
+| Suite | Command | Result |
+| --- | --- | --- |
+| Product (`tests/`) | `.venv/bin/python -m pytest tests --junitxml=…` | `117` tests, 0 failures, 0 errors, 0 skipped |
+| Chart core | `npm test` in `packages/chart-core` | `132` tests, 0 failures |
+| Web | `npm test` in `apps/web` | `87` tests, 0 failures |
+| Migrated backend | `.venv/bin/python -m pytest upstream/shekar-saham/backend/tests` | `848 passed, 2 skipped` |
+| Governance scanner | `.venv/bin/python scripts/check_governance.py .` | `gates closed: scanned 63 source files, no gate opened` |
+
+The product suite grew from 39 to 117 by adding six files: `test_lifecycle.py`
+(21), `test_backtest_envelope.py` (20), `test_ai_analysis.py` (10),
+`test_product_routes.py` (16), `test_walk_forward_reuse.py` (8) and
+`test_runtime_data_isolation.py` (3). 39 + 78 = 117. Every one of those files failed at least once
+while being written; the failures are what produced the fixes listed in
+`HANDOFF.md`.
+
+## R-13 — Web build size at the Phase 3 checkpoint
+
+`npm run build` in `apps/web`: `built 19 files, 319.8 KiB`. The increase over the
+Phase 2 figure (18 files, 295.1 KiB) is `panels.js` plus the new panel markup.
+
+## R-14 — Latency remains provisional
+
+No new latency run was performed for Phase 3, and none of the Phase 2 figures
+were re-measured on this commit. The five families in R-08 keep their Phase 2
+numbers, keep the `PROVISIONAL` label, and keep the owner item `H-03`.
+
+## R-15 — Competitive evidence
+
+Ten claims about TradingView were checked against public pages on 2026-12-09.
+Eight carry a `VERIFIED` verdict with a URL; C-08 (per-plan backtesting values)
+and C-09 (mobile/desktop apps) remain `UNVERIFIED` because the pricing table did
+not expose the cell values in the page text that could be read. The full table,
+including the places this product is behind, is `docs/benchmark/COMPETITIVE.md`.
+No superiority claim is made in this document.
