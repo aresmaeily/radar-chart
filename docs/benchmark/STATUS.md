@@ -34,7 +34,7 @@ The D01–D24 identifiers below follow the requirement clusters named in the Mas
 
 ## 3. Matrix
 
-Status column reflects Phase 2 (chart core and primary UX). Tests named are in `packages/chart-core/test/` and `apps/web/test/`; counts below are from the checkpoint run recorded in `HANDOFF.md`.
+Status column reflects Phase 2 (chart core and primary UX), verified on pushed commit `c6a15cb` in CI run 48272563340 and in a fresh clone (see `RESULTS.md` R-10, R-11). Tests named are in `packages/chart-core/test/` and `apps/web/test/`; counts below are from the checkpoint run recorded in `HANDOFF.md`.
 
 | ID | Dimension (EN) | بُعد (FA) | Phase 1 status | Evidence |
 | --- | --- | --- | --- | --- |

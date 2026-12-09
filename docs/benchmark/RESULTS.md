@@ -29,10 +29,12 @@ Runtime: Python 3.14.8, pytest 9.x, `testpaths` includes both suites.
 Command: `python -m pytest tests`
 
 ```
-27 passed
+39 passed
 ```
 
-Composition: 6 import-integrity tests, 6 independence tests, 5 trust-rule tests, 10 chart-data tests (5 of them parametrised over derived constructions).
+Composition: 6 import-integrity tests, 6 independence tests, 5 trust-rule tests,
+10 chart-data tests (5 of them parametrised over derived constructions) and 12
+governance-gate scanner tests added after the first Phase 2 CI run.
 
 ## R-04 — Chart API latency (Phase 1 baseline)
 
@@ -89,7 +91,7 @@ Not published. TradingView capability claims remain `UNVERIFIED` until Phase 3 r
 Command: `cd packages/chart-core && npm test` (Node 20.20.2, `node --test`)
 
 ```
-130 tests, 130 passed, 0 failed
+132 tests, 132 passed, 0 failed
 ```
 
 Composition: 12 timeframe, 17 constructions, 15 indicators, 5 no-lookahead,
@@ -112,12 +114,11 @@ tests:
 Command: `cd apps/web && npm test`
 
 ```
-43 tests, 43 passed, 0 failed
+47 tests, 47 passed, 0 failed
 ```
 
 Composition: 17 state-machine, 21 wiring/integration (DOM stub + recording chart
-factory), 4 independence, 4 build-integrity (one of which is covered under R-07),
-counted once each.
+factory), 4 independence, 4 build-integrity, 1 build-repeatability.
 
 Honest limitation: there is no browser in this environment, so the browser
 integration is exercised against a stub DOM and a recording chart factory. That
@@ -159,3 +160,52 @@ any emitted module still references the repository layout, if any relative
 import target is missing, or if a required element disappears from
 `index.html`. A build-integrity test also asserts byte-for-byte repeatability
 across two runs (excluding the manifest timestamp).
+
+## R-09 — Governance gate, strengthened after a real CI failure
+
+The first Phase 2 push failed exactly one job. The text scan matched
+`AI2_ENABLED=1` inside an error *message* in `services/chart_api/governance.py`
+— a false positive that could only have been silenced by weakening the scan or
+excluding the file. Neither was done.
+
+| Change | Effect |
+| --- | --- |
+| Gate message composed from the gate name | The literal `NAME=1` no longer appears in prose |
+| Text scan extended from 2 gates to all 6 | `LIVE_MARKET_DATA`, `BROKER_ORDERS`, `EXTERNAL_NOTIFICATIONS`, `LLM_PROVIDER` are now covered |
+| `scripts/check_governance.py` added | `ast` walk plus JS text scan for writes through `os.environ`, `setdefault`, `update`, mapping literals, bracket assignment and `process.env` |
+| `tests/governance/test_gate_scanner.py` added | 12 tests that plant real violations and require detection, plus a clean-tree and a runtime-defaults assertion |
+| CI job split | Text scan + AST scan + runtime defaults in `governance-gates`; the self-test runs in `backend-tests` where pytest exists |
+
+The fixture text is composed at runtime, so no `--exclude-dir` and no skip was
+needed and the scan remains strict over every file in the tree.
+
+Command: `python scripts/check_governance.py .` → `gates closed: scanned 51 source files, no gate opened`.
+
+## R-10 — Build from a clean checkout (Phase 2 gate)
+
+Command, in a fresh clone of `c6a15cb` at `/tmp/fresh` with a new virtualenv:
+
+```
+git clone --branch feat/radar-chart-three-phase-build https://github.com/aresmaeily2/radar-chart.git
+python3 -m venv .venv && .venv/bin/pip install -r requirements-dev.txt
+```
+
+| Step | Result |
+| --- | --- |
+| `python scripts/verify_import.py` | `entries=258 text=249 binary=9 bytes=3797691 ok=True` (source re-hash skipped: no source checkout in the clone) |
+| `python -m pytest upstream/shekar-saham/backend/tests` | `848 passed, 2 skipped` |
+| `python -m pytest tests` | `39 passed` |
+| `npm test` in `packages/chart-core` | 132 passed, 0 failed |
+| `npm run build` in `apps/web` | `built 18 files, 295.1 KiB` |
+| `npm test` in `apps/web` | 47 passed, 0 failed |
+
+Nothing in this run used the developer's working tree, cached `node_modules` or
+the venv that produced the commit.
+
+## R-11 — CI on the Phase 2 commit
+
+Run [48272563340](https://github.com/aresmaeily2/radar-chart/actions/runs/48272563340) at `c6a15cb`:
+`backend-tests`, `chart-core-tests`, `web-build-and-test` and
+`governance-gates` all green. The earlier run `48271954197` failed only on the
+governance text scan described in R-09; `48270338451` (Phase 1) failed because
+the chart packages did not exist yet.
