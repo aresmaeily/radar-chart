@@ -16,7 +16,8 @@
     "./trust": "./src/trust.js",
     "./data": "./src/data/adapter.js",
     "./packages": "./src/indicator-package.js",
-    "./calendar": "./src/calendar/index.js"
+    "./calendar": "./src/calendar/index.js",
+    "./market": "./src/market/index.js"
   },
   "scripts": {
     "test": "node --test test/*.test.js",
