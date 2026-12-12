@@ -29,11 +29,15 @@ Rules that are enforced here, each with a test:
 
 from __future__ import annotations
 
+import json
+import os
+import sqlite3
 import threading
 from dataclasses import dataclass, field
+from pathlib import Path
 from datetime import datetime, timezone
 from enum import Enum
-from typing import Any, Iterable
+from typing import Any, Callable, Iterable
 
 from services.chart_api.governance import Gates
 
@@ -171,13 +175,15 @@ def _check_evidence(target: LifecycleState, evidence: Evidence, actor: str, auth
 
 @dataclass
 class StrategyLifecycle:
-    """One strategy's governance record. In-memory by design, like the migrated registry."""
+    """One strategy's governance record. Persisted by LifecycleRegistry when it has a store."""
 
     strategy_id: str
     author: str
     state: LifecycleState = LifecycleState.DRAFT
     history: list[Transition] = field(default_factory=list)
     _lock: threading.RLock = field(default_factory=threading.RLock, repr=False)
+    # Set by a persistent registry; called after every accepted or refused change.
+    _on_change: Callable[["StrategyLifecycle"], None] | None = field(default=None, repr=False, compare=False)
 
     def __post_init__(self) -> None:
         if not self.strategy_id:
@@ -251,6 +257,8 @@ class StrategyLifecycle:
             )
             self.history.append(record)
             self.state = target_state
+            if self._on_change is not None:
+                self._on_change(self)
             return record
 
     def reject(self, *, actor: str, reason: str) -> dict[str, Any]:
@@ -265,6 +273,8 @@ class StrategyLifecycle:
                 "at": _now(),
             }
             self.history.append(entry)  # type: ignore[arg-type]
+            if self._on_change is not None:
+                self._on_change(self)
             return entry
 
     def snapshot(self) -> dict[str, Any]:
@@ -292,18 +302,147 @@ class StrategyLifecycle:
             }
 
 
-class LifecycleRegistry:
-    """In-memory registry of strategy lifecycles, keyed by strategy id."""
+def _history_to_json(history: list[Any]) -> str:
+    rows = []
+    for h in history:
+        if isinstance(h, Transition):
+            rows.append(
+                {
+                    "kind": "transition",
+                    "seq": h.seq,
+                    "from": h.from_state.value,
+                    "to": h.to_state.value,
+                    "actor": h.actor,
+                    "actor_kind": h.actor_kind,
+                    "at": h.at,
+                    "detail": h.detail,
+                }
+            )
+        else:
+            rows.append({"kind": "refusal", **h})
+    return json.dumps(rows, ensure_ascii=False, sort_keys=True)
 
-    def __init__(self) -> None:
+
+def _history_from_json(text: str) -> list[Any]:
+    out: list[Any] = []
+    for row in json.loads(text):
+        if row.get("kind") == "transition":
+            out.append(
+                Transition(
+                    seq=row["seq"],
+                    from_state=LifecycleState(row["from"]),
+                    to_state=LifecycleState(row["to"]),
+                    actor=row["actor"],
+                    actor_kind=row["actor_kind"],
+                    at=row["at"],
+                    detail=row.get("detail") or {},
+                )
+            )
+        else:
+            row = dict(row)
+            row.pop("kind", None)
+            out.append(row)
+    return out
+
+
+class SqliteLifecycleStore:
+    """Durable store for lifecycle records: one row per strategy, history as JSON.
+
+    Writes are whole-record upserts inside a transaction, so a crash leaves the
+    previous committed state, never a half-written history. The audit trail is
+    append-only by construction: the in-memory record only ever appends.
+    """
+
+    SCHEMA_VERSION = 1
+
+    def __init__(self, path: str | os.PathLike[str]) -> None:
+        self.path = str(path)
+        if self.path != ":memory:":
+            Path(self.path).parent.mkdir(parents=True, exist_ok=True)
+        self._conn = sqlite3.connect(self.path, check_same_thread=False, isolation_level=None)
+        self._lock = threading.RLock()
+        with self._lock:
+            self._conn.execute("PRAGMA journal_mode=WAL" if self.path != ":memory:" else "PRAGMA journal_mode=MEMORY")
+            self._conn.execute(
+                "CREATE TABLE IF NOT EXISTS lifecycle (strategy_id TEXT PRIMARY KEY, author TEXT NOT NULL, "
+                "state TEXT NOT NULL, history TEXT NOT NULL, updated_at TEXT NOT NULL)"
+            )
+            self._conn.execute("CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)")
+            self._conn.execute(
+                "INSERT OR IGNORE INTO meta(key, value) VALUES ('schema_version', ?)", (str(self.SCHEMA_VERSION),)
+            )
+
+    def save(self, item: "StrategyLifecycle") -> None:
+        with self._lock:
+            self._conn.execute("BEGIN IMMEDIATE")
+            try:
+                self._conn.execute(
+                    "INSERT INTO lifecycle(strategy_id, author, state, history, updated_at) VALUES (?,?,?,?,?) "
+                    "ON CONFLICT(strategy_id) DO UPDATE SET state=excluded.state, history=excluded.history, "
+                    "updated_at=excluded.updated_at",
+                    (item.strategy_id, item.author, item.state.value, _history_to_json(item.history), _now()),
+                )
+                self._conn.execute("COMMIT")
+            except Exception:
+                self._conn.execute("ROLLBACK")
+                raise
+
+    def load_all(self) -> list["StrategyLifecycle"]:
+        with self._lock:
+            rows = self._conn.execute("SELECT strategy_id, author, state, history FROM lifecycle ORDER BY strategy_id").fetchall()
+        items = []
+        for strategy_id, author, state, history in rows:
+            item = StrategyLifecycle(strategy_id=strategy_id, author=author)
+            item.state = LifecycleState(state)
+            item.history = _history_from_json(history)
+            items.append(item)
+        return items
+
+    def clear(self) -> None:
+        with self._lock:
+            self._conn.execute("DELETE FROM lifecycle")
+
+    def close(self) -> None:
+        with self._lock:
+            self._conn.close()
+
+
+def default_store_path() -> str:
+    explicit = os.getenv("CHART_LIFECYCLE_DB")
+    if explicit:
+        return explicit
+    base = os.getenv("RADAR_DATA_DIR")
+    if base:
+        return str(Path(base) / "chart_lifecycle.sqlite")
+    return str(Path.home() / ".radar-chart" / "chart_lifecycle.sqlite")
+
+
+class LifecycleRegistry:
+    """Registry of strategy lifecycles keyed by strategy id.
+
+    Without a store it is in-memory (used by unit tests). With a
+    ``SqliteLifecycleStore`` every accepted transition and every refusal is
+    committed before the call returns, and a new registry over the same file
+    recovers the full state and audit history.
+    """
+
+    def __init__(self, store: SqliteLifecycleStore | None = None) -> None:
         self._items: dict[str, StrategyLifecycle] = {}
         self._lock = threading.RLock()
+        self.store = store
+        if store is not None:
+            for item in store.load_all():
+                item._on_change = store.save
+                self._items[item.strategy_id] = item
 
     def create(self, strategy_id: str, author: str) -> StrategyLifecycle:
         with self._lock:
             if strategy_id in self._items:
                 raise LifecycleError(f"strategy {strategy_id} already exists", "DUPLICATE")
             lifecycle = StrategyLifecycle(strategy_id=strategy_id, author=author)
+            if self.store is not None:
+                lifecycle._on_change = self.store.save
+                self.store.save(lifecycle)
             self._items[strategy_id] = lifecycle
             return lifecycle
 
@@ -320,6 +459,8 @@ class LifecycleRegistry:
     def clear(self) -> None:
         with self._lock:
             self._items.clear()
+            if self.store is not None:
+                self.store.clear()
 
 
-REGISTRY = LifecycleRegistry()
+REGISTRY = LifecycleRegistry(store=SqliteLifecycleStore(default_store_path()))

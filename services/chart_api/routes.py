@@ -17,7 +17,7 @@ from __future__ import annotations
 
 from typing import Any, Literal
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
 from services.chart_api.ai_analysis import AnalysisDisabled, AnalysisRequest, analyse, audit_record
@@ -28,6 +28,7 @@ from services.chart_api.backtest_envelope import (
     build_envelope,
     verify_envelope,
 )
+from services.chart_api.auth import require_api_key
 from services.chart_api.governance import Gates
 from services.chart_api.lifecycle import REGISTRY, Evidence, LifecycleError, LifecycleState
 
@@ -159,7 +160,7 @@ async def list_programs() -> dict[str, Any]:
     }
 
 
-@router.post("/lifecycle", status_code=201)
+@router.post("/lifecycle", status_code=201, dependencies=[Depends(require_api_key)])
 async def create_strategy(payload: CreateStrategyPayload) -> dict[str, Any]:
     try:
         lifecycle = REGISTRY.create(payload.strategy_id, payload.author)
@@ -181,7 +182,7 @@ async def get_strategy(strategy_id: str) -> dict[str, Any]:
         raise HTTPException(status_code=404, detail={"code": exc.code, "message": str(exc)}) from exc
 
 
-@router.post("/lifecycle/{strategy_id}/transition")
+@router.post("/lifecycle/{strategy_id}/transition", dependencies=[Depends(require_api_key)])
 async def transition(strategy_id: str, payload: TransitionPayload) -> dict[str, Any]:
     try:
         lifecycle = REGISTRY.get(strategy_id)

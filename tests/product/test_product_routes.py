@@ -25,10 +25,18 @@ BARS = [
 ]
 
 
+TEST_API_KEY = "test-key-0123456789abcdef"
+
+
 @pytest.fixture()
-def client() -> TestClient:
+def client(monkeypatch: pytest.MonkeyPatch) -> TestClient:
+    # Mutating lifecycle routes are fail-closed behind an API key (Agent 4,
+    # 2026-12-12). The assertions below are unchanged; the client now presents
+    # a key the way a real caller must. Auth refusals are tested separately in
+    # tests/product/test_api_v1_contract.py.
+    monkeypatch.setenv("CHART_API_KEY", TEST_API_KEY)
     REGISTRY.clear()
-    return TestClient(create_app(include_routers=False))
+    return TestClient(create_app(include_routers=False), headers={"X-API-Key": TEST_API_KEY})
 
 
 @pytest.fixture(autouse=True)
