@@ -108,10 +108,13 @@ ALLOWED = {
     "validate_rsl",
     "propose_improvement",
     "register_source",
+    "generate_candidate",
+    "monitor_dry_run",
 }
 
 # Actions that are legitimate only with a named human actor.
-HUMAN_ONLY = {"approve_candidate", "curate_semantic_lesson", "release_kill_switch", "reject_candidate"}
+HUMAN_ONLY = {"approve_candidate", "curate_semantic_lesson", "release_kill_switch", "reject_candidate",
+              "verify_external_fact", "resolve_fact_conflict", "decide_improvement", "approve_generation"}
 
 
 @dataclass(frozen=True)
