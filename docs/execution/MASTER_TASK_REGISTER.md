@@ -54,6 +54,7 @@ Status values: Done / In flight (assigned in wave 1; Agent 2 has **not** verifie
 | T-045 | Price-limit band (دامنه نوسان) overlay on chart | A3 | P1 | T-044, T-010 | 2 | 22 | E2E: band lines at prior close ×(1±limit) for fixture symbol; hidden for non-TSE | E2E | Open |
 | T-046 | حقیقی/حقوقی (individual/institutional) flow panel | A4 | P2 | T-044 | 2 | 22,9 | Computed from fixture fields with trust label; refuses when fields absent | tests + E2E | Open |
 | T-047 | Persian symbol search & sort (ی/ي، ک/ك normalization, ZWNJ) | A4 | P1 | T-044 | 2 | 22,9 | Search 'فولاد' finds 'فولاد' with Arabic ي/ك variants; collation test | tests | Open |
+| T-048 | Adjusted TSE series (capital increase; capital increase + cash dividend) with event markers from admitted corporate-action data (competitive R-1) | A4 | P2 | T-044 | 2 | 22,1 | Adjusted and unadjusted series both available and labelled; adjustment factors reproducible from declared events; refuses when events not admitted | tests | Open |
 | T-050 | Replay: 9 speeds (DEF-A2-014) | A3 | P1 | T-010 | 3 | 7 | Speed list has 9 entries; E2E measured bar rate within ±15% per speed | E2E | In flight (wave 1) — unverified by A2 |
 | T-051 | Synchronized multi-chart replay | A3 | P1 | T-037, T-050 | 3 | 7,3 | Two linked charts stay on the same timestamp through play/step/seek (E2E) | E2E | In flight (wave 1) — unverified by A2 |
 | T-052 | Replay no-lookahead across indicators, drawings and strategy signals (test_replay_no_lookahead_bar_<N>) | A4 | P1 | — | 3 | 7,10 | Outputs at N byte-identical when bars N+1… appended; bar N+1 absent from every output | tests | Open |
@@ -91,5 +92,5 @@ Status values: Done / In flight (assigned in wave 1; Agent 2 has **not** verifie
 
 ## Counts
 
-- Tasks: 77; by owner: A1 2, A2 4, A3 30, A4 26, A5 7, A6 6, Owner 2; by priority: P0 12, P1 40, P2 21, P3 4
+- Tasks: 78; by owner: A1 2, A2 4, A3 30, A4 27, A5 7, A6 6, Owner 2; by priority: P0 12, P1 40, P2 22, P3 4
 - No completion percentage is computed (directive Part K).

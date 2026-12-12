@@ -132,7 +132,7 @@ Cross-cutting blocker for every UI-facing dimension: **DEF-A6-001** (the web app
 ## OD-22 Persian and Iran-Market Support (directive D22) — highest-value differentiation, no repo row today
 - **Today:** fa/en strings and RTL direction (stub-DOM tested), Persian trust labels. No Jalali (0 hits in both repos), no TSE/IFB calendars (declared calendars dropped at import), no دامنه نوسان, no حقیقی/حقوقی panel, no Persian search normalization, system fonts only.
 - **Gap:** complete RTL UI with Vazirmatn; Jalali conversion + axis + navigation; TSE/IFB versioned calendars; instrument metadata (price band, tick/lot, base volume, status); price-band overlay; individual/institutional flow; Persian search/sort; Persian digits.
-- **Tasks:** T-040, T-041, T-042, T-043, T-044, T-045, T-046, T-047, T-024.
+- **Tasks:** T-040, T-041, T-042, T-043, T-044, T-045, T-046, T-047, T-048 (adjusted series, from COMPETITIVE R-1), T-024.
 - **Key acceptance:** Jalali reference vectors; E2E fa screenshot with Jalali axis; band overlay at prior close × (1 ± limit) on a labelled fixture symbol. No claim of full TSE coverage without admitted data (OD-Q4).
 
 ## OD-23 Reliability and Data Integrity (directive D23)
