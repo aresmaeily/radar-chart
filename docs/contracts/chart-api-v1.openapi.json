@@ -307,6 +307,220 @@
         "title": "CalendarSummary",
         "type": "object"
       },
+      "ConstructionCatalog": {
+        "properties": {
+          "constructions": {
+            "items": {
+              "$ref": "#/components/schemas/ConstructionDeclaration"
+            },
+            "title": "Constructions",
+            "type": "array"
+          },
+          "version": {
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "version",
+          "constructions"
+        ],
+        "title": "ConstructionCatalog",
+        "type": "object"
+      },
+      "ConstructionDeclaration": {
+        "additionalProperties": true,
+        "properties": {
+          "backwardStep": {
+            "title": "Backwardstep",
+            "type": "string"
+          },
+          "deterministic": {
+            "title": "Deterministic",
+            "type": "boolean"
+          },
+          "formingLast": {
+            "title": "Forminglast",
+            "type": "boolean"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "input": {
+            "enum": [
+              "ohlc",
+              "ticks"
+            ],
+            "title": "Input",
+            "type": "string"
+          },
+          "nameFa": {
+            "title": "Namefa",
+            "type": "string"
+          },
+          "output": {
+            "enum": [
+              "bars",
+              "points",
+              "columns"
+            ],
+            "title": "Output",
+            "type": "string"
+          },
+          "params": {
+            "additionalProperties": true,
+            "title": "Params",
+            "type": "object"
+          },
+          "prefixStable": {
+            "title": "Prefixstable",
+            "type": "boolean"
+          },
+          "rules": {
+            "title": "Rules",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "string"
+          },
+          "warmUp": {
+            "title": "Warmup",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "nameFa",
+          "input",
+          "output",
+          "params",
+          "rules",
+          "warmUp",
+          "prefixStable",
+          "formingLast",
+          "backwardStep",
+          "version",
+          "deterministic"
+        ],
+        "title": "ConstructionDeclaration",
+        "type": "object"
+      },
+      "ConstructionRequest": {
+        "properties": {
+          "bars": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/Bar"
+                },
+                "maxItems": 200000,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bars"
+          },
+          "input_trust": {
+            "default": "SYNTHETIC_OR_PAPER",
+            "enum": [
+              "SYNTHETIC_OR_PAPER",
+              "USER_IMPORTED"
+            ],
+            "title": "Input Trust",
+            "type": "string"
+          },
+          "params": {
+            "additionalProperties": true,
+            "title": "Params",
+            "type": "object"
+          },
+          "ticks": {
+            "anyOf": [
+              {
+                "items": {
+                  "additionalProperties": true,
+                  "type": "object"
+                },
+                "maxItems": 1000000,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ticks"
+          }
+        },
+        "title": "ConstructionRequest",
+        "type": "object"
+      },
+      "ConstructionResult": {
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "data": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Data",
+            "type": "array"
+          },
+          "declaration": {
+            "additionalProperties": true,
+            "title": "Declaration",
+            "type": "object"
+          },
+          "extra": {
+            "additionalProperties": true,
+            "title": "Extra",
+            "type": "object"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "output": {
+            "title": "Output",
+            "type": "string"
+          },
+          "params": {
+            "additionalProperties": true,
+            "title": "Params",
+            "type": "object"
+          },
+          "trust": {
+            "enum": [
+              "SYNTHETIC_OR_PAPER",
+              "USER_IMPORTED"
+            ],
+            "title": "Trust",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "version",
+          "output",
+          "params",
+          "count",
+          "data",
+          "declaration",
+          "trust"
+        ],
+        "title": "ConstructionResult",
+        "type": "object"
+      },
       "CostModelPayload": {
         "properties": {
           "commission_bps": {
@@ -1961,6 +2175,229 @@
           }
         },
         "summary": "Sessions",
+        "tags": [
+          "chart-api-v1"
+        ]
+      }
+    },
+    "/v1/constructions": {
+      "get": {
+        "operationId": "constructions_catalog_v1_constructions_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConstructionCatalog"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RefusalEnvelope"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RefusalEnvelope"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RefusalEnvelope"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RefusalEnvelope"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RefusalEnvelope"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RefusalEnvelope"
+                }
+              }
+            },
+            "description": "Request Entity Too Large"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RefusalEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RefusalEnvelope"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Constructions Catalog",
+        "tags": [
+          "chart-api-v1"
+        ]
+      }
+    },
+    "/v1/constructions/{construction_id}": {
+      "post": {
+        "operationId": "construct_v1_constructions__construction_id__post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "construction_id",
+            "required": true,
+            "schema": {
+              "title": "Construction Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConstructionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConstructionResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RefusalEnvelope"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RefusalEnvelope"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RefusalEnvelope"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RefusalEnvelope"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RefusalEnvelope"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RefusalEnvelope"
+                }
+              }
+            },
+            "description": "Request Entity Too Large"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RefusalEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RefusalEnvelope"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Construct",
         "tags": [
           "chart-api-v1"
         ]

@@ -138,10 +138,17 @@ test('Point and Figure returns columns of boxes with a reversal threshold', () =
 });
 
 test('Line break prints a new line only on a break of the prior extreme', () => {
+  // Agent 4 (2026-12-12): the previous assertion (`lines.length >= 3`) encoded
+  // DEF-A4-LB-1 — the first `lineCount` closes each printed a line even when
+  // they broke nothing (11 after 12 printed a black line). The assertion is
+  // replaced by the exact three-line-break result, which is strictly stronger.
   const bars = barsFromCloses([10, 11, 12, 11, 11, 11]);
   const lines = lineBreak(bars, { lineCount: 3 });
-  assert.ok(lines.length >= 3);
+  assert.deepEqual(lines.map((l) => [l.open, l.close, l.direction]), [[10, 11, 1], [11, 12, 1]]);
   assert.ok(lines.every((l) => Number.isFinite(l.close)));
+  // Reversal needs a close beyond the extreme of the last three lines.
+  const rev = lineBreak(barsFromCloses([10, 11, 12, 13, 11, 9]), { lineCount: 3 });
+  assert.deepEqual(rev.map((l) => [l.open, l.close, l.direction]), [[10, 11, 1], [11, 12, 1], [12, 13, 1], [12, 9, -1]]);
   assert.throws(() => lineBreak(bars, { lineCount: 0 }), ConstructionError);
 });
 

@@ -162,3 +162,45 @@ class BarsInput(BaseModel):
 
 class TicksInput(BaseModel):
     ticks: list[dict[str, Any]] | None = Field(default=None, max_length=1_000_000)
+
+
+InputTrust = Literal["SYNTHETIC_OR_PAPER", "USER_IMPORTED"]
+
+
+class ConstructionDeclaration(_Open):
+    id: str
+    nameFa: str
+    input: Literal["ohlc", "ticks"]
+    output: Literal["bars", "points", "columns"]
+    params: dict[str, Any]
+    rules: str
+    warmUp: str
+    prefixStable: bool
+    formingLast: bool
+    backwardStep: str
+    version: str
+    deterministic: bool
+
+
+class ConstructionCatalog(BaseModel):
+    version: str
+    constructions: list[ConstructionDeclaration]
+
+
+class ConstructionRequest(BaseModel):
+    bars: list[Bar] | None = Field(default=None, max_length=200_000)
+    ticks: list[dict[str, Any]] | None = Field(default=None, max_length=1_000_000)
+    params: dict[str, Any] = Field(default_factory=dict)
+    input_trust: InputTrust = "SYNTHETIC_OR_PAPER"
+
+
+class ConstructionResult(BaseModel):
+    id: str
+    version: str
+    output: str
+    params: dict[str, Any]
+    count: int
+    data: list[dict[str, Any]]
+    declaration: dict[str, Any]
+    trust: InputTrust
+    extra: dict[str, Any] = Field(default_factory=dict)

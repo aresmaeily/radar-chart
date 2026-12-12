@@ -196,3 +196,27 @@ def test_a_hung_engine_times_out_and_recovers():
     bridge.timeout = 30
     assert bridge.call("meta")["engine"] == "@radar/chart-core"
     bridge.close()
+
+
+def test_construction_catalog_and_build(client: TestClient):
+    cat = client.get("/v1/constructions").json()
+    ids = {c["id"] for c in cat["constructions"]}
+    assert ids >= {"heikin-ashi", "renko", "range", "kagi", "point-and-figure", "line-break", "volume-bars", "tick-bars", "second-bars"}
+    bars = client.get("/v1/bars", params={"instrument": "FOREX:XAUUSD", "timeframe": "1h", "from": "2026-12-14", "to": "2026-12-18", "start_price": 2000}).json()["bars"]
+    r = client.post("/v1/constructions/range", json={"bars": bars, "params": {"rangeSize": 10}})
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert body["trust"] == "SYNTHETIC_OR_PAPER" and body["count"] == len(body["data"]) > 0
+    assert body["declaration"]["formingLast"] is True
+    renko = client.post("/v1/constructions/renko", json={"bars": bars, "params": {"boxMode": "atr", "atrPeriod": 14}}).json()
+    assert renko["extra"]["warmUp"] == 14 and renko["extra"]["brickSize"] > 0
+
+
+def test_construction_refusals_are_typed(client: TestClient):
+    bars = [{"time": 1_700_000_000_000 + i * 60_000, "open": 10, "high": 11, "low": 9, "close": 10 + (i % 3), "volume": 5} for i in range(30)]
+    refusal(client.post("/v1/constructions/tick-bars", json={"bars": bars, "params": {"ticksPerBar": 5}}), RefusalCode.INPUT_UNAVAILABLE, 422)
+    refusal(client.post("/v1/constructions/renko", json={"bars": bars, "params": {"brickSize": -1}}), RefusalCode.PARAM_OUT_OF_BOUNDS, 422)
+    refusal(client.post("/v1/constructions/nope", json={"bars": bars}), RefusalCode.UNKNOWN_CONSTRUCTION, 404)
+    refusal(client.post("/v1/constructions/range", json={"bars": bars, "params": {"rangeSize": 1}, "input_trust": "HISTORICAL"}), RefusalCode.INVALID_INPUT, 422)
+    unsorted = list(reversed(bars))
+    refusal(client.post("/v1/constructions/range", json={"bars": unsorted, "params": {"rangeSize": 1}}), RefusalCode.INVALID_INPUT, 422)

@@ -227,3 +227,31 @@ async def v1_transition(strategy_id: str, payload: V1Transition) -> dict[str, An
         lifecycle.reject(actor=payload.actor, reason=str(exc))
         raise Refusal(RefusalCode.LIFECYCLE_REFUSED, str(exc), {"lifecycle_code": exc.code}) from exc
     return {"transition": {"seq": record.seq, "from": record.from_state.value, "to": record.to_state.value}, "strategy": lifecycle.snapshot()}
+
+
+# ---------------------------------------------------------------- constructions (D1)
+
+@router.get("/constructions", response_model=m.ConstructionCatalog)
+async def constructions_catalog() -> dict[str, Any]:
+    items = await engine("constructions.catalog")
+    return {"version": items[0]["version"] if items else "", "constructions": items}
+
+
+@router.post("/constructions/{construction_id}", response_model=m.ConstructionResult)
+async def construct(construction_id: str, payload: m.ConstructionRequest) -> dict[str, Any]:
+    result = await engine(
+        "constructions.build",
+        {
+            "id": construction_id,
+            "bars": [b.model_dump() for b in payload.bars] if payload.bars is not None else None,
+            "ticks": payload.ticks,
+            "params": payload.params,
+        },
+    )
+    core_keys = {"id", "version", "output", "params", "count", "data", "declaration"}
+    return {
+        **{k: result[k] for k in core_keys},
+        # A derived series never carries more trust than its input; HISTORICAL cannot be asserted by a caller.
+        "trust": payload.input_trust,
+        "extra": {k: v for k, v in result.items() if k not in core_keys},
+    }
