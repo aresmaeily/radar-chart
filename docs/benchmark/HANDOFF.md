@@ -2,7 +2,33 @@
 
 > Read this file before doing anything else. Never infer completion from an earlier report.
 
-## Current state
+## Current state (reconciled 2026-12-12, Agent 2)
+
+| Field | Value |
+| --- | --- |
+| `aresmaeily/radar-chart@main` | `f4728c67943b9cfea92d98c2371ff413d85d9151` |
+| PR #1 (`aresmaeily2:feat/radar-chart-three-phase-build`, draft) | **merged** 2026-12-10 11:51 Tehran, merged_by `aresmaeily`, merge commit `f4728c6` (fast-forward) |
+| PR #2 (`aresmaeily:feat/radar-chart-three-phase-build`) | **merged** 2026-12-10 11:51 Tehran, merged_by `aresmaeily`, merge commit `f4728c6` |
+| CI on `f4728c6` | push `main` `48503788309` ✓; pull_request `48503786728` ✓; push branch `48503032767` ✓ (4/4 jobs each) |
+| Completed phase on `main` | Phase 3 (the "Phase 2 checkpoint" header in `STATUS.md` was a stale label; corrected there) |
+| Work in progress | Master Execution Directive (2026-12-11): integration branch `exec/master-directive-2026-12-11` at `2ca488f` (directive + DEF-001 fix) and agent branches — **local only, not pushed** (push access = owner item H-05) |
+| Re-measured tests on `2ca488f` | `verify_import ok=True` (258); pytest **965 passed, 2 skipped** (848 migrated + 117 product); chart-core **131/131**; web build 19 files 319.8 KiB, web **86/86**; governance scanner clean (64 files) |
+| Known P0 | DEF-A6-001 — web app throws `this.chart.addSeries is not a function` in real Chromium (LWC v4.2.0 vendored, v5 API used) |
+| Owner matrix | Exists in the project record; mapped in `docs/benchmark/OWNER_MATRIX_MAPPING.md` (answers H-01 in part and H-02); record is truncated after Dimension 15 (OD-Q2) |
+| Next actions | `docs/execution/MASTER_TASK_REGISTER.md` (T-010 browser rendering fix, T-006 E2E harness, T-011 timeframe-aware fixtures, T-020 exact 10R semantics, T-012 API v1) |
+
+### Corrections to the historical record below
+- "Merged: Never. No PR merged" — **superseded**: both PRs were merged on 2026-12-10 (fast-forward). The statement was true when written (before the merge).
+- "Delivered via … draft PR, unmerged" — superseded as above.
+- Test counts "132 passed" (chart-core), "87 passed" (web) and "combined 963 passed, 2 skipped" — re-measurement on the same product code gives 131, 86 and 965 + 2 skipped (848 + 117 = 965); the recorded figures were recording errors.
+- "five speeds" (replay) — the code offers four (`1x, 2x, 5x, 10x`, `apps/web/src/panels.js:31`).
+- H-01/H-02 "source matrix was not supplied" — the owner matrix v1.0.0 is in the project record; see `OWNER_MATRIX_MAPPING.md`.
+
+---
+
+## History — handoff as written at the Phase 3 checkpoint (preserved verbatim)
+
+### Current state
 
 | Field | Value |
 | --- | --- |
@@ -17,7 +43,7 @@
 | Delivered via | `aresmaeily2/radar-chart` (fork) → draft PR to `aresmaeily/radar-chart` |
 | Merged | Never. No PR merged, no release, no deployment, no settings change. |
 
-## Delivery route and its constraint
+### Delivery route and its constraint
 
 The connected GitHub account is `aresmaeily2`, which has **read-only** permission
 on `aresmaeily/radar-chart` (`pull: true`, `push: false`). Delivery is therefore:
@@ -26,7 +52,7 @@ on `aresmaeily/radar-chart` (`pull: true`, `push: false`). Delivery is therefore
 2. a **draft** pull request into `aresmaeily/radar-chart:main`, unmerged;
 3. a ZIP plus a `git apply`-able patch against `1f95d7a` for manual application.
 
-## Phase 3 gate — evidence
+### Phase 3 gate — evidence
 
 | Gate item | State | Evidence |
 | --- | --- | --- |
@@ -46,7 +72,7 @@ on `aresmaeily/radar-chart` (`pull: true`, `push: false`). Delivery is therefore
 | Competitive evidence with URL and access date | DONE | `COMPETITIVE.md`, ten claims, access date 2026-12-09, two still `UNVERIFIED` |
 | Evidence-backed D01–D24 | DONE | `STATUS.md` |
 
-## D01–D24 at this checkpoint
+### D01–D24 at this checkpoint
 
 15 `IMPLEMENTED_TESTED` (D01, D02, D03, D04, D06a, D06b, D07, D08, D09, D11, D12, D14, D17, D18, D20) ·
 3 `IMPLEMENTED_PARTIALLY_TESTED` (D13, D16, D19) ·
@@ -58,7 +84,7 @@ on `aresmaeily/radar-chart` (`pull: true`, `push: false`). Delivery is therefore
 honesty about a hard environmental limit, not progress. Full table with evidence
 in `STATUS.md`; the movement rationale is in section 4 of the same file.
 
-## Tests run and exact results
+### Tests run and exact results
 
 Run on the working tree at this checkpoint:
 
@@ -76,7 +102,7 @@ Run on the working tree at this checkpoint:
 Failing tests: none. Skips: 2, both website-only endpoints, reason visible in the
 pytest summary.
 
-## Defects found by tests in this phase, and fixed
+### Defects found by tests in this phase, and fixed
 
 | Defect | Where it showed up | Fix |
 | --- | --- | --- |
@@ -87,7 +113,7 @@ pytest summary.
 | Package install accepted a step list with no `source` step | `panels.test.js` | schema now requires a leading `{op:'source'}` step |
 | A full test run wrote the backend's market cache and SQLite file into the verbatim snapshot, dirtying files the provenance manifest calls untouched | `git status` after the run | the harness points `RADAR_DATA_DIR` at a temp directory before importing `app`, and `tests/migration/test_runtime_data_isolation.py` keeps it there |
 
-## Data and trust limitations
+### Data and trust limitations
 
 - Every series served today is deterministic seeded synthetic data
   (`trust_level: synthetic`, `data_trust.state: mock`). No live provider, no
@@ -103,7 +129,7 @@ pytest summary.
 - Performance figures are `PROVISIONAL`: p50/p95 over 120 samples, no owner
   approval of the thresholds.
 
-## Open items requiring owner decisions
+### Open items requiring owner decisions
 
 | ID | Item |
 | --- | --- |
@@ -113,7 +139,7 @@ pytest summary.
 | `H-04` | Windows and Android need a build host and signing material. Decide signed installable artefacts versus unsigned local builds, and provide access. |
 | `H-05` | Grant `aresmaeily2` write access to `aresmaeily/radar-chart` if direct branch pushes are preferred over the fork+PR route. |
 
-## Next three concrete actions
+### Next three concrete actions
 
 1. Run the web app in a real Chromium instance (or on a machine that has one) and
    record pixel-level evidence for zoom, pan, crosshair and renderer parity; only
@@ -124,7 +150,7 @@ pytest summary.
 3. Replace the `PROVISIONAL` performance thresholds with owner-approved ones and
    re-measure on the merge candidate, keeping p50/p95 over at least 100 samples.
 
-## How to resume
+### How to resume
 
 ```bash
 git fetch fork
