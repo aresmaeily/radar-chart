@@ -197,7 +197,7 @@ export class StubDocument {
  * stub cannot drift from the library again.
  */
 export const STUB_API = Object.freeze({
-  chart: ['addCandlestickSeries', 'addBarSeries', 'addLineSeries', 'addAreaSeries', 'addBaselineSeries', 'addHistogramSeries', 'addCustomSeries', 'removeSeries', 'timeScale', 'priceScale', 'subscribeCrosshairMove', 'unsubscribeCrosshairMove', 'setCrosshairPosition', 'clearCrosshairPosition', 'applyOptions', 'takeScreenshot', 'remove'],
+  chart: ['paneSize', 'addCandlestickSeries', 'addBarSeries', 'addLineSeries', 'addAreaSeries', 'addBaselineSeries', 'addHistogramSeries', 'addCustomSeries', 'removeSeries', 'timeScale', 'priceScale', 'subscribeCrosshairMove', 'unsubscribeCrosshairMove', 'setCrosshairPosition', 'clearCrosshairPosition', 'applyOptions', 'takeScreenshot', 'remove'],
   series: ['setData', 'applyOptions', 'priceToCoordinate', 'coordinateToPrice', 'createPriceLine', 'removePriceLine'],
   timeScale: ['fitContent', 'timeToCoordinate', 'coordinateToTime', 'logicalToCoordinate', 'coordinateToLogical', 'getVisibleLogicalRange', 'setVisibleLogicalRange', 'subscribeVisibleLogicalRangeChange', 'unsubscribeVisibleLogicalRangeChange', 'subscribeVisibleTimeRangeChange', 'subscribeSizeChange', 'setVisibleRange', 'width'],
 });
@@ -269,6 +269,7 @@ export function recordingChartFactory() {
     chart.clearCrosshairPosition = () => { calls.push({ op: 'clearCrosshairPosition' }); };
     chart.applyOptions = (options) => { record.options = options; };
     chart.takeScreenshot = () => null;
+    chart.paneSize = () => ({ width: 600, height: 400 });
     chart.remove = () => { record.removed = true; };
     charts.push(chart);
     calls.push({ op: 'createChart', container });

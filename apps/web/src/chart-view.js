@@ -48,16 +48,18 @@ export const SERIES_FACTORIES = Object.freeze({
 
 /** Methods the app needs on a chart, a series and the time scale. */
 export const REQUIRED_CHART_API = Object.freeze({
-  chart: ['addCandlestickSeries', 'addBarSeries', 'addLineSeries', 'addAreaSeries', 'addBaselineSeries', 'addHistogramSeries', 'addCustomSeries', 'removeSeries', 'timeScale', 'priceScale', 'subscribeCrosshairMove', 'unsubscribeCrosshairMove', 'setCrosshairPosition', 'clearCrosshairPosition', 'applyOptions', 'takeScreenshot', 'remove'],
+  chart: ['paneSize', 'addCandlestickSeries', 'addBarSeries', 'addLineSeries', 'addAreaSeries', 'addBaselineSeries', 'addHistogramSeries', 'addCustomSeries', 'removeSeries', 'timeScale', 'priceScale', 'subscribeCrosshairMove', 'unsubscribeCrosshairMove', 'setCrosshairPosition', 'clearCrosshairPosition', 'applyOptions', 'takeScreenshot', 'remove'],
   series: ['setData', 'applyOptions', 'priceToCoordinate', 'coordinateToPrice', 'createPriceLine', 'removePriceLine'],
   timeScale: ['fitContent', 'timeToCoordinate', 'coordinateToTime', 'logicalToCoordinate', 'coordinateToLogical', 'getVisibleLogicalRange', 'setVisibleLogicalRange', 'subscribeVisibleLogicalRangeChange', 'unsubscribeVisibleLogicalRangeChange', 'subscribeVisibleTimeRangeChange', 'subscribeSizeChange', 'setVisibleRange', 'width'],
 });
 
+export const DEFAULT_VISIBLE_BARS = 160;
+
 export const COLORS = Object.freeze({
   up: '#22ab94',
   down: '#f23645',
-  upAlpha: 'rgba(34,171,148,0.45)',
-  downAlpha: 'rgba(242,54,69,0.45)',
+  upAlpha: 'rgba(34,171,148,0.32)',
+  downAlpha: 'rgba(242,54,69,0.32)',
   line: '#2962ff',
   palette: ['#2962ff', '#ff9800', '#9c27b0', '#00bcd4', '#e91e63', '#8bc34a', '#ffc107'],
 });
@@ -256,7 +258,7 @@ export function computePaneLayout(paneCount, { showVolume = true } = {}) {
   const paneShare = paneCount === 0 ? 0 : Math.min(0.6, 0.2 * paneCount);
   const priceBottom = 1 - paneShare;
   const layout = [{ id: 'price', top: 0, bottom: priceBottom }];
-  if (showVolume) layout.push({ id: 'volume', top: priceBottom - (priceBottom * 0.18), bottom: priceBottom });
+  if (showVolume) layout.push({ id: 'volume', top: priceBottom - (priceBottom * 0.16), bottom: priceBottom });
   const each = paneCount === 0 ? 0 : paneShare / paneCount;
   for (let i = 0; i < paneCount; i += 1) {
     layout.push({ id: `pane-${i + 1}`, top: priceBottom + each * i, bottom: priceBottom + each * (i + 1) });
@@ -350,7 +352,7 @@ export class ChartView {
       this.panes.push({ id: scaleId, indicatorId: group.indicatorId, title: `${group.indicatorId} ${Object.values(group.params).join(' ')}`.trim(), titleFa: meta.nameFa, band });
     });
 
-    if (this.model.fit !== false) this.chart.timeScale().fitContent?.();
+    if (this.model.fit !== false) this.showRecent(bars.length);
     this.lastRender = { style: renderStyle, bars: bars.length, overlays: overlays.length, panes: paneGroups.length, derived: resolved.derived, shifted: resolved.shifted };
     return this.lastRender;
   }
@@ -441,6 +443,19 @@ export class ChartView {
     return this.#add('Histogram', { priceScaleId: scaleId, priceLineVisible: false, lastValueVisible: false }, data, {
       role: 'indicator', scaleId, indicatorId: panel.indicatorId, key: panel.key, values: panel.series,
     });
+  }
+
+  /**
+   * Initial viewport: the most recent DEFAULT_VISIBLE_BARS bars (readable
+   * candles), or the whole series when it is shorter.
+   */
+  showRecent(count) {
+    const ts = this.chart.timeScale();
+    if (count > DEFAULT_VISIBLE_BARS && typeof ts.setVisibleLogicalRange === 'function') {
+      ts.setVisibleLogicalRange({ from: count - DEFAULT_VISIBLE_BARS, to: count + 4 });
+    } else {
+      ts.fitContent?.();
+    }
   }
 
   /* ------------------------------------------------------ coordinate maps */

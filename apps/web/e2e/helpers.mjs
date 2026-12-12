@@ -75,3 +75,48 @@ export async function pixelAt(page, selector, x, y) {
 export function expectNoErrors(errors) {
   expect(errors, `console errors: ${errors.join(' | ')}`).toEqual([]);
 }
+
+export async function appState(page) {
+  return page.evaluate(() => {
+    const s = window.radarApp.getState();
+    return { status: s.status, layout: s.layout, active: s.activeChartId, locale: s.locale, charts: s.charts.map((c) => ({ id: c.id, symbol: c.symbol, timeframe: c.timeframe, chartType: c.chartType, indicators: c.indicators.map((i) => i.id), bars: c.bars.length, trust: c.trust, linkSymbol: c.linkSymbol, linkTimeframe: c.linkTimeframe })) };
+  });
+}
+
+export async function slotBox(page, chartId = 'chart-1') {
+  return page.locator(`#chart-slot-${chartId}`).boundingBox();
+}
+
+/** Count pixels of a colour (±tol) in a chart slot's canvases, optionally within a rect (slot-local CSS px). */
+export async function countColor(page, chartId, rgb, { tol = 30, rect = null, overlayOnly = false } = {}) {
+  return page.evaluate(({ chartId, rgb, tol, rect, overlayOnly }) => {
+    const slot = document.querySelector(`#chart-slot-${chartId}`);
+    const sr = slot.getBoundingClientRect();
+    let count = 0;
+    const canvases = overlayOnly ? [slot.querySelector('canvas.drawing-overlay')] : [...slot.querySelectorAll('canvas')];
+    for (const c of canvases) {
+      if (!c || !c.width) continue;
+      const cr = c.getBoundingClientRect();
+      const ratio = c.width / cr.width;
+      const x0 = rect ? Math.max(0, Math.round((sr.left + rect.x - cr.left) * ratio)) : 0;
+      const y0 = rect ? Math.max(0, Math.round((sr.top + rect.y - cr.top) * ratio)) : 0;
+      const w = rect ? Math.min(c.width - x0, Math.round(rect.w * ratio)) : c.width;
+      const h = rect ? Math.min(c.height - y0, Math.round(rect.h * ratio)) : c.height;
+      if (w <= 0 || h <= 0) continue;
+      const d = c.getContext('2d').getImageData(x0, y0, w, h).data;
+      for (let i = 0; i < d.length; i += 4) {
+        if (d[i + 3] < 100) continue;
+        if (Math.abs(d[i] - rgb[0]) <= tol && Math.abs(d[i + 1] - rgb[1]) <= tol && Math.abs(d[i + 2] - rgb[2]) <= tol) count += 1;
+      }
+    }
+    return count;
+  }, { chartId, rgb, tol, rect, overlayOnly });
+}
+
+export async function frames(page, n = 2) {
+  await page.evaluate((n) => new Promise((r) => { let i = 0; const f = () => (++i >= n ? r() : requestAnimationFrame(f)); requestAnimationFrame(f); }), n);
+}
+
+export const UP = [34, 171, 148];
+export const DOWN = [242, 54, 69];
+export const BLUE = [41, 98, 255];
