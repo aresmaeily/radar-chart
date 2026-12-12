@@ -161,7 +161,7 @@ import threading as _threading  # noqa: E402
 from services.ai_brain.memory import ResearchMemory  # noqa: E402
 
 _MEM: dict[str, ResearchMemory] = {}
-_MEM_LOCK = _threading.Lock()
+_MEM_LOCK = _threading.RLock()
 
 
 def memory() -> ResearchMemory:
@@ -266,3 +266,87 @@ async def mature(pid: str, payload: MaturePayload) -> dict[str, Any]:
         return memory().mature_from_bars(pid, payload.bars, as_of=payload.as_of)
     except GovernanceRefusal as exc:
         raise _refuse(exc, 404) from exc
+
+
+# --------------------------------------------------------------------------- D16 strategy designer (item 4)
+
+from services.ai_brain.strategy_designer import DesignerService, validate_rsl  # noqa: E402
+
+_DESIGNER: dict[str, DesignerService] = {}
+
+
+def designer() -> DesignerService:
+    with _MEM_LOCK:
+        if "d" not in _DESIGNER:
+            _DESIGNER["d"] = DesignerService(_governor(), memory())
+        _DESIGNER["d"].governor = _governor()
+        _DESIGNER["d"].memory = memory()
+        return _DESIGNER["d"]
+
+
+class DesignPayload(BaseModel):
+    text: str = Field(min_length=1, max_length=1000)
+    answers: dict[str, str] = Field(default_factory=dict)
+    actor: str = Field(default="chart-ui", max_length=80)
+
+
+class RslPayload(BaseModel):
+    source: str = Field(min_length=1, max_length=20_000)
+
+
+class DecisionPayload(BaseModel):
+    decision: Literal["approve", "reject"]
+    actor: str = Field(min_length=1, max_length=80)
+    actor_kind: Literal["human", "machine"] = "human"
+    rationale: str = Field(default="", max_length=2000)
+
+
+def _cand_error(exc: GovernanceRefusal) -> HTTPException:
+    status = {"UNKNOWN_CANDIDATE": 404, "HUMAN_APPROVAL_REQUIRED": 403}.get(exc.code, 409)
+    return HTTPException(status_code=status, detail={"code": exc.code, "message": str(exc)})
+
+
+@router.post("/strategy/design")
+async def strategy_design(payload: DesignPayload) -> dict[str, Any]:
+    try:
+        return designer().design(payload.text, answers=payload.answers, actor=payload.actor)
+    except GovernanceRefusal as exc:
+        raise _cand_error(exc) from exc
+
+
+@router.post("/strategy/validate")
+async def strategy_validate(payload: RslPayload) -> dict[str, Any]:
+    return validate_rsl(payload.source)
+
+
+@router.get("/strategy/candidates/{cid}")
+async def strategy_candidate(cid: str) -> dict[str, Any]:
+    try:
+        return designer().get(cid)
+    except GovernanceRefusal as exc:
+        raise _cand_error(exc) from exc
+
+
+@router.post("/strategy/candidates/{cid}/backtest")
+async def strategy_backtest(cid: str) -> dict[str, Any]:
+    try:
+        return designer().request_backtest(cid)
+    except GovernanceRefusal as exc:
+        raise _cand_error(exc) from exc
+
+
+@router.post("/strategy/candidates/{cid}/review")
+async def strategy_review(cid: str) -> dict[str, Any]:
+    try:
+        return designer().submit_for_review(cid)
+    except GovernanceRefusal as exc:
+        raise _cand_error(exc) from exc
+
+
+@router.post("/strategy/candidates/{cid}/decision")
+async def strategy_decision(cid: str, payload: DecisionPayload) -> dict[str, Any]:
+    try:
+        return designer().decide(cid, decision=payload.decision, actor=payload.actor,
+                                 actor_kind=payload.actor_kind, rationale=payload.rationale)
+    except GovernanceRefusal as exc:
+        raise _cand_error(exc) from exc
