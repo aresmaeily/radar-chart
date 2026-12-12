@@ -6,7 +6,7 @@
   "type": "module",
   "scripts": {
     "test": "playwright test",
-    "perf": "node perf/render-bench.mjs"
+    "perf": "node ../scripts/perf/render-bench.mjs"
   },
   "devDependencies": {
     "@playwright/test": "1.66.0"
