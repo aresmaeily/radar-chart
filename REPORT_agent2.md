@@ -5,3 +5,4 @@ Branch `agent2/forensics`, base `2ca488f`. Docs only; no product code changed.
 ## Progress log (one line per item, appended as committed)
 - Item 1: docs/benchmark/OWNER_MATRIX_MAPPING.md — owner OD-01..OD-24 mapped to repo D01–D24; matrix record truncated at L264 (OD-Q2); 8 mismatches M-01..M-08.
 - Item 2: docs/architecture/REPOSITORY_FORENSICS.md — SHAs, PR #1/#2 merged (ff to f4728c6), CI runs 48503788309/48503786728/48503032767, re-run tails (965p/2s, 131, 86, gov ok), DEF-A2-002..017, owner decisions OD-Q1..Q6.
+- Item 3: docs/architecture/UPSTREAM_TRACEABILITY.md — 30 capability rows U-01..U-30 with checksums, mount status, decisions; appendix of 160 module checksums.
