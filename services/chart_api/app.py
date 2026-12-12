@@ -152,6 +152,7 @@ def create_app(include_routers: bool = True) -> FastAPI:
     from .routes import router as product_router
 
     app.include_router(product_router)
+    app.include_router(__import__("services.ai_brain.api", fromlist=["router"]).router)  # AGENT5: AI Brain /v1/ai (only Agent 5 edit here)
 
     if include_routers:
         import importlib
