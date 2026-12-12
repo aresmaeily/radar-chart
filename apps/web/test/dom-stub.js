@@ -186,51 +186,90 @@ export class StubDocument {
 }
 
 /**
- * A chart factory that records every call and exposes the same method names the
- * app uses. It intentionally does not draw anything.
+ * A chart factory that records every call and mirrors the Lightweight Charts
+ * v4.2.0 API that is vendored in apps/web/vendor — and only that API.
+ *
+ * DEF-A6-001: an earlier stub accepted the v5 `addSeries(kind, options, pane)`
+ * call, so the unit tests passed while the real page crashed. This stub has no
+ * `addSeries`; it exposes the v4 per-type factories. `STUB_API` lists every
+ * method it implements, and the Playwright suite (e2e/library-api.spec.mjs)
+ * checks each one exists on a real chart built from the vendored bundle, so the
+ * stub cannot drift from the library again.
  */
+export const STUB_API = Object.freeze({
+  chart: ['addCandlestickSeries', 'addBarSeries', 'addLineSeries', 'addAreaSeries', 'addBaselineSeries', 'addHistogramSeries', 'addCustomSeries', 'removeSeries', 'timeScale', 'priceScale', 'subscribeCrosshairMove', 'unsubscribeCrosshairMove', 'setCrosshairPosition', 'clearCrosshairPosition', 'applyOptions', 'takeScreenshot', 'remove'],
+  series: ['setData', 'applyOptions', 'priceToCoordinate', 'coordinateToPrice', 'createPriceLine', 'removePriceLine'],
+  timeScale: ['fitContent', 'timeToCoordinate', 'coordinateToTime', 'logicalToCoordinate', 'coordinateToLogical', 'getVisibleLogicalRange', 'setVisibleLogicalRange', 'subscribeVisibleLogicalRangeChange', 'unsubscribeVisibleLogicalRangeChange', 'subscribeVisibleTimeRangeChange', 'subscribeSizeChange', 'setVisibleRange', 'width'],
+});
+
+const FACTORY_KIND = Object.freeze({
+  addCandlestickSeries: 'Candlestick',
+  addBarSeries: 'Bar',
+  addLineSeries: 'Line',
+  addAreaSeries: 'Area',
+  addBaselineSeries: 'Baseline',
+  addHistogramSeries: 'Histogram',
+});
+
 export function recordingChartFactory() {
   const calls = [];
   const charts = [];
 
-  function createChart(container) {
-    const record = { container, series: [], crosshairHandlers: [], rangeHandlers: [], options: null, removed: false };
-    const chart = {
-      __record: record,
-      addSeries(kind, options, paneIndex) {
-        const series = {
-          kind,
-          options,
-          paneIndex,
-          data: [],
-          priceLines: [],
-          setData(points) { this.data = points; calls.push({ op: 'setData', kind, points }); },
-          createPriceLine(line) { this.priceLines.push(line); calls.push({ op: 'priceLine', line }); },
-          priceToCoordinate: (price) => price * 2,
-          coordinateToPrice: (y) => y / 2,
-        };
-        record.series.push(series);
-        calls.push({ op: 'addSeries', kind, paneIndex });
-        return series;
-      },
-      removeSeries(series) {
-        record.series = record.series.filter((s) => s !== series);
-        calls.push({ op: 'removeSeries', kind: series.kind });
-      },
-      timeScale() {
-        return {
-          fitContent() { calls.push({ op: 'fitContent' }); },
-          timeToCoordinate: (time) => time / 60,
-          coordinateToTime: (x) => Math.round(x * 60),
-          subscribeVisibleTimeRangeChange(handler) { record.rangeHandlers.push(handler); },
-          setVisibleRange(range) { calls.push({ op: 'setVisibleRange', range }); },
-        };
-      },
-      subscribeCrosshairMove(handler) { record.crosshairHandlers.push(handler); },
-      setCrosshairPosition(x, y) { calls.push({ op: 'setCrosshairPosition', x, y }); },
-      applyOptions(options) { record.options = options; },
-      remove() { record.removed = true; },
+  function createChart(container, initialOptions) {
+    const record = { container, series: [], crosshairHandlers: [], rangeHandlers: [], logicalHandlers: [], options: initialOptions ?? null, priceScales: {}, removed: false };
+    let logicalRange = { from: 0, to: 100 };
+    const makeSeries = (kind, options, method) => {
+      const series = {
+        kind,
+        method,
+        options,
+        data: [],
+        priceLines: [],
+        setData(points) { this.data = points; calls.push({ op: 'setData', kind, points }); },
+        applyOptions(next) { this.options = { ...this.options, ...next }; },
+        createPriceLine(line) { this.priceLines.push(line); calls.push({ op: 'priceLine', line }); return line; },
+        removePriceLine(line) { this.priceLines = this.priceLines.filter((l) => l !== line); },
+        priceToCoordinate: (price) => price * 2,
+        coordinateToPrice: (y) => y / 2,
+      };
+      record.series.push(series);
+      calls.push({ op: 'addSeries', kind, method });
+      return series;
     };
+    const chart = { __record: record };
+    for (const [method, kind] of Object.entries(FACTORY_KIND)) {
+      chart[method] = (options) => makeSeries(kind, options ?? {}, method);
+    }
+    chart.addCustomSeries = (view, options) => makeSeries('Custom', { ...(options ?? {}), view }, 'addCustomSeries');
+    chart.removeSeries = (series) => {
+      record.series = record.series.filter((s) => s !== series);
+      calls.push({ op: 'removeSeries', kind: series.kind });
+    };
+    chart.timeScale = () => ({
+      fitContent() { calls.push({ op: 'fitContent' }); },
+      timeToCoordinate: (time) => time / 60,
+      coordinateToTime: (x) => Math.round(x * 60),
+      logicalToCoordinate: (logical) => logical * 6,
+      coordinateToLogical: (x) => x / 6,
+      getVisibleLogicalRange: () => ({ ...logicalRange }),
+      setVisibleLogicalRange(range) { logicalRange = { ...range }; calls.push({ op: 'setVisibleLogicalRange', range }); },
+      subscribeVisibleLogicalRangeChange(handler) { record.logicalHandlers.push(handler); },
+      unsubscribeVisibleLogicalRangeChange(handler) { record.logicalHandlers = record.logicalHandlers.filter((h) => h !== handler); },
+      subscribeVisibleTimeRangeChange(handler) { record.rangeHandlers.push(handler); },
+      subscribeSizeChange() {},
+      setVisibleRange(range) { calls.push({ op: 'setVisibleRange', range }); },
+      width: () => 600,
+    });
+    chart.priceScale = (id) => ({
+      applyOptions(options) { record.priceScales[id] = { ...(record.priceScales[id] ?? {}), ...options }; },
+    });
+    chart.subscribeCrosshairMove = (handler) => { record.crosshairHandlers.push(handler); };
+    chart.unsubscribeCrosshairMove = (handler) => { record.crosshairHandlers = record.crosshairHandlers.filter((h) => h !== handler); };
+    chart.setCrosshairPosition = (price, time) => { calls.push({ op: 'setCrosshairPosition', price, time }); };
+    chart.clearCrosshairPosition = () => { calls.push({ op: 'clearCrosshairPosition' }); };
+    chart.applyOptions = (options) => { record.options = options; };
+    chart.takeScreenshot = () => null;
+    chart.remove = () => { record.removed = true; };
     charts.push(chart);
     calls.push({ op: 'createChart', container });
     return chart;

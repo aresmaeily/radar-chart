@@ -7,8 +7,14 @@
   "scripts": {
     "test": "node --test test/*.test.js",
     "build": "node build.mjs",
-    "serve": "npx --yes serve dist"
+    "serve": "npx --yes serve dist",
+    "test:e2e": "playwright test"
   },
-  "engines": { "node": ">=20" },
-  "license": "MIT"
+  "engines": {
+    "node": ">=20"
+  },
+  "license": "MIT",
+  "devDependencies": {
+    "@playwright/test": "1.66.0"
+  }
 }
