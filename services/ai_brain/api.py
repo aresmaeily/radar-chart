@@ -105,7 +105,12 @@ async def orchestrate(payload: OrchestratePayload) -> dict[str, Any]:
     result = Orchestrator(gov, default_registry()).run(
         ctx, {"analysis_input": inp.model_dump(mode="json")}, wanted=payload.specialists,
         synthesize=deterministic_synthesis)
-    return result.as_dict()
+    out = result.as_dict()
+    try:
+        out["episode"] = memory().record_run(out)
+    except GovernanceRefusal as exc:  # e.g. kill switch engaged mid-run: result still returned, not persisted
+        out["episode"] = {"recorded": False, "code": exc.code}
+    return out
 
 
 class KillSwitchPayload(BaseModel):
@@ -147,3 +152,117 @@ async def narrate(payload: NarratePayload) -> dict[str, Any]:
         raise HTTPException(status_code=403, detail={"code": exc.code, "message": str(exc),
                                                      "deterministic_alternative": "/v1/ai/analyze"}) from exc
     raise HTTPException(status_code=500, detail={"code": "UNREACHABLE"})  # pragma: no cover
+
+
+# --------------------------------------------------------------------------- AI-3 memory (item 3)
+
+import threading as _threading  # noqa: E402
+
+from services.ai_brain.memory import ResearchMemory  # noqa: E402
+
+_MEM: dict[str, ResearchMemory] = {}
+_MEM_LOCK = _threading.Lock()
+
+
+def memory() -> ResearchMemory:
+    from services.ai_brain.memory import default_db_path
+
+    key = str(default_db_path())
+    with _MEM_LOCK:
+        if key not in _MEM:
+            _MEM[key] = ResearchMemory(key, governor=_governor())
+        _MEM[key].governor = _governor()
+        return _MEM[key]
+
+
+def _refuse(exc: GovernanceRefusal, status: int = 409):
+    return HTTPException(status_code=status, detail={"code": exc.code, "message": str(exc)})
+
+
+@router.get("/memory/verify")
+async def memory_verify() -> dict[str, Any]:
+    return memory().verify()
+
+
+@router.get("/memory/episodes")
+async def memory_episodes(kind: str | None = None, run_id: str | None = None, q: str | None = None,
+                          limit: int = 50) -> dict[str, Any]:
+    return {"episodes": memory().search(kind=kind, run_id=run_id, text=q, limit=limit)}
+
+
+class LessonPayload(BaseModel):
+    statement: str = Field(min_length=3, max_length=2000)
+    scope: str = Field(min_length=1, max_length=200)
+    evidence_episode_ids: list[str] = Field(min_length=1)
+
+
+class CuratePayload(BaseModel):
+    actor: str = Field(min_length=1, max_length=80)
+    actor_kind: Literal["human", "machine"] = "human"
+    status: Literal["curated", "retired"] = "curated"
+
+
+@router.post("/memory/lessons", status_code=201)
+async def propose_lesson(payload: LessonPayload) -> dict[str, Any]:
+    try:
+        return memory().propose_lesson(payload.statement, scope=payload.scope,
+                                       evidence_episode_ids=payload.evidence_episode_ids)
+    except GovernanceRefusal as exc:
+        raise _refuse(exc, 422) from exc
+
+
+@router.post("/memory/lessons/{lesson_id}/curate")
+async def curate_lesson(lesson_id: str, payload: CuratePayload) -> dict[str, Any]:
+    try:
+        return memory().curate_lesson(lesson_id, actor=payload.actor, actor_kind=payload.actor_kind,
+                                      status=payload.status)
+    except GovernanceRefusal as exc:
+        raise _refuse(exc, 403 if exc.code == "HUMAN_APPROVAL_REQUIRED" else 404) from exc
+
+
+class PredictionPayload(BaseModel):
+    subject: str = Field(min_length=1, max_length=80)
+    hypothesis: str = Field(min_length=3, max_length=1000)
+    expected_direction: Literal["up", "down", "flat"]
+    confidence: float = Field(ge=0, le=1)
+    evidence_ids: list[str] = Field(min_length=1)
+    evidence_cutoff: float
+    dataset_version: str = Field(min_length=1)
+    horizon_end: float
+    flat_band: float = Field(default=0.0, ge=0)
+    run_id: str | None = None
+
+
+class MaturePayload(BaseModel):
+    bars: list[dict[str, Any]]
+    as_of: float | None = None
+
+
+@router.post("/predictions", status_code=201)
+async def register_prediction(payload: PredictionPayload) -> dict[str, Any]:
+    try:
+        return memory().register_prediction(**payload.model_dump())
+    except GovernanceRefusal as exc:
+        raise _refuse(exc, 422) from exc
+
+
+@router.get("/predictions/calibration")
+async def calibration(as_of: float | None = None) -> dict[str, Any]:
+    return memory().calibration(as_of=as_of)
+
+
+@router.get("/predictions/{pid}")
+async def get_prediction(pid: str) -> dict[str, Any]:
+    m = memory()
+    rec = m.prediction(pid)
+    if rec is None:
+        raise HTTPException(status_code=404, detail={"code": "UNKNOWN_PREDICTION"})
+    return {"prediction": rec, "outcome": m.outcome(pid)}
+
+
+@router.post("/predictions/{pid}/mature")
+async def mature(pid: str, payload: MaturePayload) -> dict[str, Any]:
+    try:
+        return memory().mature_from_bars(pid, payload.bars, as_of=payload.as_of)
+    except GovernanceRefusal as exc:
+        raise _refuse(exc, 404) from exc
