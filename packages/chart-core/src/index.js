@@ -16,3 +16,4 @@ export * from './data/adapter.js';
 export * from './replay.js';
 export * from './mtf.js';
 export * from './indicator-package.js';
+export * from './calendar/index.js';
