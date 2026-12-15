@@ -411,10 +411,10 @@ def default_store_path() -> str:
     explicit = os.getenv("CHART_LIFECYCLE_DB")
     if explicit:
         return explicit
-    base = os.getenv("RADAR_DATA_DIR")
-    if base:
-        return str(Path(base) / "chart_lifecycle.sqlite")
-    return str(Path.home() / ".radar-chart" / "chart_lifecycle.sqlite")
+    # SEC-009: CHART_DATA_DIR > RADAR_DATA_DIR > <repo>/var (gitignored).
+    from services.chart_api.data_dir import resolve_data_dir
+
+    return str(resolve_data_dir() / "chart_lifecycle.sqlite")
 
 
 class LifecycleRegistry:

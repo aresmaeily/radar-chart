@@ -1,7 +1,7 @@
 # RADAR CHART — Threat Model (STRIDE) and Security Findings
 
 Author: Agent 6 (independent QA/security). Baseline under review: commit `2ca488f` (branch exec/master-directive-2026-12-11), reviewed in worktree `agent6/qa-baseline`, 2026-12-12.
-Status vocabulary: **Confirmed** = reproduced against a running process with the repro below; **Suspected** = code-read only; **Mitigated** = control observed working with a test.
+Status vocabulary: **Confirmed** = reproduced against a running process with the repro below; **Suspected** = code-read only; **Mitigated** = control observed working with a test; **Fixed** = code change on branch `agent8/security` (wave 2, base ad17914) with a regression test that drives the real app (Agent 8, 2026-12-15). "Fixed" is Tested in this worktree, not CI verified. Fix details: `docs/security/SECURITY_FIXES.md`.
 Executable evidence: `e2e/specs/security-api.spec.js` (SEC-001…008, real uvicorn) and `e2e/specs/security-web.spec.js` (SECW-01…06, real Chromium). Run: `make e2e` (or `cd e2e && npx playwright test specs/security-*.spec.js`). Failing tests are open findings, not test bugs.
 
 ## 1. Scope and trust boundaries
@@ -23,17 +23,18 @@ Assets: integrity of strategy lifecycle state (APPROVED/PAPER_ELIGIBLE), trust l
 ### B1 chart_api
 | STRIDE | Threat | Current control | Result |
 |---|---|---|---|
-| S | Caller claims any identity (`actor`, `reviewer`, `approver` are body strings) | None — no authn on product routes | **SEC-001 Confirmed** |
-| T | Forged evidence ids advance lifecycle; client sets `verified=true` | Envelope id not checked against issued envelopes; `verified` accepted from body | **SEC-002, SEC-003 Confirmed** |
-| R | No authenticated actor ⇒ audit history attributes actions to self-asserted names | history records `actor` string | Part of SEC-001 |
+| S | Caller claims any identity (`actor`, `reviewer`, `approver` are body strings) | Principals with roles; identity bound server-side (wave 2) | **SEC-001 Fixed** |
+| T | Forged evidence ids advance lifecycle; client sets `verified=true` | Issued-evidence registry; server-owned trust (wave 2) | **SEC-002 Fixed (validation report id Open), SEC-003 Fixed** |
+| R | No authenticated actor ⇒ audit history attributes actions to self-asserted names | Hash-chained append-only `audit_log` (SQLite triggers block UPDATE/DELETE) with principal ids and claimed names | Fixed with SEC-001 |
 | I | Error leakage | Generic 500 handler, validation errors sanitised | **Mitigated** (SEC-007 passes) |
 | I | `/docs` and `/openapi.json` public | none | SEC-010 (Low) |
-| D | Unbounded request bodies (16.6 MB / 200k bars accepted, processed in ~1 s) | none | **SEC-005 Confirmed** |
+| D | Unbounded request bodies (16.6 MB / 200k bars accepted, processed in ~1 s) | 1 MiB body limit middleware (wave 2) | **SEC-005 Fixed** |
+| D | Request flooding of mutating / AI routes | token bucket per principal/IP (wave 2) | SEC-015 Fixed |
 | D | Query limits (`?limit=1000000`) | server caps output (~98 KB returned) | Mitigated (observed) |
 | D | RSL deep nesting / huge source | `max_length=8192` (pydantic), `BUDGET_SOURCE_LEN` 4096, parser depth 80, 512 nodes | Mitigated for tried inputs (422/200 with typed error, no 500) |
-| E | Sensitive alert-ops routes (`/ops/dispatch`, `/ops/kill-switch`, `/ops/dead-letter`) open when `API_KEY` unset (fail-open) | `require_api_key` only enforces when API_KEY/AUTH_REQUIRED/PRIVATE_MODE set; chart_api never calls `validate_security_configuration` | **SEC-004 Confirmed** |
+| E | Sensitive alert-ops routes (`/ops/dispatch`, `/ops/kill-switch`, `/ops/dead-letter`) open when `API_KEY` unset (fail-open) | chart_api `OpsGuardMiddleware` requires an `operator` principal (wave 2) | **SEC-004 Fixed** |
 | E | Governance gates opened at runtime | `assert_safe(Gates.from_env())` at startup; CI scanners | Mitigated (API-02, SEC-008 pass) |
-| T | Default run writes into the checksummed upstream tree | `RADAR_DATA_DIR` unset ⇒ `upstream/shekar-saham/data/shekar.db` and `market_cache.json` modified | **SEC-009 Confirmed** (git status shows ` M upstream/shekar-saham/data/...` after one request) |
+| T | Default run writes into the checksummed upstream tree | chart data dir defaults to `<repo>/var` before upstream import (wave 2) | **SEC-009 Fixed** |
 
 ### B2 Web app
 | STRIDE | Threat | Control | Result |
@@ -44,7 +45,7 @@ Assets: integrity of strategy lifecycle state (APPROVED/PAPER_ELIGIBLE), trust l
 | T/E | XSS via poisoned saved workspace | hydrate → reducer → textContent | **Mitigated** — SECW-04 |
 | D | Corrupt saved workspace bricks app | try/catch in `hydrate` | **Mitigated** — SECW-05 |
 | I | Third-party requests / exfiltration | fully self-hosted static build | **Mitigated** — SECW-06 (no foreign origin) |
-| T | No Content-Security-Policy; inline `<script type="module">` in index.html would need `'unsafe-inline'` or a hash | none | SEC-011 (Low, defence in depth) |
+| T | No Content-Security-Policy; inline `<script type="module">` in index.html would need `'unsafe-inline'` or a hash | build-time hash CSP (wave 2) | SEC-011 Fixed |
 | D | CSV import has no size/row cap; whole file read into memory | none | SEC-012 (Low/Medium, Suspected — not load-tested) |
 | — | No `innerHTML`, `insertAdjacentHTML`, `eval`, `new Function` in `apps/web/src` or `packages/chart-core/src` (grep, 2ca488f) | — | Code-read |
 
@@ -65,20 +66,21 @@ Required: app-private storage only, `android:allowBackup="false"` or encrypted b
 
 ## 3. Findings
 
-| ID | Sev | Title | Status | Test |
+| ID | Sev | Title | Status (wave 2, Agent 8) | Test |
 |---|---|---|---|---|
-| SEC-001 | **Critical** | Anonymous caller walks a strategy DRAFT→APPROVED→PAPER_ELIGIBLE with self-asserted reviewer/approver | Confirmed | SEC-001 ✘ |
-| SEC-002 | **High** | Lifecycle accepts never-issued evidence ids (`backtest_envelope_id: "forged-envelope"`) | Confirmed | SEC-002 ✘ |
-| SEC-003 | **High** | Client-supplied `verified:true, trust_level:"HISTORICAL"` mints an envelope labelled `verified: true, trust: HISTORICAL` from client bars (silent trust upgrade by assertion) | Confirmed | SEC-003 ✘ |
-| SEC-004 | **High** | Sensitive alert-ops routes fail open without API_KEY (anonymous `POST /api/alerts/ops/dispatch` → 200 and runs a dispatch cycle) | Confirmed | SEC-004 ✘ |
-| SEC-005 | Medium | No request size limit: 16.6 MB JSON with 200,000 bars accepted on `/api/v10/chart/analysis` (200, 1.06 s) | Confirmed | SEC-005 ✘ |
-| SEC-006 | Medium | orjson 3.11.9 has 3 advisories (PYSEC-2026-4403 key-hash collision in `loads`, PYSEC-2026-4405 use-after-free on released memoryview, PYSEC-2026-4406 heap overflow in `dumps` of nested arrays); `orjson.dumps` is used for strategy-lab export responses (strategy_lab.py:768/904/933). pip-audit lists no fix version | Confirmed (advisory); exploitability Unverified | pip-audit |
-| SEC-009 | Medium | Running chart_api with defaults mutates tracked files in `upstream/shekar-saham/data/` (checksummed import tree); verify_import still ok=True because data files are not in the manifest, but git tree becomes dirty | Confirmed | manual repro below |
-| SEC-010 | Low | `/docs` and `/openapi.json` exposed unauthenticated | Confirmed | — |
-| SEC-011 | Low | No CSP on the web app | Confirmed (code-read) | — |
-| SEC-012 | Low | CSV import has no size/row cap | Suspected | — |
-| SEC-013 | Medium | Indicator packages/workspaces have no signature or provenance; trusted on parse | Design gap | — |
-| SEC-014 | Info | Vendored `lightweight-charts` v4.2.0 (sha256 46fc6953…2bdf) has no package manifest, so `npm audit` cannot cover it; apps/web and chart-core have zero npm deps (no lockfile ⇒ `npm audit` ENOLOCK) | Confirmed | npm-audit.txt |
+| SEC-001 | **Critical** | Anonymous caller walks a strategy DRAFT→APPROVED→PAPER_ELIGIBLE with self-asserted reviewer/approver | **Fixed** — keys map to principals with roles; actor/author/reviewer/approver bound to the authenticated principal; no self-review/self-approval; reviewer ≠ approver; hash-chained append-only audit log of every attempt | `tests/security/test_sec001_lifecycle_authz.py` (15, incl. exact repro anonymous and with a valid author key); e2e SEC-001 passes against real uvicorn |
+| SEC-002 | **High** | Lifecycle accepts never-issued evidence ids (`backtest_envelope_id: "forged-envelope"`) | **Fixed** for backtest envelope ids (+ dataset hash + strategy binding) and approval ids (server-minted at APPROVED). **Open (partial)**: `validation_report.id` is still client-asserted — chart_api has no server-side validator that issues report ids | `tests/security/test_sec002_evidence_registry.py` (7). e2e SEC-002 now fails on its own precondition (anonymous create is refused 503, so the strategy never exists) — spec needs an authenticated author; not a regression |
+| SEC-003 | **High** | Client-supplied `verified:true, trust_level:"HISTORICAL"` mints a `verified/HISTORICAL` envelope | **Fixed** — server assigns `SYNTHETIC_OR_PAPER`/`verified=False`; `verified:true` → 422 `TRUST_CONTRADICTION`, any other client `trust_level` → 422 `CLIENT_TRUST_REFUSED` (create and verify routes) | `tests/security/test_sec003_envelope_trust.py` (6); e2e SEC-003 passes |
+| SEC-004 | **High** | Sensitive alert-ops routes fail open without API_KEY | **Fixed** — `OpsGuardMiddleware` in front of the migrated router: `operator` principal required for every `/api/alerts/ops/*` except `GET status`; no key configured ⇒ 401 | `tests/security/test_sec004_alert_ops_fail_closed.py` (9); e2e SEC-004 passes |
+| SEC-005 | Medium | No request size limit | **Fixed** — `BodyLimitMiddleware`: 1 MiB default (`CHART_MAX_BODY_BYTES`), 413 `PAYLOAD_TOO_LARGE` before parsing, also for chunked / lying Content-Length | `tests/security/test_sec005_body_limit.py` (6); e2e SEC-005 passes |
+| SEC-006 | Medium | orjson 3.11.9 advisories PYSEC-2026-4403/4405/4406, no fixed release | **Fixed** (dependency removed) — product `requirements.txt` = upstream pins minus orjson; the verbatim upstream `strategy_lab` gets the stdlib encoder upstream itself adopted (shekar-saham 3808ef8) bound as `orjson`. pip-audit on product requirements and on the installed set minus orjson: no known vulnerabilities. Residual: the shared `.venv` still physically contains orjson (not imported) | `tests/security/test_sec006_orjson.py` (4); `docs/security/evidence/pip-audit-wave2.txt` |
+| SEC-009 | Medium | Default run mutates tracked files in `upstream/shekar-saham/data/` | **Fixed** — runtime data dir `CHART_DATA_DIR` > `RADAR_DATA_DIR` > `<repo>/var` (gitignored), set before any upstream import; refuses a dir inside the snapshot; lifecycle + security sqlite stores default there too | `tests/security/test_sec009_runtime_data_dir.py` (3: fresh interpreter with defaults, sha256 of every upstream file before/after, verify_import ok=True) |
+| SEC-010 | Low | `/docs` and `/openapi.json` exposed unauthenticated | **Fixed for /docs** (opt-in `CHART_API_DOCS=1`). **Open by decision**: `/openapi.json` stays public — it is the published v1 contract and is asserted by contract tests | — |
+| SEC-011 | Low | No CSP on the web app | **Fixed** — build injects a CSP meta tag: `script-src 'self'` + sha256 of each inline script, `style-src 'self'` + sha256 of the one attribution `<style>` lightweight-charts injects, `object-src 'none'`, `base-uri 'none'`; no `unsafe-inline`/`unsafe-eval`. API responses carry `default-src 'none'; frame-ancestors 'none'`, `nosniff`, `no-referrer`, `X-Frame-Options: DENY` | `tests/security/test_rate_limit_and_headers.py`; `e2e/specs/csp-security-web.spec.js` (real Chromium: zero violations + painted canvas; injected inline script refused) |
+| SEC-012 | Low | CSV import has no size/row cap | Open — web app (A3a ownership); not in Agent 8's wave-2 scope | — |
+| SEC-013 | Medium | Indicator packages/workspaces have no signature or provenance | Open — design gap, owner decision on signing model needed | — |
+| SEC-014 | Info | Vendored `lightweight-charts` not covered by npm audit | Open (Info) | npm-audit.txt |
+| SEC-015 | Medium | (new, wave 2) No rate limiting on mutating / AI routes | **Fixed** — in-memory token bucket per principal (or client IP; junk keys share the IP bucket); 429 `RATE_LIMITED` + `Retry-After`. Limitation: single-process memory only | `tests/security/test_rate_limit_and_headers.py` |
 
 Controls verified working: CORS refuses foreign origin (SEC-006 test), sanitised errors (SEC-007), AI2 refusal + gates closed (SEC-008, API-02), `verified=true` with `trust_level=LIVE` refused with `TRUST_CONTRADICTION`, web XSS vectors SECW-01..04, corrupt workspace resilience SECW-05, no third-party origins SECW-06, RSL budgets.
 
@@ -129,3 +131,10 @@ Note: the upstream requirements.txt header claims "pip-audit -r requirements.txt
 ### vendored apps/web/vendor/lightweight-charts.standalone.production.js  sha256 46fc69534ec098f095bbcd1d9a26d693d39a8b9eeff7343536765b3dd28c2bdf (v4.2.0)
 ```
 Full output: `docs/security/evidence/npm-audit.txt`.
+
+## 5. Wave 2 re-run (Agent 8, 2026-12-15, branch agent8/security)
+
+`e2e/specs/security-api.spec.js` + `api.spec.js` against real uvicorn with default config (no keys): **11 passed / 1 failed**. SEC-001, 003, 004, 005, 006, 007, 008 and API-01..04 pass. SEC-002 fails because its precondition can no longer be met: anonymous `POST /lifecycle` is refused (503 `AUTH_NOT_CONFIGURED`), so the strategy it inspects never exists (`state` undefined ≠ `VALIDATED`). The intent (forged envelope id refused) is covered by `tests/security/test_sec002_evidence_registry.py::test_sec002_exact_repro_forged_envelope_id_is_refused` with an authenticated author. The spec was not edited (Agent 6 ownership; no test weakened).
+`security-web.spec.js`: SECW-02 fails identically on base ad17914 (`#package-input` not visible — UI change from wave 1, unrelated to security); SECW-01, 03–06 pass. `csp-security-web.spec.js` CSP-01/02 pass.
+
+Remaining required controls when gates open (unchanged): see B5 (AI prompt-injection), B6 (Electron IPC), B7 (Android storage).
