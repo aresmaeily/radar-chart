@@ -22,8 +22,8 @@ const canRun = electronBin && fs.existsSync(electronBin) && (process.env.DISPLAY
 const skip = canRun ? false : `electron binary or display unavailable (electron=${electronBin}, DISPLAY=${process.env.DISPLAY ?? ''}, xvfb-run=${hasXvfb})`;
 
 function runSmoke(extraEnv = {}) {
-  require('../scripts/stage-web').stage({ build: true });
   const env = { ...process.env, RADAR_DESKTOP_SMOKE: '1', ELECTRON_ENABLE_LOGGING: '', ...extraEnv };
+  require('../scripts/stage-web').stage({ build: true, env });
   const cmd = process.env.DISPLAY ? electronBin : 'xvfb-run';
   const args = process.env.DISPLAY ? [HERE] : ['-a', electronBin, HERE];
   const r = spawnSync(cmd, args, { env, encoding: 'utf8', timeout: 120000 });

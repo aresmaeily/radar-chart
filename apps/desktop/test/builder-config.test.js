@@ -38,3 +38,10 @@ test('package.json: entry, no runtime dependencies, pinned toolchain', () => {
   assert.deepEqual(Object.keys(pkg.dependencies ?? {}), [], 'the app ships no npm runtime dependencies');
   for (const [name, v] of Object.entries(pkg.devDependencies)) assert.match(v, /^\d+\.\d+\.\d+$/, `${name} pinned exactly`);
 });
+
+test('web staging derives the page CSP connect-src from the desktop sidecar port (loopback only)', () => {
+  const { webBuildEnv } = require('../scripts/stage-web');
+  assert.equal(webBuildEnv({}).RADAR_CSP_CONNECT_SRC, 'http://127.0.0.1:8000');
+  assert.equal(webBuildEnv({ RADAR_CHART_API_PORT: '8123' }).RADAR_CSP_CONNECT_SRC, 'http://127.0.0.1:8123');
+  assert.equal(webBuildEnv({ RADAR_CSP_CONNECT_SRC: 'https://api.example' }).RADAR_CSP_CONNECT_SRC, 'https://api.example', 'an explicit value wins');
+});

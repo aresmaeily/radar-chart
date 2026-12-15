@@ -17,8 +17,20 @@ const WEB = path.resolve(HERE, '..', 'web');
 const SRC = path.join(WEB, 'dist');
 const DEST = path.join(HERE, 'web-dist');
 
-function stage({ build = true } = {}) {
-  if (build) execFileSync(process.execPath, [path.join(WEB, 'build.mjs')], { cwd: WEB, stdio: 'inherit' });
+/**
+ * The web build writes a CSP meta tag whose connect-src comes from
+ * RADAR_CSP_CONNECT_SRC (Agent 8). The desktop page must be allowed to reach its
+ * own loopback sidecar, so unless the caller set it, it is derived from the
+ * desktop's RADAR_CHART_API_PORT (default 8000). Loopback only, never remote.
+ */
+function webBuildEnv(env = process.env) {
+  const out = { ...env };
+  if (!out.RADAR_CSP_CONNECT_SRC) out.RADAR_CSP_CONNECT_SRC = `http://127.0.0.1:${Number(env.RADAR_CHART_API_PORT || 8000)}`;
+  return out;
+}
+
+function stage({ build = true, env = process.env } = {}) {
+  if (build) execFileSync(process.execPath, [path.join(WEB, 'build.mjs')], { cwd: WEB, stdio: 'inherit', env: webBuildEnv(env) });
   if (!fs.existsSync(path.join(SRC, 'index.html'))) throw new Error(`no web build at ${SRC}`);
   fs.rmSync(DEST, { recursive: true, force: true });
   fs.cpSync(SRC, DEST, { recursive: true });
@@ -40,4 +52,4 @@ if (require.main === module) {
   }
 }
 
-module.exports = { stage };
+module.exports = { stage, webBuildEnv };
