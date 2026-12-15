@@ -112,23 +112,28 @@ function pnfToBars(bars) {
 }
 
 /**
- * The library requires strictly ascending times. A derived construction can
- * emit several bricks from one source bar; those are spread one second apart
- * for display only (the construction itself is untouched) and the number of
- * shifted points is reported so the UI can say so.
+ * The library requires strictly ascending times at one-second resolution (it
+ * takes UTCTimestamp seconds). A derived construction can emit several bricks
+ * from one source bar, sometimes nudged by a millisecond; those are spread one
+ * second apart for display only (the construction itself is untouched, the
+ * source time is kept as `sourceTime`) and the number of shifted points is
+ * reported so the UI can say so. Without this, two bricks landing in the same
+ * second crash the library with "Value is null".
  */
 export function ascendingForDisplay(bars) {
   const out = [];
   let shifted = 0;
-  let last = -Infinity;
+  let lastSec = -Infinity;
   for (const bar of bars) {
+    let sec = Math.floor(bar.time / 1000);
     let time = bar.time;
-    if (time <= last) {
-      time = last + 1000;
+    if (sec <= lastSec) {
+      sec = lastSec + 1;
+      time = sec * 1000;
       shifted += 1;
     }
-    out.push(time === bar.time ? bar : { ...bar, time, sourceTime: bar.time });
-    last = time;
+    out.push(time === bar.time ? bar : { ...bar, time, sourceTime: bar.sourceTime ?? bar.time });
+    lastSec = sec;
   }
   return { bars: out, shifted };
 }
@@ -506,12 +511,45 @@ export class ChartView {
   timeToX(time) {
     const logical = this.timeToLogical(time);
     if (logical === null) return null;
-    return this.chart.timeScale().logicalToCoordinate(logical);
+    return this.logicalToX(logical);
+  }
+
+  /**
+   * Logical index → x. The v4 library maps integer logicals reliably but can
+   * return 0 for some fractional ones (seen on weekly data), so fractional
+   * positions are interpolated between the two neighbouring integer indices.
+   */
+  logicalToX(logical) {
+    const ts = this.chart.timeScale();
+    const lo = Math.floor(logical);
+    const frac = logical - lo;
+    const x0 = ts.logicalToCoordinate(lo);
+    if (x0 === null || x0 === undefined) return null;
+    if (frac === 0) return x0;
+    const x1 = ts.logicalToCoordinate(lo + 1);
+    if (x1 === null || x1 === undefined) return x0;
+    return x0 + (x1 - x0) * frac;
   }
 
   xToTime(x) {
-    const logical = this.chart.timeScale().coordinateToLogical(x);
+    const logical = this.xToLogical(x);
     return logical === null ? null : this.logicalToTime(logical);
+  }
+
+  /**
+   * x → fractional logical index. The v4 library's coordinateToLogical rounds
+   * to the nearest bar, which would quantise every drawing anchor to bar
+   * centres (up to half a bar of error); refine it with the bar spacing.
+   */
+  xToLogical(x) {
+    const ts = this.chart.timeScale();
+    const base = ts.coordinateToLogical(x);
+    if (base === null || base === undefined) return null;
+    const lo = Math.round(base);
+    const x0 = ts.logicalToCoordinate(lo);
+    const x1 = ts.logicalToCoordinate(lo + 1);
+    if (x0 === null || x1 === null || x0 === undefined || x1 === undefined || x1 === x0) return base;
+    return lo + (x - x0) / (x1 - x0);
   }
 
   priceToY(price) {

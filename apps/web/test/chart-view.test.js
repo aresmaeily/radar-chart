@@ -75,3 +75,17 @@ test('derived constructions are made strictly ascending for display only', () =>
   const renko = resolveChartType('renko', bars);
   for (let i = 1; i < renko.bars.length; i += 1) assert.ok(renko.bars[i].time > renko.bars[i - 1].time);
 });
+
+test('display times are strictly ascending at one-second resolution (range bars nudge by 1 ms)', () => {
+  // The library takes whole seconds: 1000 ms and 1001 ms are the same time to it
+  // and crashed it with "Value is null" (QA defect on range/renko).
+  const out = ascendingForDisplay([{ time: 1000 }, { time: 1001 }, { time: 1002 }, { time: 5000 }]);
+  assert.deepEqual(out.bars.map((b) => b.time), [1000, 2000, 3000, 5000]);
+  assert.equal(out.shifted, 2);
+  assert.equal(out.bars[1].sourceTime, 1001);
+  for (const type of ['renko', 'range', 'line-break', 'kagi', 'point-and-figure']) {
+    const r = resolveChartType(type, bars);
+    const secs = r.bars.map((b) => Math.floor(b.time / 1000));
+    for (let i = 1; i < secs.length; i += 1) assert.ok(secs[i] > secs[i - 1], `${type} bar ${i}`);
+  }
+});

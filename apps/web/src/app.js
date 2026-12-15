@@ -565,8 +565,13 @@ export function mountApp({
     views.set(model.id, entry);
 
     let blockMouse = false;
+    // Controls that live inside the slot (context bar, text editor, legend
+    // buttons) must receive their own clicks: the overlay never sees them, so
+    // pressing "lock" does not first deselect the drawing it should lock.
+    const fromControl = (event) => Boolean(event.target?.closest?.('.drawing-ctx, .text-editor, button, input, select, label'));
     on(slot, 'pointerdown', (event) => {
       if (event.button !== undefined && event.button !== 0) return;
+      if (fromControl(event)) return;
       dispatchActive(model.id);
       if (replayPicking) {
         blockMouse = true;
@@ -600,7 +605,7 @@ export function mountApp({
       }
     }, { capture: true });
     on(slot, 'pointerup', (event) => {
-      overlay.pointerUp();
+      overlay.pointerUp(localPoint(event, slot));
       slot.releasePointerCapture?.(event.pointerId);
       setTimeout(() => {
         blockMouse = false;
@@ -615,8 +620,12 @@ export function mountApp({
       overlay.schedulePaint();
       for (const [id, other] of views) if (id !== model.id) other.view.hideCrosshair();
     });
-    on(slot, 'click', (event) => handleChartClick(model.id, event));
+    on(slot, 'click', (event) => {
+      if (fromControl(event)) return;
+      handleChartClick(model.id, event);
+    });
     on(slot, 'dblclick', (event) => {
+      if (fromControl(event)) return;
       const hit = overlay.hitTest(localPoint(event, slot));
       if (hit?.type === DrawingType.TEXT) overlay.editText(hit.id);
     });
@@ -666,13 +675,17 @@ export function mountApp({
         const changed = !prev || key.some((k, i) => k !== prev[i]);
         if (changed && bars.length > 0) {
           const dataChanged = !prev || prev[3] !== model.bars;
-          const saved = !dataChanged || replaying ? view.chart.timeScale().getVisibleLogicalRange?.() : null;
+          // A chart-type change can replace the bar sequence (renko, kagi, …):
+          // the old logical range means nothing there, so refit instead.
+          const typeChanged = Boolean(prev) && prev[1] !== model.chartType;
+          const refit = (dataChanged || typeChanged) && !replaying;
+          const saved = !refit ? view.chart.timeScale().getVisibleLogicalRange?.() : null;
           try {
-            view.render({ ...model, bars, fit: dataChanged && !replaying });
+            view.render({ ...model, bars, fit: refit });
           } catch (error) {
             toast(error?.message ?? String(error));
           }
-          if (saved && !dataChanged) view.chart.timeScale().setVisibleLogicalRange?.(saved);
+          if (saved) view.chart.timeScale().setVisibleLogicalRange?.(saved);
           entry.renderKey = key;
           view.renderDrawings(drawingStoreFor(model.id).list());
         }
@@ -1895,6 +1908,10 @@ export function mountApp({
     } else {
       renderWatchlist();
     }
+    // Wave-2 panel mounts (owned by the panels agent). Keep this block the only
+    // place panels are attached so the core wiring above stays independent.
+    // WAVE2-MOUNT-BEGIN
+    // WAVE2-MOUNT-END
     return api;
   }
 
