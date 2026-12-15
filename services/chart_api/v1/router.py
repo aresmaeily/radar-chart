@@ -261,3 +261,6 @@ async def construct(construction_id: str, payload: m.ConstructionRequest) -> dic
 from services.chart_api.v1.indicator_routes import router as _indicator_router  # noqa: E402
 
 router.include_router(_indicator_router)
+from services.quant.api import router as _quant_router  # noqa: E402
+
+router.include_router(_quant_router)
