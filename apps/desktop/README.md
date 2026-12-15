@@ -30,13 +30,18 @@ origin, and everything is testable with an injected Electron.
 ## Optional `chart_api` sidecar
 
 `RADAR_DESKTOP_SIDECAR=1` starts `python -m uvicorn services.chart_api.app:app`
-on `127.0.0.1:${RADAR_CHART_API_PORT:-8100}` (repo checkout; python from
+on `127.0.0.1:${RADAR_CHART_API_PORT:-8000}` (repo checkout; python from
 `RADAR_PYTHON`, else the repo `.venv`, else `py -3`/`python3`). The child gets
 gates forced to `0`, `CHART_CORS_ORIGINS=app://radar`, a per-launch 64-hex
 `CHART_API_KEYS` (exposed to the page only through `radarDesktop.getSidecarConnection()`
 while running) and `RADAR_DATA_DIR=<userData>/chart-data`. A `/health` body that
 is not `radar-chart` or reports any gate open is a failed start. Quit waits for a
 graceful stop (5 s), then kills.
+
+The default port 8000 matches the web build's CSP `connect-src` default
+(`RADAR_CSP_CONNECT_SRC`, Agent 8). Both policies apply in the desktop app (the
+page's meta CSP and this shell's header CSP), so a non-default port needs the web
+build to be made with that origin in `RADAR_CSP_CONNECT_SRC` as well.
 
 Bundling Python inside the installer is **not** done (Owner-gated: needs a pinned
 embedded CPython + wheels, as upstream WAVE-T3 did); without the env var the app

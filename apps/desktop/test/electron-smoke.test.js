@@ -52,6 +52,8 @@ test('Electron renders the chart app under the secure shell', { skip, timeout: 1
   assert.equal(result.info.autoUpdate.enabled, false);
   assert.equal(result.sidecar.state, 'disabled');
   assert.match(result.trustBadge, /ساختگی/);
+  if (result.pwa) assert.equal(result.pwa.registered, false, 'no service worker inside the desktop shell');
+  assert.equal(result.swController, false);
   const unexpected = result.consoleErrors.filter((m) => !/Executing inline script violates/.test(m));
   assert.deepEqual(unexpected, [], 'only the deliberately injected inline script is reported');
 });

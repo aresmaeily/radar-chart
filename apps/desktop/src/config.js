@@ -16,7 +16,7 @@ function optIn(value) {
 }
 
 function readConfig(env = process.env, { appRoot = path.resolve(__dirname, '..') } = {}) {
-  const port = Number(env.RADAR_CHART_API_PORT || 8100);
+  const port = Number(env.RADAR_CHART_API_PORT || 8000);
   if (!Number.isInteger(port) || port < 1024 || port > 65535) {
     throw new Error(`RADAR_CHART_API_PORT must be an integer 1024–65535, got ${env.RADAR_CHART_API_PORT}`);
   }

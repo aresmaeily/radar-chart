@@ -69,6 +69,8 @@ const PROBE = `(async () => {
     evalBlocked,
     inlineBlocked,
     trustBadge: document.getElementById('trust-badge')?.textContent ?? null,
+    pwa: window.__radarPwa ?? null,
+    swController: !!(navigator.serviceWorker && navigator.serviceWorker.controller),
   };
 })()`;
 

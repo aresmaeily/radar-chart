@@ -68,6 +68,10 @@ export async function build({ dist = DIST, quiet = false } = {}) {
     .replaceAll(FROM, TO);
   await writeFile(join(dist, 'index.html'), builtHtml);
 
+  // A7-PWA-BEGIN (Agent 7): manifest, icons, service worker — additive, see pwa/build-pwa.mjs
+  await (await import('./pwa/build-pwa.mjs')).applyPwa(dist);
+  // A7-PWA-END
+
   // --- checks ------------------------------------------------------------
   const problems = [];
   for (const rel of await walk(dist)) {
