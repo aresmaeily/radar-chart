@@ -11,3 +11,7 @@ build/
 test-results/
 playwright-report/
 .venv
+dist-release/
+apps/desktop/web-dist/
+apps/desktop/dist-electron/
+!apps/desktop/build/
