@@ -1,0 +1,352 @@
+"""HTTP surface of the AI Brain, mounted by ``services/chart_api/app.py``.
+
+All endpoints are advisory and deterministic. None calls a language model,
+none touches a strategy lifecycle registry, none places an order.
+"""
+
+from __future__ import annotations
+
+from typing import Any
+
+from fastapi import APIRouter, HTTPException
+
+from services.ai_brain.analysis import AnalysisRefused, analyze
+from services.ai_brain.contracts import AnalysisInput
+from services.ai_brain.versions import ANALYZER_VERSION, CONTRACT_VERSION
+
+router = APIRouter(prefix="/v1/ai", tags=["ai-brain"])
+
+
+@router.get("/contract")
+async def contract() -> dict[str, Any]:
+    """Versions and JSON schemas of the chart-analysis contract (for UI codegen)."""
+    from services.ai_brain.contracts import AnalysisOutput
+
+    return {
+        "contract_version": CONTRACT_VERSION,
+        "analyzer_version": ANALYZER_VERSION,
+        "input_schema": AnalysisInput.model_json_schema(),
+        "output_schema": AnalysisOutput.model_json_schema(),
+    }
+
+
+@router.post("/analyze")
+async def analyze_endpoint(payload: AnalysisInput) -> dict[str, Any]:
+    try:
+        return analyze(payload).model_dump(mode="json")
+    except AnalysisRefused as exc:
+        raise HTTPException(status_code=422, detail={"code": exc.code, "message": str(exc)}) from exc
+
+
+# --------------------------------------------------------------------------- AI-MA (item 2)
+
+from typing import Literal  # noqa: E402
+
+from pydantic import BaseModel, Field  # noqa: E402
+
+from services.ai_brain.governor import KILL_SWITCH, Budget, GovernanceRefusal, Governor  # noqa: E402
+from services.ai_brain.llm import GatedLLMClient, LLMRequest  # noqa: E402
+from services.ai_brain.orchestrator import Orchestrator  # noqa: E402
+from services.ai_brain.specialists import default_registry, deterministic_synthesis  # noqa: E402
+from services.chart_api.governance import Gates  # noqa: E402
+
+
+def _governor() -> Governor:
+    return Governor(Gates.from_env(), KILL_SWITCH)
+
+
+class BudgetPayload(BaseModel):
+    max_specialist_calls: int = 12
+    max_wall_seconds: float = 30.0
+    max_iterations: int = 3
+    max_parallel: int = 3
+    max_depth: int = 2
+
+
+class OrchestratePayload(BaseModel):
+    analysis_input: AnalysisInput
+    actor: str = Field(default="chart-ui", max_length=80)
+    specialists: list[str] | None = None
+    budget: BudgetPayload = Field(default_factory=BudgetPayload)
+
+
+@router.get("/gates")
+async def gates() -> dict[str, Any]:
+    g = Gates.from_env()
+    return {"gates": g.as_dict(), "kill_switch_engaged": KILL_SWITCH.engaged,
+            "mode": "deterministic", "llm": "interface wired; refused while LLM_PROVIDER_ENABLED=0",
+            "ai2": "real-data research loop refused while AI2_ENABLED=0 (G2 not passed)"}
+
+
+@router.get("/capabilities")
+async def capabilities() -> dict[str, Any]:
+    reg = default_registry()
+    return {
+        "max_depth": 2,
+        "specialists": [{"id": s.id, "name": s.name, "capability": s.capability, "version": s.version,
+                         "consumes": list(s.consumes), "produces": s.produces, "allowed_tools": list(s.allowed_tools),
+                         "timeout_s": s.timeout_s, "authority": s.authority, "description": s.description}
+                        for s in reg.specs()],
+        "tools": sorted(reg.tools),
+    }
+
+
+@router.post("/orchestrate")
+async def orchestrate(payload: OrchestratePayload) -> dict[str, Any]:
+    gov = _governor()
+    inp = payload.analysis_input
+    try:
+        ctx = gov.mint_run(purpose="chart-analysis-orchestration", actor=payload.actor,
+                           budget=Budget(**payload.budget.model_dump()),
+                           dataset=inp.model_dump(mode="json"), data_trust=inp.primary.effective_trust,
+                           data_cutoff=inp.data_cutoff if inp.data_cutoff is not None else inp.primary.bars[-1].time)
+    except GovernanceRefusal as exc:
+        raise HTTPException(status_code=403, detail={"code": exc.code, "message": str(exc)}) from exc
+    result = Orchestrator(gov, default_registry()).run(
+        ctx, {"analysis_input": inp.model_dump(mode="json")}, wanted=payload.specialists,
+        synthesize=deterministic_synthesis)
+    out = result.as_dict()
+    try:
+        out["episode"] = memory().record_run(out)
+    except GovernanceRefusal as exc:  # e.g. kill switch engaged mid-run: result still returned, not persisted
+        out["episode"] = {"recorded": False, "code": exc.code}
+    return out
+
+
+class KillSwitchPayload(BaseModel):
+    engaged: bool
+    actor: str = Field(min_length=1, max_length=80)
+    actor_kind: Literal["human", "machine"] = "human"
+    reason: str = Field(default="", max_length=300)
+
+
+@router.get("/kill-switch")
+async def kill_switch_state() -> dict[str, Any]:
+    return {"engaged": KILL_SWITCH.engaged, "history": KILL_SWITCH.history[-20:]}
+
+
+@router.post("/kill-switch")
+async def kill_switch(payload: KillSwitchPayload) -> dict[str, Any]:
+    if payload.engaged:
+        KILL_SWITCH.engage(payload.actor, payload.reason)
+    else:
+        try:
+            KILL_SWITCH.release(payload.actor, payload.actor_kind)
+        except GovernanceRefusal as exc:
+            raise HTTPException(status_code=403, detail={"code": exc.code, "message": str(exc)}) from exc
+    return {"engaged": KILL_SWITCH.engaged}
+
+
+class NarratePayload(BaseModel):
+    text: str = Field(default="", max_length=2000)
+    evidence_ids: list[str] = Field(default_factory=list)
+
+
+@router.post("/narrate")
+async def narrate(payload: NarratePayload) -> dict[str, Any]:
+    """LLM narration seam. Refused while LLM_PROVIDER_ENABLED=0 (and unprovisioned regardless)."""
+    client = GatedLLMClient(_governor())
+    try:
+        client.generate(LLMRequest("narrate_analysis", "narrate/0-unreleased", tuple(payload.evidence_ids), payload.text))
+    except GovernanceRefusal as exc:
+        raise HTTPException(status_code=403, detail={"code": exc.code, "message": str(exc),
+                                                     "deterministic_alternative": "/v1/ai/analyze"}) from exc
+    raise HTTPException(status_code=500, detail={"code": "UNREACHABLE"})  # pragma: no cover
+
+
+# --------------------------------------------------------------------------- AI-3 memory (item 3)
+
+import threading as _threading  # noqa: E402
+
+from services.ai_brain.memory import ResearchMemory  # noqa: E402
+
+_MEM: dict[str, ResearchMemory] = {}
+_MEM_LOCK = _threading.RLock()
+
+
+def memory() -> ResearchMemory:
+    from services.ai_brain.memory import default_db_path
+
+    key = str(default_db_path())
+    with _MEM_LOCK:
+        if key not in _MEM:
+            _MEM[key] = ResearchMemory(key, governor=_governor())
+        _MEM[key].governor = _governor()
+        return _MEM[key]
+
+
+def _refuse(exc: GovernanceRefusal, status: int = 409):
+    return HTTPException(status_code=status, detail={"code": exc.code, "message": str(exc)})
+
+
+@router.get("/memory/verify")
+async def memory_verify() -> dict[str, Any]:
+    return memory().verify()
+
+
+@router.get("/memory/episodes")
+async def memory_episodes(kind: str | None = None, run_id: str | None = None, q: str | None = None,
+                          limit: int = 50) -> dict[str, Any]:
+    return {"episodes": memory().search(kind=kind, run_id=run_id, text=q, limit=limit)}
+
+
+class LessonPayload(BaseModel):
+    statement: str = Field(min_length=3, max_length=2000)
+    scope: str = Field(min_length=1, max_length=200)
+    evidence_episode_ids: list[str] = Field(min_length=1)
+
+
+class CuratePayload(BaseModel):
+    actor: str = Field(min_length=1, max_length=80)
+    actor_kind: Literal["human", "machine"] = "human"
+    status: Literal["curated", "retired"] = "curated"
+
+
+@router.post("/memory/lessons", status_code=201)
+async def propose_lesson(payload: LessonPayload) -> dict[str, Any]:
+    try:
+        return memory().propose_lesson(payload.statement, scope=payload.scope,
+                                       evidence_episode_ids=payload.evidence_episode_ids)
+    except GovernanceRefusal as exc:
+        raise _refuse(exc, 422) from exc
+
+
+@router.post("/memory/lessons/{lesson_id}/curate")
+async def curate_lesson(lesson_id: str, payload: CuratePayload) -> dict[str, Any]:
+    try:
+        return memory().curate_lesson(lesson_id, actor=payload.actor, actor_kind=payload.actor_kind,
+                                      status=payload.status)
+    except GovernanceRefusal as exc:
+        raise _refuse(exc, 403 if exc.code == "HUMAN_APPROVAL_REQUIRED" else 404) from exc
+
+
+class PredictionPayload(BaseModel):
+    subject: str = Field(min_length=1, max_length=80)
+    hypothesis: str = Field(min_length=3, max_length=1000)
+    expected_direction: Literal["up", "down", "flat"]
+    confidence: float = Field(ge=0, le=1)
+    evidence_ids: list[str] = Field(min_length=1)
+    evidence_cutoff: float
+    dataset_version: str = Field(min_length=1)
+    horizon_end: float
+    flat_band: float = Field(default=0.0, ge=0)
+    run_id: str | None = None
+
+
+class MaturePayload(BaseModel):
+    bars: list[dict[str, Any]]
+    as_of: float | None = None
+
+
+@router.post("/predictions", status_code=201)
+async def register_prediction(payload: PredictionPayload) -> dict[str, Any]:
+    try:
+        return memory().register_prediction(**payload.model_dump())
+    except GovernanceRefusal as exc:
+        raise _refuse(exc, 422) from exc
+
+
+@router.get("/predictions/calibration")
+async def calibration(as_of: float | None = None) -> dict[str, Any]:
+    return memory().calibration(as_of=as_of)
+
+
+@router.get("/predictions/{pid}")
+async def get_prediction(pid: str) -> dict[str, Any]:
+    m = memory()
+    rec = m.prediction(pid)
+    if rec is None:
+        raise HTTPException(status_code=404, detail={"code": "UNKNOWN_PREDICTION"})
+    return {"prediction": rec, "outcome": m.outcome(pid)}
+
+
+@router.post("/predictions/{pid}/mature")
+async def mature(pid: str, payload: MaturePayload) -> dict[str, Any]:
+    try:
+        return memory().mature_from_bars(pid, payload.bars, as_of=payload.as_of)
+    except GovernanceRefusal as exc:
+        raise _refuse(exc, 404) from exc
+
+
+# --------------------------------------------------------------------------- D16 strategy designer (item 4)
+
+from services.ai_brain.strategy_designer import DesignerService, validate_rsl  # noqa: E402
+
+_DESIGNER: dict[str, DesignerService] = {}
+
+
+def designer() -> DesignerService:
+    with _MEM_LOCK:
+        if "d" not in _DESIGNER:
+            _DESIGNER["d"] = DesignerService(_governor(), memory())
+        _DESIGNER["d"].governor = _governor()
+        _DESIGNER["d"].memory = memory()
+        return _DESIGNER["d"]
+
+
+class DesignPayload(BaseModel):
+    text: str = Field(min_length=1, max_length=1000)
+    answers: dict[str, str] = Field(default_factory=dict)
+    actor: str = Field(default="chart-ui", max_length=80)
+
+
+class RslPayload(BaseModel):
+    source: str = Field(min_length=1, max_length=20_000)
+
+
+class DecisionPayload(BaseModel):
+    decision: Literal["approve", "reject"]
+    actor: str = Field(min_length=1, max_length=80)
+    actor_kind: Literal["human", "machine"] = "human"
+    rationale: str = Field(default="", max_length=2000)
+
+
+def _cand_error(exc: GovernanceRefusal) -> HTTPException:
+    status = {"UNKNOWN_CANDIDATE": 404, "HUMAN_APPROVAL_REQUIRED": 403}.get(exc.code, 409)
+    return HTTPException(status_code=status, detail={"code": exc.code, "message": str(exc)})
+
+
+@router.post("/strategy/design")
+async def strategy_design(payload: DesignPayload) -> dict[str, Any]:
+    try:
+        return designer().design(payload.text, answers=payload.answers, actor=payload.actor)
+    except GovernanceRefusal as exc:
+        raise _cand_error(exc) from exc
+
+
+@router.post("/strategy/validate")
+async def strategy_validate(payload: RslPayload) -> dict[str, Any]:
+    return validate_rsl(payload.source)
+
+
+@router.get("/strategy/candidates/{cid}")
+async def strategy_candidate(cid: str) -> dict[str, Any]:
+    try:
+        return designer().get(cid)
+    except GovernanceRefusal as exc:
+        raise _cand_error(exc) from exc
+
+
+@router.post("/strategy/candidates/{cid}/backtest")
+async def strategy_backtest(cid: str) -> dict[str, Any]:
+    try:
+        return designer().request_backtest(cid)
+    except GovernanceRefusal as exc:
+        raise _cand_error(exc) from exc
+
+
+@router.post("/strategy/candidates/{cid}/review")
+async def strategy_review(cid: str) -> dict[str, Any]:
+    try:
+        return designer().submit_for_review(cid)
+    except GovernanceRefusal as exc:
+        raise _cand_error(exc) from exc
+
+
+@router.post("/strategy/candidates/{cid}/decision")
+async def strategy_decision(cid: str, payload: DecisionPayload) -> dict[str, Any]:
+    try:
+        return designer().decide(cid, decision=payload.decision, actor=payload.actor,
+                                 actor_kind=payload.actor_kind, rationale=payload.rationale)
+    except GovernanceRefusal as exc:
+        raise _cand_error(exc) from exc
