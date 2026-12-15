@@ -61,9 +61,11 @@ function chart(id, overrides = {}) {
     provenance: overrides.provenance ?? null,
     verified: overrides.verified ?? false,
     // Link groups (D3): charts sharing a group follow each other's symbol or
-    // timeframe; null means the chart is unlinked on that channel.
-    linkSymbol: overrides.linkSymbol === undefined ? 'A' : overrides.linkSymbol,
-    linkTimeframe: overrides.linkTimeframe === undefined ? 'A' : overrides.linkTimeframe,
+    // timeframe; null means the chart is unlinked on that channel. Charts start
+    // unlinked (as in TradingView): QA found that a default shared group made
+    // every chart of a multi-chart layout show the same series.
+    linkSymbol: overrides.linkSymbol === undefined ? null : overrides.linkSymbol,
+    linkTimeframe: overrides.linkTimeframe === undefined ? null : overrides.linkTimeframe,
   };
 }
 
@@ -107,10 +109,35 @@ function withChart(state, id, patch) {
   return { ...state, charts: state.charts.map((c) => (c.id === id ? { ...c, ...patch } : c)) };
 }
 
+/**
+ * Grow or shrink the chart list for a layout. A new chart gets the next
+ * watchlist symbol not already on screen (so a multi-chart layout shows
+ * different instruments straight away), the active timeframe and chart type.
+ * Ids stay unique and stable.
+ */
 function padCharts(state, count) {
   const charts = state.charts.slice(0, count);
+  const used = new Set(charts.map((c) => c.symbol));
+  const ids = new Set(charts.map((c) => c.id));
+  const pool = (state.symbols ?? []).map((s) => s.id);
+  let cursor = 0;
+  const nextSymbol = () => {
+    for (let k = 0; k < pool.length; k += 1) {
+      const candidate = pool[(cursor + k) % pool.length];
+      if (!used.has(candidate)) {
+        cursor = (cursor + k + 1) % pool.length;
+        return candidate;
+      }
+    }
+    return state.symbol; // more charts than symbols: repeat the active one
+  };
+  let n = 1;
   while (charts.length < count) {
-    charts.push(chart(`chart-${charts.length + 1}`, { symbol: state.symbol, timeframe: state.timeframe, chartType: charts[0]?.chartType }));
+    while (ids.has(`chart-${n}`)) n += 1;
+    const symbol = nextSymbol();
+    used.add(symbol);
+    ids.add(`chart-${n}`);
+    charts.push(chart(`chart-${n}`, { symbol, timeframe: state.timeframe, chartType: charts[0]?.chartType }));
   }
   return charts;
 }

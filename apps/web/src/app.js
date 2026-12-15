@@ -44,7 +44,7 @@ export const REQUIRED_IDS = Object.freeze([
   'timeframe-select', 'timeframe-quick', 'tf-custom-input', 'tf-custom-apply',
   'chart-type-select', 'chart-type-button', 'chart-type-label', 'chart-type-menu',
   'layout-buttons', 'layout-button', 'layout-label', 'layout-menu',
-  'layout-1', 'layout-2v', 'layout-2h', 'layout-3', 'layout-4', 'layout-6', 'layout-8',
+  'layout-1', 'layout-2v', 'layout-2h', 'layout-3', 'layout-4', 'layout-6', 'layout-8', 'layout-12', 'layout-16',
   'link-symbol', 'link-timeframe', 'workspace-export', 'workspace-import-input',
   'indicators-button', 'indicators-dialog', 'indicators-close', 'indicator-search', 'indicator-categories', 'indicator-results',
   'indicator-select', 'indicator-add', 'indicator-list',
@@ -101,7 +101,7 @@ const INDICATOR_CATEGORIES = Object.freeze([
 ]);
 const INDICATOR_CATEGORY = Object.freeze({ SMA: 'trend', EMA: 'trend', ADX: 'trend', BOLLINGER: 'volatility', ATR: 'volatility', RSI: 'momentum', CCI: 'momentum', WILLIAMS_R: 'momentum', MACD: 'momentum', STOCHASTIC: 'momentum' });
 
-const LAYOUT_LABELS = Object.freeze({ '1': '1', '2h': '2', '2v': '2', '3': '3', '4': '4', '6': '6', '8': '8' });
+const LAYOUT_LABELS = Object.freeze({ '1': '1', '2h': '2', '2v': '2', '3': '3', '4': '4', '6': '6', '8': '8', '12': '12', '16': '16' });
 const TYPE_LABELS_FA = Object.freeze(Object.fromEntries(TOOLS.map((t) => [t.id, t.fa])));
 
 export function mountApp({
@@ -1602,14 +1602,29 @@ export function mountApp({
     persist();
   });
 
-  on(byId('link-symbol'), 'change', (event) => {
-    dispatch({ type: 'chart/set-link', channel: 'symbol', group: event.target.value || null });
+  /**
+   * Joining a link group adopts the group's current symbol/timeframe (the
+   * first other member's), so the link takes effect immediately, as in
+   * TradingView. Leaving a group changes nothing on screen.
+   */
+  function setLink(channel, group) {
+    const chartId = state.activeChartId;
+    dispatch({ type: 'chart/set-link', chartId, channel, group });
+    if (group) {
+      const key = channel === 'symbol' ? 'linkSymbol' : 'linkTimeframe';
+      const field = channel === 'symbol' ? 'symbol' : 'timeframe';
+      const peer = state.charts.find((c) => c.id !== chartId && c[key] === group);
+      const me = chartById(state, chartId);
+      if (peer && me && peer[field] !== me[field]) {
+        dispatch({ type: channel === 'symbol' ? 'chart/set-symbol' : 'chart/set-timeframe', chartId, [field]: peer[field] });
+        loadFor(chartId);
+        if (channel === 'symbol') renderSelects();
+      }
+    }
     persist();
-  });
-  on(byId('link-timeframe'), 'change', (event) => {
-    dispatch({ type: 'chart/set-link', channel: 'timeframe', group: event.target.value || null });
-    persist();
-  });
+  }
+  on(byId('link-symbol'), 'change', (event) => setLink('symbol', event.target.value || null));
+  on(byId('link-timeframe'), 'change', (event) => setLink('timeframe', event.target.value || null));
 
   on(byId('locale-toggle'), 'click', () => {
     dispatch({ type: 'locale/set', locale: fa() ? 'en' : 'fa' });

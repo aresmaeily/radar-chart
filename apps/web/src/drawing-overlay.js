@@ -576,7 +576,7 @@ export class DrawingOverlay {
   /* ------------------------------------------------------------- painting */
 
   schedulePaint() {
-    if (!this.ctx) return;
+    if (!this.ctx || this.destroyed) return;
     if (this.frame !== null) return;
     const raf = globalThis.requestAnimationFrame ?? ((fn) => setTimeout(fn, 16));
     this.frame = raf(() => {
@@ -587,7 +587,9 @@ export class DrawingOverlay {
 
   paint() {
     const ctx = this.ctx;
-    if (!ctx) return;
+    // A frame scheduled just before the chart was removed (layout shrink) must
+    // not touch the destroyed chart: its paneSize() throws "Value is undefined".
+    if (!ctx || this.destroyed) return;
     const view = this.getView();
     const w = this.slot.clientWidth;
     const h = this.slot.clientHeight;
@@ -895,6 +897,11 @@ export class DrawingOverlay {
   }
 
   destroy() {
+    this.destroyed = true;
+    if (this.frame !== null) {
+      (globalThis.cancelAnimationFrame ?? clearTimeout)(this.frame);
+      this.frame = null;
+    }
     this.closeEditor(false);
     this.canvas.parentNode?.removeChild(this.canvas);
   }

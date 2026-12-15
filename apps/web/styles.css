@@ -136,6 +136,8 @@ button, select, input, textarea { font: inherit; color: inherit; }
 .lay.l3 { background: linear-gradient(90deg, transparent 47%, currentColor 47% 53%, transparent 53%), linear-gradient(180deg, transparent 45%, currentColor 45% 55%, transparent 55%) right / 50% 100% no-repeat; }
 .lay.l4 { background: linear-gradient(90deg, transparent 47%, currentColor 47% 53%, transparent 53%), linear-gradient(180deg, transparent 45%, currentColor 45% 55%, transparent 55%); }
 .lay.l6 { background: linear-gradient(90deg, transparent 31%, currentColor 31% 36%, transparent 36% 64%, currentColor 64% 69%, transparent 69%), linear-gradient(180deg, transparent 45%, currentColor 45% 55%, transparent 55%); }
+.lay.l12 { background: repeating-linear-gradient(90deg, transparent 0 22%, currentColor 22% 25%), repeating-linear-gradient(180deg, transparent 0 30%, currentColor 30% 33.3%); }
+.lay.l16 { background: repeating-linear-gradient(90deg, transparent 0 22%, currentColor 22% 25%), repeating-linear-gradient(180deg, transparent 0 22%, currentColor 22% 25%); }
 .lay.l8 { background: linear-gradient(90deg, transparent 22%, currentColor 22% 27%, transparent 27% 48%, currentColor 48% 53%, transparent 53% 73%, currentColor 73% 78%, transparent 78%), linear-gradient(180deg, transparent 45%, currentColor 45% 55%, transparent 55%); }
 .menu-section { border: 1px solid var(--border); border-radius: 4px; padding: 6px 8px; margin: 0; display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; }
 .menu-section legend { color: var(--muted); font-size: 11px; padding: 0 4px; }
@@ -166,6 +168,8 @@ button, select, input, textarea { font: inherit; color: inherit; }
 .chart-grid.layout-4 { grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; }
 .chart-grid.layout-6 { grid-template-columns: repeat(3, 1fr); grid-template-rows: 1fr 1fr; }
 .chart-grid.layout-8 { grid-template-columns: repeat(4, 1fr); grid-template-rows: 1fr 1fr; }
+.chart-grid.layout-12 { grid-template-columns: repeat(4, 1fr); grid-template-rows: repeat(3, 1fr); }
+.chart-grid.layout-16 { grid-template-columns: repeat(4, 1fr); grid-template-rows: repeat(4, 1fr); }
 
 .chart-slot { position: relative; background: var(--bg); min-height: 0; min-width: 0; overflow: hidden; outline: none; direction: ltr; }
 .chart-slot.active { box-shadow: inset 0 0 0 1px var(--accent); }
@@ -323,7 +327,7 @@ button, select, input, textarea { font: inherit; color: inherit; }
   .right-panel { display: none; }
   .drawing-toolbar { flex-direction: row; overflow-x: auto; border-inline-start: 0; border-top: 1px solid var(--border); }
   .tool-sep { width: 1px; height: 24px; margin: 0 3px; }
-  .chart-grid.layout-2h, .chart-grid.layout-3, .chart-grid.layout-4, .chart-grid.layout-6, .chart-grid.layout-8 { grid-template-columns: 1fr; grid-auto-rows: minmax(220px, 1fr); grid-template-rows: none; overflow-y: auto; }
+  .chart-grid.layout-2h, .chart-grid.layout-3, .chart-grid.layout-4, .chart-grid.layout-6, .chart-grid.layout-8, .chart-grid.layout-12, .chart-grid.layout-16 { grid-template-columns: 1fr; grid-auto-rows: minmax(220px, 1fr); grid-template-rows: none; overflow-y: auto; }
   .chart-grid.layout-3 > .chart-slot:nth-of-type(1) { grid-row: auto; }
   .statusbar { gap: 8px; }
   #status-tz, #status-crosshair { display: none; }
