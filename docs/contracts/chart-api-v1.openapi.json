@@ -5,7 +5,7 @@
         "additionalProperties": false,
         "properties": {
           "contract_version": {
-            "default": "radar.ai.chart-analysis/1.0.0",
+            "default": "radar.ai.chart-analysis/1.1.0",
             "title": "Contract Version",
             "type": "string"
           },
@@ -37,6 +37,16 @@
             "title": "Indicators",
             "type": "array"
           },
+          "market_context": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MarketContext"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "primary": {
             "$ref": "#/components/schemas/BarsWindow"
           },
@@ -45,6 +55,9 @@
             "maxLength": 500,
             "title": "Question",
             "type": "string"
+          },
+          "risk_illustration": {
+            "$ref": "#/components/schemas/RiskIllustration"
           },
           "symbol": {
             "maxLength": 40,
@@ -1324,6 +1337,64 @@
         "title": "LifecycleState",
         "type": "string"
       },
+      "MarketContext": {
+        "additionalProperties": false,
+        "description": "Optional market facts the caller knows (normally from /v1/instruments).",
+        "properties": {
+          "calendar_id": {
+            "anyOf": [
+              {
+                "maxLength": 40,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Calendar Id"
+          },
+          "market": {
+            "default": "OTHER",
+            "enum": [
+              "IR_TSE",
+              "IR_IFB",
+              "FOREX",
+              "US_INDEX",
+              "OTHER"
+            ],
+            "title": "Market",
+            "type": "string"
+          },
+          "price_limit_pct": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "maximum": 50.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Daily price band (دامنه نوسان) as a percent, e.g. 3 for ±3%",
+            "title": "Price Limit Pct"
+          },
+          "tick_size": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tick Size"
+          }
+        },
+        "title": "MarketContext",
+        "type": "object"
+      },
       "MaturePayload": {
         "properties": {
           "as_of": {
@@ -1637,6 +1708,34 @@
           "decision"
         ],
         "title": "ReviewPayload",
+        "type": "object"
+      },
+      "RiskIllustration": {
+        "additionalProperties": false,
+        "description": "Educational position-sizing illustration parameters (never advice).",
+        "properties": {
+          "atr_multiple": {
+            "default": 2.0,
+            "exclusiveMinimum": 0.0,
+            "maximum": 6.0,
+            "title": "Atr Multiple",
+            "type": "number"
+          },
+          "capital": {
+            "default": 100000000.0,
+            "exclusiveMinimum": 0.0,
+            "title": "Capital",
+            "type": "number"
+          },
+          "risk_pct": {
+            "default": 1.0,
+            "exclusiveMinimum": 0.0,
+            "maximum": 5.0,
+            "title": "Risk Pct",
+            "type": "number"
+          }
+        },
+        "title": "RiskIllustration",
         "type": "object"
       },
       "RslPayload": {
@@ -2095,13 +2194,58 @@
             "title": "Low",
             "type": "number"
           },
+          "lowerLimit": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lowerlimit"
+          },
           "open": {
             "title": "Open",
             "type": "number"
           },
+          "reference": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reference"
+          },
           "time": {
             "title": "Time",
             "type": "integer"
+          },
+          "tradingDay": {
+            "anyOf": [
+              {
+                "maxLength": 10,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tradingday"
+          },
+          "upperLimit": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Upperlimit"
           },
           "volume": {
             "anyOf": [
@@ -2182,6 +2326,7 @@
   "paths": {
     "/v1/ai/analyze": {
       "post": {
+        "description": "Deterministic evidence-grounded analysis (contract radar.ai.chart-analysis/1.1).\n\nWhen ``market_context.calendar_id`` is given, the session phase at the cutoff\nis read from chart-core's versioned calendars through the engine bridge.",
         "operationId": "analyze_endpoint_v1_ai_analyze_post",
         "requestBody": {
           "content": {

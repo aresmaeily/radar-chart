@@ -35,8 +35,18 @@ async def contract() -> dict[str, Any]:
 
 @router.post("/analyze")
 async def analyze_endpoint(payload: AnalysisInput) -> dict[str, Any]:
+    """Deterministic evidence-grounded analysis (contract radar.ai.chart-analysis/1.1).
+
+    When ``market_context.calendar_id`` is given, the session phase at the cutoff
+    is read from chart-core's versioned calendars through the engine bridge."""
+    from fastapi.concurrency import run_in_threadpool
+
+    from services.ai_brain.analysis.deep import engine_session_lookup
+
+    lookup = engine_session_lookup() if payload.market_context and payload.market_context.calendar_id else None
     try:
-        return analyze(payload).model_dump(mode="json")
+        out = await run_in_threadpool(analyze, payload, lookup)
+        return out.model_dump(mode="json")
     except AnalysisRefused as exc:
         raise ai_refusal(exc.code, str(exc)) from exc
 
