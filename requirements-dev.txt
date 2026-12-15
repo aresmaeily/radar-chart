@@ -1,5 +1,6 @@
-# Chart product test/build dependencies. Runtime deps mirror the migrated
-# snapshot's pinned requirements file so tests and service share one lockstep set.
--r upstream/shekar-saham/backend/requirements.txt
+# Chart product test/build dependencies. Runtime deps come from the product's
+# requirements.txt, which mirrors the migrated snapshot's pins minus orjson
+# (SEC-006, unfixed advisories; see requirements.txt header).
+-r requirements.txt
 pytest>=9.0.3
 pytest-asyncio>=0.26.0

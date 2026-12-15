@@ -22,7 +22,17 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
+from .data_dir import ensure_runtime_data_dir
 from .governance import Gates, assert_safe
+from .json_export import install_orjson_shim
+
+# SEC-009: runtime files (sqlite, market cache) go to the chart data dir
+# (CHART_DATA_DIR > RADAR_DATA_DIR > <repo>/var), never into the checksummed
+# upstream snapshot. Must happen before any upstream ``app.*`` import.
+ensure_runtime_data_dir()
+# SEC-006: the verbatim upstream strategy_lab does ``import orjson`` (unfixed
+# advisories); bind the stdlib encoder upstream itself moved to (3808ef8).
+install_orjson_shim()
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 UPSTREAM_BACKEND = REPO_ROOT / "upstream" / "shekar-saham" / "backend"
