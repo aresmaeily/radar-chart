@@ -227,7 +227,7 @@ def test_api_memory_and_predictions(tmp_path, monkeypatch):
                                                   "evidence_episode_ids": [ep["episode_id"]]})
     assert lesson.status_code == 201
     lid = lesson.json()["lesson_id"]
-    assert c.post(f"/v1/ai/memory/lessons/{lid}/curate", json={"actor": "bot", "actor_kind": "machine"}).status_code == 403
+    assert c.post(f"/v1/ai/memory/lessons/{lid}/curate", json={"actor": "bot", "actor_kind": "machine"}).json()["error"]["detail"]["ai_code"] == "HUMAN_APPROVAL_REQUIRED"
     assert c.post(f"/v1/ai/memory/lessons/{lid}/curate", json={"actor": "owner"}).json()["status"] == "curated"
     import time as _t
 
