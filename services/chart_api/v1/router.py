@@ -6,7 +6,7 @@ from __future__ import annotations
 from datetime import date
 from typing import Any, Literal
 
-from fastapi import APIRouter, Depends, Header, Query
+from fastapi import APIRouter, Header, Query
 from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel, Field
 
@@ -175,12 +175,12 @@ async def bars(
 
 class V1CreateStrategy(BaseModel):
     strategy_id: str = Field(min_length=1, max_length=128)
-    author: str = Field(min_length=1, max_length=128)
+    author: str | None = Field(None, min_length=1, max_length=128)  # claim only; principal is the author (SEC-001)
 
 
 class V1Transition(BaseModel):
     target: LifecycleState
-    actor: str = Field(min_length=1, max_length=128)
+    actor: str | None = Field(None, min_length=1, max_length=128)  # claim only; principal is the actor (SEC-001)
     actor_kind: Literal["human", "machine"] = "human"
     evidence: dict[str, Any] = Field(default_factory=dict)
     note: str = Field("", max_length=2000)
@@ -202,31 +202,57 @@ async def v1_get_strategy(strategy_id: str) -> dict[str, Any]:
         raise Refusal(RefusalCode.NOT_FOUND, str(exc), {"lifecycle_code": exc.code}) from exc
 
 
-@router.post("/lifecycle", status_code=201, dependencies=[Depends(require_key)])
-async def v1_create_strategy(payload: V1CreateStrategy) -> dict[str, Any]:
+def _v1_principal(action: str, strategy_id: str, key: str | None, claimed: str | None):
+    """Authenticate via the lifecycle guard (audits failures) and map to the v1 envelope."""
+    from fastapi import HTTPException
+
+    from services.chart_api import lifecycle_guard
+
     try:
-        return REGISTRY.create(payload.strategy_id, payload.author).snapshot()
-    except LifecycleError as exc:
-        raise Refusal(RefusalCode.CONFLICT, str(exc), {"lifecycle_code": exc.code}) from exc
+        return lifecycle_guard.authenticate_for(action, strategy_id, key, claimed)
+    except HTTPException as exc:
+        detail = exc.detail if isinstance(exc.detail, dict) else {}
+        raise Refusal(detail.get("code", "AUTH_INVALID"), detail.get("message", "unauthorized")) from exc
 
 
-@router.post("/lifecycle/{strategy_id}/transition", dependencies=[Depends(require_key)])
-async def v1_transition(strategy_id: str, payload: V1Transition) -> dict[str, Any]:
+def _v1_guard_refusal(err) -> Refusal:
+    code = {403: RefusalCode.FORBIDDEN, 404: RefusalCode.NOT_FOUND}.get(err.status)
+    if code is None:
+        code = RefusalCode.CONFLICT if err.code == "DUPLICATE" else RefusalCode.LIFECYCLE_REFUSED
+    return Refusal(code, err.message, {"lifecycle_code": err.code})
+
+
+@router.post("/lifecycle", status_code=201)
+async def v1_create_strategy(payload: V1CreateStrategy, x_api_key: str | None = Header(default=None, alias="X-API-Key")) -> dict[str, Any]:
+    from services.chart_api import lifecycle_guard
+
+    principal = _v1_principal("create", payload.strategy_id, x_api_key, payload.author)
+    try:
+        return lifecycle_guard.create_strategy(principal, payload.strategy_id, payload.author).snapshot()
+    except lifecycle_guard.GuardError as err:
+        raise _v1_guard_refusal(err) from err
+
+
+@router.post("/lifecycle/{strategy_id}/transition")
+async def v1_transition(strategy_id: str, payload: V1Transition, x_api_key: str | None = Header(default=None, alias="X-API-Key")) -> dict[str, Any]:
+    from services.chart_api import lifecycle_guard
+
     unknown = set(payload.evidence) - _EVIDENCE_FIELDS
     if unknown:
         raise Refusal(RefusalCode.INVALID_INPUT, f"unknown evidence fields: {sorted(unknown)}")
+    principal = _v1_principal(f"transition:{payload.target.value}", strategy_id, x_api_key, payload.actor)
     try:
-        lifecycle = REGISTRY.get(strategy_id)
-    except LifecycleError as exc:
-        raise Refusal(RefusalCode.NOT_FOUND, str(exc), {"lifecycle_code": exc.code}) from exc
-    try:
-        record = lifecycle.transition(
-            payload.target, actor=payload.actor, actor_kind=payload.actor_kind, evidence=Evidence(**payload.evidence), note=payload.note
+        record, lifecycle, issued = lifecycle_guard.transition(
+            principal, strategy_id, payload.target, claimed_actor=payload.actor, actor_kind=payload.actor_kind,
+            evidence=payload.evidence, note=payload.note,
         )
-    except LifecycleError as exc:
-        lifecycle.reject(actor=payload.actor, reason=str(exc))
-        raise Refusal(RefusalCode.LIFECYCLE_REFUSED, str(exc), {"lifecycle_code": exc.code}) from exc
-    return {"transition": {"seq": record.seq, "from": record.from_state.value, "to": record.to_state.value}, "strategy": lifecycle.snapshot()}
+    except lifecycle_guard.GuardError as err:
+        raise _v1_guard_refusal(err) from err
+    return {
+        "transition": {"seq": record.seq, "from": record.from_state.value, "to": record.to_state.value, "actor": record.actor},
+        "issued": issued,
+        "strategy": lifecycle.snapshot(),
+    }
 
 
 # ---------------------------------------------------------------- constructions (D1)

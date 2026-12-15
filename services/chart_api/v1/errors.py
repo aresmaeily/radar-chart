@@ -30,6 +30,8 @@ class RefusalCode(str, Enum):
     VERSION_UNSUPPORTED = "VERSION_UNSUPPORTED"
     AUTH_NOT_CONFIGURED = "AUTH_NOT_CONFIGURED"
     AUTH_INVALID = "AUTH_INVALID"
+    FORBIDDEN = "FORBIDDEN"  # Agent 8: authenticated principal lacks the role / separation-of-duties
+    RATE_LIMITED = "RATE_LIMITED"  # Agent 8: token bucket exhausted (emitted by security middleware)
     NOT_FOUND = "NOT_FOUND"
     CONFLICT = "CONFLICT"
     LIFECYCLE_REFUSED = "LIFECYCLE_REFUSED"
@@ -54,6 +56,8 @@ STATUS = {
     RefusalCode.VERSION_UNSUPPORTED: 400,
     RefusalCode.AUTH_NOT_CONFIGURED: 503,
     RefusalCode.AUTH_INVALID: 401,
+    RefusalCode.FORBIDDEN: 403,
+    RefusalCode.RATE_LIMITED: 429,
     RefusalCode.NOT_FOUND: 404,
     RefusalCode.CONFLICT: 409,
     RefusalCode.LIFECYCLE_REFUSED: 409,

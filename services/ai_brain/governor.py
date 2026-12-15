@@ -110,6 +110,7 @@ ALLOWED = {
     "register_source",
     "generate_candidate",
     "monitor_dry_run",
+    "research_loop_dry_run",
 }
 
 # Actions that are legitimate only with a named human actor.
