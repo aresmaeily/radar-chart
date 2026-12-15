@@ -296,6 +296,13 @@ export function mountApp({
         limit: 1500,
       });
       if (!chartById(state, chartId)) return;
+      // New data under a running replay would desynchronise the session from
+      // what is drawn: end the replay instead of silently mixing series.
+      if (chartId === replayActiveFor && replay.getState().active) {
+        stopReplay();
+        showReplayBar(false);
+        toast(t('بازپخش به‌دلیل تغییر داده متوقف شد', 'Replay stopped: the data changed'));
+      }
       dispatch({ type: 'load/success', chartId, series });
       persist();
     } catch (error) {
@@ -337,21 +344,46 @@ export function mountApp({
     }
   }
 
+  /** The replay clock: the moment the last visible replay bar closes. */
+  function replayNow() {
+    const snapshot = replay.getState();
+    if (!snapshot.active || !replayActiveFor || !snapshot.visibleBars.length) return null;
+    const source = chartById(state, replayActiveFor);
+    return snapshot.visibleBars.at(-1).time + tfMs(source?.timeframe ?? '1D');
+  }
+
   /**
    * Bars a chart may show. The replaying chart shows the session's visible
-   * prefix; a chart linked to it shows only bars that have fully closed by the
-   * replay time, so a coarser timeframe never leaks a bar that is still open.
+   * prefix. With multi-chart sync on (Faraz/TradingView multi-chart replay),
+   * every other chart — whatever its symbol or timeframe — shows only bars
+   * that have fully closed by the replay clock, so a coarser timeframe never
+   * leaks a bar that is still open and no chart ever shows the future.
    */
   function barsForRender(model) {
     const snapshot = replay.getState();
     if (!snapshot.active || !replayActiveFor || !snapshot.visibleBars.length) return model.bars;
     if (model.id === replayActiveFor) return snapshot.visibleBars;
     if (!replaySync) return model.bars;
-    const source = chartById(state, replayActiveFor);
-    if (!source || !source.linkSymbol || source.linkSymbol !== model.linkSymbol || source.symbol !== model.symbol) return model.bars;
-    const now = snapshot.visibleBars.at(-1).time + tfMs(source.timeframe);
+    const now = replayNow();
     const step = tfMs(model.timeframe);
-    return model.bars.filter((b) => b.time + step <= now);
+    let hi = model.bars.length;
+    while (hi > 0 && model.bars[hi - 1].time + step > now) hi -= 1;
+    return hi === model.bars.length ? model.bars : model.bars.slice(0, hi);
+  }
+
+  /**
+   * During replay the newest visible bar must stay on screen: if it fell out
+   * of the visible logical range, scroll (keeping the zoom) so it sits at the
+   * right edge with the usual right margin.
+   */
+  function followReplayCursor(view) {
+    const ts = view.chart.timeScale();
+    const range = ts.getVisibleLogicalRange?.();
+    const last = view.renderedBars.length - 1;
+    if (!range || last < 0) return;
+    if (last >= range.from && last <= range.to - 1) return;
+    const width = range.to - range.from;
+    ts.setVisibleLogicalRange?.({ from: last + 4 - width, to: last + 4 });
   }
 
   /* -------------------------------------------------------------- replay */
@@ -686,6 +718,7 @@ export function mountApp({
             toast(error?.message ?? String(error));
           }
           if (saved) view.chart.timeScale().setVisibleLogicalRange?.(saved);
+          if (replaying && bars !== model.bars) followReplayCursor(view);
           entry.renderKey = key;
           view.renderDrawings(drawingStoreFor(model.id).list());
         }
