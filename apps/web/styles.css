@@ -334,3 +334,8 @@ button, select, input, textarea { font: inherit; color: inherit; }
   .dialog-body { grid-template-columns: 1fr; }
   .categories { flex-direction: row; overflow-x: auto; border-inline-end: 0; border-bottom: 1px solid var(--border); }
 }
+
+/* market session chip (status bar) */
+.session-chip[data-phase="CONTINUOUS"] { color: var(--up); }
+.session-chip[data-phase="PRE_OPEN"] { color: var(--warn); }
+.session-chip[data-phase="CLOSED"] { color: var(--muted); }

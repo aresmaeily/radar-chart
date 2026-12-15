@@ -93,3 +93,29 @@ test('the synthetic feed seeds per symbol AND timeframe, aligns buckets and neve
   const lasts = SAMPLE_SYMBOLS.map((s) => closes(s.id, '1D').join(','));
   assert.equal(new Set(lasts).size, SAMPLE_SYMBOLS.length);
 });
+
+test('the app uses chart-core\'s canonical calendar and Persian functions, not private copies', async () => {
+  const core = await import('../../../packages/chart-core/src/calendar/jalali.js');
+  const corePersian = await import('../../../packages/chart-core/src/market/persian.js');
+  const app = await import('../src/jalali.js');
+  const appPersian = await import('../src/persian.js');
+  // identical function objects: there is one implementation
+  assert.equal(app.toJalali, core.toJalali);
+  assert.equal(app.toGregorian, core.toGregorian);
+  assert.equal(app.jalaliMonthLength, core.jalaliMonthLength);
+  assert.equal(app.isLeapJalaliYear, core.isJalaliLeapYear);
+  assert.equal(app.zonedParts, core.zonedParts);
+  assert.equal(appPersian.comparePersian, corePersian.comparePersian);
+  for (const s of ['ملي', 'كگل', 'می‌رود', '۱۲٣', 'ايران خودرو', 'فولادِ', 'ذوب‌آهن']) assert.equal(appPersian.normalizePersian(s), corePersian.normalizePersian(s), s);
+  // formatDate's Jalali output is chart-core's formatJalali
+  const ms = Date.UTC(2026, 11, 12, 21, 0);
+  assert.equal(app.formatDate(ms, { withTime: true }), core.formatJalali(ms, { pattern: 'YYYY/MM/DD HH:mm', digits: 'fa' }));
+});
+
+test('symbol search goes through InstrumentMaster: Latin tickers, English names and Arabic letters find the symbol', () => {
+  assert.equal(searchSymbols(SAMPLE_SYMBOLS, 'FOLD')[0].id, 'فولاد');
+  assert.equal(searchSymbols(SAMPLE_SYMBOLS, 'mobarakeh')[0].id, 'فولاد');
+  assert.equal(searchSymbols(SAMPLE_SYMBOLS, 'ملي')[0].id, 'فملی');
+  assert.equal(searchSymbols(SAMPLE_SYMBOLS, 'كگل')[0].id, 'کگل');
+  assert.equal(searchSymbols(SAMPLE_SYMBOLS, '').length, SAMPLE_SYMBOLS.length);
+});

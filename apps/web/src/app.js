@@ -35,6 +35,7 @@ import { DrawingStore, DrawingHistory, DrawingType, DrawingError, exportDrawings
 import { LAYOUTS, LINK_GROUPS, createWorkspace, defaultPrefs, parseWorkspace, serializeWorkspace, WorkspaceStore } from '../../../packages/chart-core/src/workspace.js';
 import { parseTimeframe, timeframeSeconds } from '../../../packages/chart-core/src/timeframe.js';
 import { Trust } from '../../../packages/chart-core/src/trust.js';
+import { phaseAt, getMarketCalendar } from '../../../packages/chart-core/src/calendar/sessions.js';
 import { createMtfController, createPackageController, createReplayController, PANEL_SPEEDS } from './panels.js';
 
 /** Every id the wiring expects to find in index.html. */
@@ -1216,7 +1217,44 @@ export function mountApp({
       cross.textContent = '';
     }
     byId('status-tz').textContent = digitsFor('Asia/Tehran (UTC+03:30)', prefs.digits);
+    renderSession();
   }
+
+  /**
+   * Market session of the active symbol from chart-core's declared, versioned
+   * calendars (IR_TSE / IR_IFB, PROVISIONAL holiday dataset). The synthetic
+   * sample symbol is shown on the Tehran calendar. Display only: nothing here
+   * claims the data is live.
+   */
+  const SESSION_CALENDAR = { TSE: 'IR_TSE', IFB: 'IR_IFB', SYN: 'IR_TSE' };
+  const PHASE_FA = { PRE_OPEN: 'پیش‌گشایش', CONTINUOUS: 'معاملات پیوسته', CLOSED: 'بسته' };
+  const REASON_FA = { WEEKEND: 'تعطیل آخر هفته', HOLIDAY: 'تعطیل رسمی', OUTSIDE_SESSION: 'خارج از ساعت معاملات', OPEN_UNVERIFIED_HOLIDAYS: 'تعطیلات این سال تأییدنشده' };
+  function renderSession(now = Date.now()) {
+    const chip = doc.getElementById('status-session');
+    if (!chip) return;
+    const model = activeModel();
+    const symbol = state.symbols.find((s) => s.id === model?.symbol);
+    const calendarId = SESSION_CALENDAR[symbol?.market] ?? null;
+    if (!calendarId) {
+      chip.textContent = '';
+      chip.dataset.phase = '';
+      return;
+    }
+    try {
+      const cal = getMarketCalendar(calendarId);
+      const p = phaseAt(calendarId, now);
+      const name = fa() ? cal.nameFa : cal.nameEn;
+      const phase = fa() ? (PHASE_FA[p.phase] ?? p.phase) : p.phase;
+      const reason = p.phase === 'CLOSED' || p.reason === 'OPEN_UNVERIFIED_HOLIDAYS' ? ` — ${fa() ? (REASON_FA[p.reason] ?? p.reason) : p.reason}` : '';
+      chip.textContent = `${name}: ${phase}${reason}`;
+      chip.dataset.phase = p.phase;
+      chip.setAttribute('title', `${cal.version} · ${cal.status}`);
+    } catch {
+      chip.textContent = '';
+      chip.dataset.phase = '';
+    }
+  }
+  const sessionTimer = typeof setInterval === 'function' && win ? setInterval(() => renderSession(), 60_000) : null;
 
   function ensureCustomOption(tf) {
     const select = byId('timeframe-select');
@@ -1942,8 +1980,10 @@ export function mountApp({
   function start() {
     const listed = adapters.flatMap((a) => (typeof a.listSymbols === 'function' ? a.listSymbols() : []));
     if (listed.length) {
+      // The adapter's records are richer (market, name) than the built-in
+      // placeholder; merge them over it instead of keeping the placeholder.
       const known = new Map(state.symbols.map((s) => [s.id, s]));
-      for (const s of listed) if (!known.has(s.id)) known.set(s.id, s);
+      for (const s of listed) known.set(s.id, { ...(known.get(s.id) ?? {}), ...s });
       state = { ...state, symbols: [...known.values()] };
     }
     hydrate();
@@ -1993,6 +2033,7 @@ export function mountApp({
     setTimeframe,
     linkedTargets: (chartId, channel) => linkedTargets(state, chartId, channel),
     destroy() {
+      if (sessionTimer) clearInterval(sessionTimer);
       for (const { el: node, type, handler, options } of listeners) node.removeEventListener(type, handler, options);
       replay.dispose();
       for (const entry of views.values()) {
