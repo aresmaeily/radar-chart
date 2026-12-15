@@ -133,7 +133,7 @@ export function mountAlertsPanel({ root, doc, app, client, storage, announce }) 
   root.appendChild(h(doc, 'div', { class: 'alerts-panel' },
     h(doc, 'h2', { class: 'w2-title', text: 'هشدارها' }),
     gateEl,
-    h(doc, 'form', { class: 'alert-form', id: 'alert-form', onsubmit: (e) => { e.preventDefault(); create(); } },
+    h(doc, 'form', { class: 'alert-form', id: 'alert-form', novalidate: true, onsubmit: (e) => { e.preventDefault(); create(); } },
       h(doc, 'div', { class: 'w2-row' }, symbol, kind, condition),
       h(doc, 'div', { class: 'w2-row' }, indFields, value),
       h(doc, 'div', { class: 'w2-row' }, h(doc, 'button', { type: 'submit', class: 'button primary', id: 'alert-create', text: 'ساخت هشدار' }))),

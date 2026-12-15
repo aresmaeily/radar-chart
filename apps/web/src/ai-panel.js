@@ -165,7 +165,11 @@ export class EvidenceHighlighter {
         ts.setVisibleLogicalRange?.({ from: mid - width / 2, to: mid + width / 2 });
       }
     }
-    return this.paint();
+    const rect = this.paint();
+    // The price scale autoscales a frame after a scroll; repaint once it settled.
+    const raf = this.doc.defaultView?.requestAnimationFrame?.bind(this.doc.defaultView);
+    if (raf) raf(() => raf(() => this.paint()));
+    return rect;
   }
 
   clear() {
