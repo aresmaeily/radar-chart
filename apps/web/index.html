@@ -3,142 +3,226 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="dark light" />
 <title>رادار چارت — RADAR CHART</title>
 <link rel="stylesheet" href="./styles.css" />
 <script src="./vendor/lightweight-charts.standalone.production.js"></script>
 </head>
 <body>
-<div id="app">
-  <header class="topbar">
-    <div class="brand">
-      <span class="brand-mark" aria-hidden="true">▮▮</span>
-      <span class="brand-text">رادار چارت <small>RADAR CHART</small></span>
+<a class="skip-link" href="#chart-grid">پرش به نمودار</a>
+<div id="app" class="app" data-theme="dark">
+  <header class="topbar" role="toolbar" aria-label="نوار ابزار اصلی / Main toolbar">
+    <div class="brand" aria-label="رادار چارت">
+      <span class="brand-mark" aria-hidden="true"></span>
+      <span class="brand-text">رادار چارت</span>
     </div>
 
-    <div class="controls">
-      <label class="field">
-        <span>نماد / Symbol</span>
-        <select id="symbol-select"></select>
-      </label>
+    <div class="symbol-search" id="symbol-search-box">
+      <label class="sr-only" for="symbol-search">جست‌وجوی نماد</label>
+      <input id="symbol-search" type="search" autocomplete="off" spellcheck="false" placeholder="جست‌وجوی نماد…"
+        role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="symbol-results" />
+      <ul id="symbol-results" class="popup listbox" role="listbox" aria-label="نتایج نماد" hidden></ul>
+      <label class="sr-only" for="symbol-select">نماد</label>
+      <select id="symbol-select" class="sr-only" tabindex="-1" aria-hidden="true"></select>
+    </div>
 
-      <label class="field">
-        <span>تایم‌فریم / Timeframe</span>
-        <select id="timeframe-select"></select>
-      </label>
+    <div class="tb-group" id="timeframe-quick" role="group" aria-label="تایم‌فریم"></div>
+    <div class="tb-group tf-more">
+      <label class="sr-only" for="timeframe-select">تایم‌فریم‌ها</label>
+      <select id="timeframe-select" class="tb-select" aria-label="همه تایم‌فریم‌ها"></select>
+      <input id="tf-custom-input" class="tb-input" type="text" inputmode="latin" placeholder="7m" aria-label="تایم‌فریم دلخواه (مثلاً 7m، 2h، 3D)" size="4" />
+      <button id="tf-custom-apply" type="button" class="tb-btn" aria-label="اعمال تایم‌فریم دلخواه">↵</button>
+    </div>
 
-      <label class="field">
-        <span>نوع چارت / Type</span>
-        <select id="chart-type-select"></select>
-      </label>
+    <span class="tb-sep" aria-hidden="true"></span>
 
-      <div class="field">
-        <span>چیدمان / Layout</span>
-        <div id="layout-buttons" class="segmented">
-          <button id="layout-1" type="button" aria-pressed="true">1</button>
-          <button id="layout-2v" type="button" aria-pressed="false">2 ⋮</button>
-          <button id="layout-2h" type="button" aria-pressed="false">2 ⋯</button>
-          <button id="layout-4" type="button" aria-pressed="false">4</button>
+    <div class="tb-group menu-host">
+      <button id="chart-type-button" type="button" class="tb-btn" aria-haspopup="menu" aria-expanded="false" aria-controls="chart-type-menu" title="نوع نمودار">
+        <span class="icon" aria-hidden="true">▮</span><span id="chart-type-label">کندل</span>
+      </button>
+      <div id="chart-type-menu" class="popup menu" role="menu" aria-label="نوع نمودار" hidden></div>
+      <label class="sr-only" for="chart-type-select">نوع نمودار</label>
+      <select id="chart-type-select" class="sr-only" tabindex="-1" aria-hidden="true"></select>
+    </div>
+
+    <button id="indicators-button" type="button" class="tb-btn" aria-haspopup="dialog" aria-controls="indicators-dialog" title="اندیکاتورها">
+      <span class="icon" aria-hidden="true">ƒx</span><span>اندیکاتورها</span>
+    </button>
+
+    <div class="tb-group menu-host">
+      <button id="layout-button" type="button" class="tb-btn" aria-haspopup="menu" aria-expanded="false" aria-controls="layout-menu" title="چیدمان">
+        <span class="icon" aria-hidden="true">⊞</span><span id="layout-label">۱</span>
+      </button>
+      <div id="layout-menu" class="popup menu layout-menu" role="menu" aria-label="چیدمان و همگام‌سازی" hidden>
+        <div id="layout-buttons" class="layout-grid" role="group" aria-label="چیدمان">
+          <button id="layout-1" type="button" role="menuitemradio" aria-pressed="true" title="۱ نمودار"><i class="lay l1"></i>1</button>
+          <button id="layout-2h" type="button" role="menuitemradio" aria-pressed="false" title="۲ نمودار کنار هم"><i class="lay l2h"></i>2</button>
+          <button id="layout-2v" type="button" role="menuitemradio" aria-pressed="false" title="۲ نمودار زیر هم"><i class="lay l2v"></i>2</button>
+          <button id="layout-3" type="button" role="menuitemradio" aria-pressed="false" title="۳ نمودار"><i class="lay l3"></i>3</button>
+          <button id="layout-4" type="button" role="menuitemradio" aria-pressed="false" title="۴ نمودار"><i class="lay l4"></i>4</button>
+          <button id="layout-6" type="button" role="menuitemradio" aria-pressed="false" title="۶ نمودار"><i class="lay l6"></i>6</button>
+          <button id="layout-8" type="button" role="menuitemradio" aria-pressed="false" title="۸ نمودار"><i class="lay l8"></i>8</button>
         </div>
-      </div>
-
-      <div class="field">
-        <span>همگام‌سازی / Sync</span>
-        <div class="checks">
+        <fieldset class="menu-section">
+          <legend>همگام‌سازی</legend>
           <label><input id="sync-crosshair" type="checkbox" checked /> کراس‌هیر</label>
           <label><input id="sync-time-range" type="checkbox" checked /> بازه زمانی</label>
-        </div>
+        </fieldset>
+        <fieldset class="menu-section">
+          <legend>گروه پیوند نمودار فعال</legend>
+          <label>نماد <select id="link-symbol" aria-label="گروه پیوند نماد"></select></label>
+          <label>تایم‌فریم <select id="link-timeframe" aria-label="گروه پیوند تایم‌فریم"></select></label>
+        </fieldset>
+        <fieldset class="menu-section">
+          <legend>میزکار</legend>
+          <button id="workspace-export" type="button" class="menu-item">خروجی JSON میزکار</button>
+          <label class="menu-item file-button" id="workspace-import-label" for="workspace-import-input">ورود JSON میزکار</label>
+          <input id="workspace-import-input" type="file" accept=".json,application/json" hidden />
+        </fieldset>
       </div>
     </div>
 
-    <div class="actions">
-      <label class="button file-button" id="import-label" for="import-input">وارد کردن CSV</label>
+    <button id="replay-button" type="button" class="tb-btn" aria-pressed="false" title="بازپخش (Bar Replay)">
+      <span class="icon" aria-hidden="true">⏮</span><span>بازپخش</span>
+    </button>
+
+    <span class="tb-sep" aria-hidden="true"></span>
+
+    <button id="undo-button" type="button" class="tb-btn icon-only" aria-label="واگرد (Ctrl+Z)" title="واگرد (Ctrl+Z)" disabled>↶</button>
+    <button id="redo-button" type="button" class="tb-btn icon-only" aria-label="ازنو (Ctrl+Y)" title="ازنو (Ctrl+Y)" disabled>↷</button>
+    <button id="screenshot-button" type="button" class="tb-btn icon-only" aria-label="تصویر نمودار" title="تصویر نمودار (PNG)">⎙</button>
+
+    <div class="tb-end">
+      <label class="tb-btn file-button" id="import-label" for="import-input">CSV</label>
       <input id="import-input" type="file" accept=".csv,text/csv" hidden />
-      <button id="reset-button" type="button" class="button ghost">بازنشانی</button>
-      <button id="locale-toggle" type="button" class="button ghost">EN</button>
+      <button id="theme-toggle" type="button" class="tb-btn icon-only" aria-label="تم روشن/تیره" title="تم روشن/تیره">☾</button>
+      <button id="locale-toggle" type="button" class="tb-btn">EN</button>
+      <button id="reset-button" type="button" class="tb-btn ghost" title="بازنشانی میزکار">بازنشانی</button>
     </div>
   </header>
 
-  <div class="subbar">
-    <div id="trust-badge" class="trust-badge synthetic" role="status">داده ساختگی/کاغذی</div>
-    <div id="status-line" class="status-line" aria-live="polite">برای شروع نماد را انتخاب کنید</div>
-    <div class="indicator-controls">
-      <select id="indicator-select" aria-label="اندیکاتور"></select>
-      <button id="indicator-add" type="button" class="button">افزودن اندیکاتور</button>
-      <div id="indicator-list" class="chips"></div>
-    </div>
+  <div class="workspace-body">
+    <nav id="drawing-toolbar" class="drawing-toolbar" role="toolbar" aria-orientation="vertical" aria-label="ابزارهای ترسیم"></nav>
+
+    <main id="chart-grid" class="chart-grid layout-1" aria-label="نمودارها">
+      <div id="state-overlay" class="state-overlay empty" aria-hidden="false">
+        <div class="state-box">
+          <p id="state-message">برای شروع نماد را انتخاب کنید</p>
+        </div>
+      </div>
+    </main>
+
+    <aside id="right-panel" class="right-panel" aria-label="پنل کناری">
+      <div class="tabs" role="tablist" aria-label="پنل کناری">
+        <button id="tab-watchlist" type="button" role="tab" aria-selected="true" aria-controls="pane-watchlist">دیده‌بان</button>
+        <button id="tab-objects" type="button" role="tab" aria-selected="false" aria-controls="pane-objects" tabindex="-1">اشیا</button>
+        <button id="tab-data" type="button" role="tab" aria-selected="false" aria-controls="pane-data" tabindex="-1">داده</button>
+        <button id="tab-tools" type="button" role="tab" aria-selected="false" aria-controls="pane-tools" tabindex="-1">ابزار</button>
+      </div>
+      <section id="pane-watchlist" class="tab-pane" role="tabpanel" aria-labelledby="tab-watchlist">
+        <table class="watchlist">
+          <thead><tr><th scope="col">نماد</th><th scope="col">آخرین</th><th scope="col">تغییر</th></tr></thead>
+          <tbody id="watchlist"></tbody>
+        </table>
+        <p class="hint">قیمت‌ها ساختگی‌اند (داده نمایشی)، نه قیمت بازار.</p>
+      </section>
+      <section id="pane-objects" class="tab-pane" role="tabpanel" aria-labelledby="tab-objects" hidden>
+        <ul id="object-tree" class="object-tree" aria-label="اشیای ترسیم"></ul>
+        <div class="panel-row">
+          <button id="drawings-export" type="button" class="button">خروجی JSON ترسیم‌ها</button>
+          <label class="button file-button" for="drawings-import-input">ورود JSON</label>
+          <input id="drawings-import-input" type="file" accept=".json,application/json" hidden />
+        </div>
+      </section>
+      <section id="pane-data" class="tab-pane" role="tabpanel" aria-labelledby="tab-data" hidden>
+        <dl id="data-window" class="data-window" aria-live="off"></dl>
+      </section>
+      <section id="pane-tools" class="tab-pane" role="tabpanel" aria-labelledby="tab-tools" hidden>
+        <div class="panel" id="indicator-panel">
+          <h2 class="panel-title">اندیکاتورهای نمودار فعال</h2>
+          <div class="panel-row">
+            <select id="indicator-select" aria-label="اندیکاتور"></select>
+            <button id="indicator-add" type="button" class="button">افزودن</button>
+          </div>
+          <div id="indicator-list" class="chips" aria-label="اندیکاتورهای فعال"></div>
+        </div>
+        <div class="panel" id="mtf-panel">
+          <h2 class="panel-title">چند-تایم‌فریمی / Multi-timeframe</h2>
+          <div class="panel-row">
+            <select id="mtf-select" aria-label="تایم‌فریم بالاتر">
+              <option value="4h">4h</option>
+              <option value="1D">1D</option>
+              <option value="1W">1W</option>
+            </select>
+            <button id="mtf-apply" type="button" class="button">محاسبه</button>
+          </div>
+          <p id="mtf-status" class="panel-status" aria-live="polite">تایم‌فریم بالاتر را انتخاب کنید</p>
+        </div>
+        <div class="panel" id="package-panel">
+          <h2 class="panel-title">بسته شاخص / Indicator package</h2>
+          <textarea id="package-input" rows="4" spellcheck="false" aria-label="JSON بسته شاخص"></textarea>
+          <div class="panel-row">
+            <button id="package-install" type="button" class="button">نصب بسته</button>
+          </div>
+          <p id="package-status" class="panel-status" aria-live="polite"></p>
+          <div id="package-list" class="chips" aria-label="بسته‌های نصب‌شده"></div>
+          <h3 class="panel-subtitle">برنامه‌های RSL (فقط نمایش)</h3>
+          <div id="program-list" class="chips"></div>
+        </div>
+      </section>
+    </aside>
   </div>
 
-  <div id="drawing-toolbar" class="drawing-toolbar" role="toolbar" aria-label="ابزارهای ترسیم"></div>
+  <div id="replay-bar" class="replay-bar" role="region" aria-label="بازپخش" hidden>
+    <span class="replay-title">بازپخش</span>
+    <button id="replay-pick" type="button" class="button" aria-pressed="false" title="انتخاب نقطه شروع روی نمودار">انتخاب شروع</button>
+    <button id="replay-start" type="button" class="button">شروع از میانه</button>
+    <button id="replay-back" type="button" class="button ghost" aria-label="گام عقب (Shift+←)">⏴</button>
+    <button id="replay-toggle" type="button" class="button primary">پخش</button>
+    <button id="replay-forward" type="button" class="button ghost" aria-label="گام جلو (Shift+→)">⏵</button>
+    <label class="sr-only" for="replay-speed">سرعت بازپخش</label>
+    <select id="replay-speed" aria-label="سرعت بازپخش"></select>
+    <input id="replay-seek" type="range" min="0" max="100" value="0" aria-label="جست‌وجوی بازپخش" />
+    <label class="replay-sync"><input id="replay-sync" type="checkbox" checked /> همگام با نمودارهای پیوندی</label>
+    <button id="replay-stop" type="button" class="button ghost">خروج</button>
+    <p id="replay-status" class="panel-status" aria-live="polite">بازپخش فعال نیست</p>
+  </div>
 
-  <section class="panels" aria-label="ابزارهای تحلیل / Analysis tools">
-    <div class="panel" id="replay-panel">
-      <h2 class="panel-title">بازپخش / Replay</h2>
-      <div class="panel-row">
-        <button id="replay-start" type="button" class="button">شروع بازپخش</button>
-        <button id="replay-toggle" type="button" class="button">پخش</button>
-        <button id="replay-back" type="button" class="button ghost" aria-label="گام عقب">◀</button>
-        <button id="replay-forward" type="button" class="button ghost" aria-label="گام جلو">▶</button>
-        <select id="replay-speed" aria-label="سرعت بازپخش">
-          <option value="1x">1x</option>
-          <option value="2x">2x</option>
-          <option value="5x">5x</option>
-          <option value="10x">10x</option>
-        </select>
-        <input id="replay-seek" type="range" min="0" max="100" value="0" aria-label="جست‌وجوی بازپخش" />
+  <footer class="statusbar" aria-label="نوار وضعیت">
+    <div id="trust-badge" class="trust-badge synthetic" role="status">داده ساختگی/کاغذی</div>
+    <span id="status-symbol" class="sb-item"></span>
+    <div id="status-line" class="status-line sb-item" aria-live="polite">برای شروع نماد را انتخاب کنید</div>
+    <span id="status-crosshair" class="sb-item mono" aria-live="off"></span>
+    <span class="sb-spacer"></span>
+    <button id="calendar-toggle" type="button" class="sb-btn" title="تقویم">جلالی</button>
+    <button id="digits-toggle" type="button" class="sb-btn" title="ارقام فارسی/لاتین">۱۲۳</button>
+    <span id="status-tz" class="sb-item">Asia/Tehran (UTC+03:30)</span>
+  </footer>
+
+  <div id="indicators-dialog" class="dialog-backdrop" hidden>
+    <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="indicators-title">
+      <div class="dialog-head">
+        <h2 id="indicators-title">اندیکاتورها</h2>
+        <button id="indicators-close" type="button" class="tb-btn icon-only" aria-label="بستن">✕</button>
       </div>
-      <p id="replay-status" class="panel-status" aria-live="polite">بازپخش فعال نیست</p>
-    </div>
-
-    <div class="panel" id="mtf-panel">
-      <h2 class="panel-title">چند-تایم‌فریمی / Multi-timeframe</h2>
-      <div class="panel-row">
-        <select id="mtf-select" aria-label="تایم‌فریم بالاتر">
-          <option value="4h">4h</option>
-          <option value="1D">1D</option>
-          <option value="1W">1W</option>
-        </select>
-        <button id="mtf-apply" type="button" class="button">محاسبه</button>
-      </div>
-      <p id="mtf-status" class="panel-status" aria-live="polite">تایم‌فریم بالاتر را انتخاب کنید</p>
-    </div>
-
-    <div class="panel" id="package-panel">
-      <h2 class="panel-title">بسته شاخص / Indicator package</h2>
-      <textarea id="package-input" rows="4" spellcheck="false" aria-label="JSON بسته شاخص"></textarea>
-      <div class="panel-row">
-        <button id="package-install" type="button" class="button">نصب بسته</button>
-      </div>
-      <p id="package-status" class="panel-status" aria-live="polite"></p>
-      <div id="package-list" class="chips" aria-label="بسته‌های نصب‌شده"></div>
-      <h3 class="panel-subtitle">برنامه‌های RSL (فقط نمایش)</h3>
-      <div id="program-list" class="chips"></div>
-    </div>
-  </section>
-
-  <main id="chart-grid" class="chart-grid layout-1">
-    <div id="state-overlay" class="state-overlay empty" aria-hidden="false">
-      <div class="state-box">
-        <p id="state-message">برای شروع نماد را انتخاب کنید</p>
+      <input id="indicator-search" type="search" class="dialog-search" placeholder="جست‌وجوی اندیکاتور…" aria-label="جست‌وجوی اندیکاتور" autocomplete="off" />
+      <div class="dialog-body">
+        <div id="indicator-categories" class="categories" role="tablist" aria-orientation="vertical" aria-label="دسته‌ها"></div>
+        <ul id="indicator-results" class="indicator-results" role="listbox" aria-label="اندیکاتورها"></ul>
       </div>
     </div>
-  </main>
+  </div>
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 </div>
 <script type="module">
   import { mountApp } from './src/app.js';
-  import { FixtureAdapter } from './packages/chart-core/src/data/adapter.js';
-
-  const adapters = [new FixtureAdapter({ seed: 20240501, symbols: [
-    { id: 'TEST', name: 'نمونه / Sample' },
-    { id: 'فولاد', name: 'فولاد مبارکه' },
-    { id: 'خودرو', name: 'ایران خودرو' },
-  ] })];
+  import { SyntheticFeedAdapter } from './src/synthetic-feed.js';
 
   window.radarApp = mountApp({
     document,
     createChart: (container, options) => window.LightweightCharts.createChart(container, options),
-    adapters,
+    adapters: [new SyntheticFeedAdapter()],
     storage: window.localStorage,
   });
 </script>

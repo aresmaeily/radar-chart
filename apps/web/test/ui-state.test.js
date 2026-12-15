@@ -41,7 +41,9 @@ test('the initial state is idle with the requested layout and no data', () => {
   assert.equal(state.charts.length, 4);
   assert.ok(state.charts.every((c) => c.bars.length === 0));
   assert.equal(state.activeChartId, 'chart-1');
-  assert.throws(() => initialState({ layout: '3' }), /unsupported layout/);
+  // '3' became a supported layout with directive D3; '5' is still not one.
+  assert.equal(initialState({ layout: '3' }).charts.length, 3);
+  assert.throws(() => initialState({ layout: '5' }), /unsupported layout/);
 });
 
 test('loading never shows stale bars alongside the spinner', () => {

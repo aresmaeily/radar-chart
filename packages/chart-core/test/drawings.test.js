@@ -162,3 +162,86 @@ test('Fibonacci levels include the two anchors and the standard ratios', () => {
   for (let i = 1; i < prices.length; i += 1) assert.ok(prices[i] > prices[i - 1], 'levels are ordered and distinct');
   assert.ok(Math.abs(levels.find((l) => l.ratio === 0.5).price - 150) < 1e-9);
 });
+
+test('every new professional drawing type validates its anchor count', async () => {
+  const { pointsRequired, DRAWING_TYPES } = await import('../src/drawings.js');
+  const p = (i) => ({ time: T0 + i * 86400000, price: 100 + i });
+  for (const type of DRAWING_TYPES) {
+    const n = pointsRequired(type);
+    const store = new DrawingStore().create(type, Array.from({ length: n }, (_, i) => p(i)));
+    assert.equal(store.list()[0].type, type);
+    assert.equal(store.list()[0].hidden, false);
+    if (type !== DrawingType.BRUSH) assert.throws(() => new DrawingStore().create(type, Array.from({ length: n + 1 }, (_, i) => p(i))), DrawingError);
+  }
+  assert.ok(DRAWING_TYPES.length >= 17);
+});
+
+test('hide, group, move-as-group, clone and removeMany behave and stay immutable', () => {
+  let store = seededStore();
+  const [trend, horizontal] = store.list();
+  store = store.setHidden(trend.id, true);
+  assert.equal(store.get(trend.id).hidden, true);
+  store = store.group([trend.id, horizontal.id], 'g1');
+  assert.deepEqual(store.members(trend.id).sort(), [trend.id, horizontal.id].sort());
+  const moved = store.translateMany(store.members(trend.id), 86400000, 5);
+  assert.equal(moved.get(horizontal.id).points[0].price, 110);
+  assert.equal(store.get(horizontal.id).points[0].price, 105, 'the previous store is untouched');
+  const cloned = moved.clone(horizontal.id, { deltaPrice: 1 });
+  const copy = cloned.get(cloned.lastId());
+  assert.notEqual(copy.id, horizontal.id);
+  assert.equal(copy.points[0].price, 111);
+  assert.equal(copy.groupId, null);
+  const removed = cloned.removeMany(cloned.members(trend.id));
+  assert.equal(removed.get(trend.id), null);
+  assert.equal(removed.get(horizontal.id), null);
+  assert.equal(removed.ungroup('g1').list().length, removed.list().length);
+});
+
+test('fib extension, parallel channel and measure are computed in data space', async () => {
+  const { fibonacciExtensionLevels, parallelLine, measure } = await import('../src/drawings.js');
+  const a = { time: T0, price: 100 };
+  const b = { time: T0 + 86400000, price: 120 };
+  const c = { time: T0 + 2 * 86400000, price: 110 };
+  const levels = fibonacciExtensionLevels(a, b, c);
+  assert.equal(levels.find((l) => l.ratio === 1).price, 130);
+  assert.equal(levels.find((l) => l.ratio === 1.618).price, 110 + 20 * 1.618);
+  const [p0, p1] = parallelLine(a, b, c);
+  // a→b rises 20/day; at c's time the line is at 140, so the parallel is 30 below
+  assert.equal(p0.price, 70);
+  assert.equal(p1.price, 90);
+  const m = measure(a, b, { barMs: 86400000 });
+  assert.equal(m.change, 20);
+  assert.equal(m.percent, 20);
+  assert.equal(m.bars, 1);
+});
+
+test('drawings export/import round-trips and never overwrites an existing id', async () => {
+  const { exportDrawings, importDrawings } = await import('../src/drawings.js');
+  const store = seededStore();
+  const text = exportDrawings('فولاد', store);
+  const fresh = importDrawings(text);
+  assert.equal(fresh.symbol, 'فولاد');
+  assert.equal(fresh.store.list().length, store.list().length);
+  assert.deepEqual(fresh.store.list().map((d) => d.id), store.list().map((d) => d.id));
+  const again = importDrawings(text, fresh.store);
+  assert.equal(again.store.list().length, store.list().length * 2);
+  assert.equal(new Set(again.store.list().map((d) => d.id)).size, store.list().length * 2);
+  assert.throws(() => importDrawings('{"kind":"other"}'), DrawingError);
+  assert.throws(() => importDrawings('nope'), DrawingError);
+});
+
+test('DrawingHistory undoes and redoes store transitions per key', async () => {
+  const { DrawingHistory } = await import('../src/drawings.js');
+  const h = new DrawingHistory();
+  const s0 = new DrawingStore();
+  const s1 = s0.create(DrawingType.HORIZONTAL_LINE, [{ time: T0, price: 1 }]);
+  const s2 = s1.create(DrawingType.HORIZONTAL_LINE, [{ time: T0, price: 2 }]);
+  h.record('A', s0, s1);
+  h.record('A', s1, s2);
+  assert.equal(h.undo().store, s1);
+  assert.equal(h.undo().store, s0);
+  assert.equal(h.canUndo, false);
+  assert.equal(h.redo().store, s1);
+  h.record('A', s1, s0);
+  assert.equal(h.canRedo, false, 'a new action clears the redo stack');
+});

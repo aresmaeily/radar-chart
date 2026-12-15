@@ -17,7 +17,7 @@
  *    program at all — programs are listed, never run, here.
  */
 
-import { ReplaySession, ReplayError } from '../../../packages/chart-core/src/replay.js';
+import { ReplaySession, ReplayError, REPLAY_SPEEDS, REPLAY_INTERVAL_MS } from '../../../packages/chart-core/src/replay.js';
 import { resample, alignmentMatrix, mtfIndicator, assertNoLookahead } from '../../../packages/chart-core/src/mtf.js';
 import { isFiner, parseTimeframe } from '../../../packages/chart-core/src/timeframe.js';
 import {
@@ -28,8 +28,9 @@ import {
 } from '../../../packages/chart-core/src/indicator-package.js';
 import { sma } from '../../../packages/chart-core/src/indicators.js';
 
-const SPEEDS = Object.freeze(['1x', '2x', '5x', '10x']);
-const SPEED_INTERVAL_MS = Object.freeze({ '1x': 700, '2x': 350, '5x': 140, '10x': 70 });
+// Nine speeds, 0.25x–10x, owned by the core replay module (directive D7).
+const SPEEDS = REPLAY_SPEEDS;
+const SPEED_INTERVAL_MS = REPLAY_INTERVAL_MS;
 
 function freeze(state) {
   return Object.freeze({ ...state });

@@ -148,3 +148,18 @@ test('the session holds a copy, so mutating the caller\'s array cannot rewrite h
   source[5].close = 999999;
   assert.equal(s.visible.at(-1).close, before);
 });
+
+test('nine replay speeds from 0.25x to 10x, each with a proportional cadence', async () => {
+  const { REPLAY_SPEEDS, REPLAY_INTERVAL_MS, ReplaySession: Session } = await import('../src/replay.js');
+  assert.equal(REPLAY_SPEEDS.length, 9);
+  assert.equal(REPLAY_SPEEDS[0], '0.25x');
+  assert.equal(REPLAY_SPEEDS.at(-1), '10x');
+  assert.equal(REPLAY_INTERVAL_MS['1x'], 1000);
+  assert.equal(REPLAY_INTERVAL_MS['0.25x'], 4000);
+  assert.equal(REPLAY_INTERVAL_MS['10x'], 100);
+  const bars = Array.from({ length: 5 }, (_, i) => ({ time: i * 1000, open: 1, high: 2, low: 0.5, close: 1.5 }));
+  const s = new Session({ bars, startIndex: 1 });
+  for (const speed of REPLAY_SPEEDS) assert.equal(s.setSpeed(speed).speed, speed);
+  assert.throws(() => s.setSpeed('4x'), (e) => e.code === 'INVALID_SPEED');
+  assert.throws(() => new Session({ bars, speed: '100x' }), (e) => e.code === 'INVALID_SPEED');
+});
