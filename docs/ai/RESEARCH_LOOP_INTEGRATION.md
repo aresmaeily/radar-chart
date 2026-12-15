@@ -53,7 +53,7 @@ Agent 4's hook (`services/quant/backtest_hook.py`, seen read-only in their workt
 Trust: the loop only requests synthetic data and downgrades any other trust a hook claims.
 
 ## Status
-* Loop, skeptic, hook seam, endpoints: Implemented, Tested (fake hooks; 15 tests).
+* Loop, skeptic, hook seam, endpoints: Implemented, Tested (fake hooks; 16 tests).
 * Real Agent 4 hook: **not integrated in this branch → Unverified as integrated**. A manual cross-tree smoke (Agent 4's
   `services/quant` mounted read-only as `services.quant`, see AI_ACCEPTANCE_EVIDENCE.md §4) auto-detected
   `services.quant.backtest_hook:get_backtest_hook`, ran 3 deterministic backtests on seeded synthetic IR_TSE:FOLD 1D, and the
