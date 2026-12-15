@@ -23,6 +23,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from services.ai_brain.analysis import series as S
+from services.ai_brain.analysis import deep as D
 from services.ai_brain.analysis.swings import Swing, classify, find_swings
 from services.ai_brain.analysis.text import fa, num, pct, render, when
 from services.ai_brain.contracts import (
@@ -135,6 +136,7 @@ class _Reading:
     obv_div: tuple[str, str] | None = None  # (price-change metric claim id, kind)
     obv_claim: str | None = None
     last_ev: str | None = None
+    swings: list[Swing] = field(default_factory=list)
 
 
 def _bars(window: BarsWindow) -> list[dict]:
@@ -318,6 +320,7 @@ def _read_window(b: _B, tf: str, bars: list[dict], full: bool) -> _Reading:
             ch = (bars[-1]["close"] / bars[0]["close"] - 1) * 100
             b.claim("observed_fact", "facts", "window_change", [b.bar_ev(tf, bars[0]), r.last_ev], p=pct(ch))
     swings = _structure(b, tf, bars, r)
+    r.swings = swings
     _ema(b, tf, bars, r)
     _momentum(b, tf, bars, r)
     if full:
@@ -331,18 +334,22 @@ def _direction(r: _Reading) -> str | None:
     return {"uptrend": "bull", "downtrend": "bear", "range": "flat"}.get(r.structure)
 
 
+def _add_conflict(b: _B, code: str, a: str, c: str) -> None:
+    (ae, af), (ce, cf) = b.text_of(a), b.text_of(c)
+    eids = []
+    for cid in (a, c):
+        for cl in b.facts + b.metrics + b.interps:
+            if cl.id == cid:
+                eids += cl.evidence_ids
+    b.conflicts.append(Conflict(id=b._id("conflict"), code=code, claim_ids=[a, c],
+                                statement_en=f"Conflict: {ae.rstrip('.')} — but {ce}",
+                                statement_fa=f"تعارض: {af.rstrip('.')} — اما {cf}",
+                                evidence_ids=list(dict.fromkeys(eids))))
+
+
 def _conflicts(b: _B, r: _Reading) -> None:
     def add(code: str, a: str, c: str) -> None:
-        (ae, af), (ce, cf) = b.text_of(a), b.text_of(c)
-        eids = []
-        for cid in (a, c):
-            for cl in b.facts + b.metrics + b.interps:
-                if cl.id == cid:
-                    eids += cl.evidence_ids
-        b.conflicts.append(Conflict(id=b._id("conflict"), code=code, claim_ids=[a, c],
-                                    statement_en=f"Conflict: {ae.rstrip('.')} — but {ce}",
-                                    statement_fa=f"تعارض: {af.rstrip('.')} — اما {cf}",
-                                    evidence_ids=list(dict.fromkeys(eids))))
+        _add_conflict(b, code, a, c)
 
     d = _direction(r)
     if r.structure_claim and d in ("bull", "bear"):
@@ -450,7 +457,7 @@ def _htf_closed(window: BarsWindow, cutoff: int, primary_tf: str, scale: int) ->
     return closed, dropped
 
 
-def analyze(inp: AnalysisInput) -> AnalysisOutput:
+def analyze(inp: AnalysisInput, session_lookup: "D.SessionLookup | None" = None) -> AnalysisOutput:
     all_bars = _bars(inp.primary)
     cutoff = inp.data_cutoff if inp.data_cutoff is not None else all_bars[-1]["time"]
     bars = [x for x in all_bars if x["time"] <= cutoff]
@@ -480,11 +487,31 @@ def analyze(inp: AnalysisInput) -> AnalysisOutput:
             continue
         readings.append(_read_window(b, w.timeframe, closed, full=False))
 
+    patterns = D.detect_patterns(b, tf, bars, primary.swings, primary.atr) if full else []
+    D.detect_candles(b, tf, bars, primary.atr)
+    divergences = D.detect_divergences(b, tf, bars, primary.swings) if full else []
+
     _conflicts(b, primary)
+    d = _direction(primary)
+    for dv in divergences:
+        if dv["type"] == "regular" and primary.structure_claim and (d, dv["bias"]) in (("bull", "bearish"), ("bear", "bullish")):
+            _add_conflict(b, f"divergence_vs_structure_{dv['bias']}", primary.structure_claim, dv["claim_id"])
+    for p in patterns:
+        if primary.structure_claim and (d, p.bias) in (("bull", "bearish"), ("bear", "bullish")):
+            _add_conflict(b, f"pattern_vs_structure_{p.kind}", primary.structure_claim, p.claim_id)
     mtf = _mtf(b, readings)
     regime = _regime(b, primary)
     regime["mtf"] = mtf
+    rc = D.regime_class(b, tf, bars, primary)
+    if rc:
+        regime.update(rc)
+    regime["divergences"] = divergences
+    conf = D.confluence(b, readings, tf)
     _scenarios(b, tf, bars[-1]["close"], primary)
+    risk = D.risk_context(b, tf, bars, primary, inp.risk_illustration)
+    market: dict[str, Any] = {}
+    if inp.market_context is not None or bars[-1].get("upperLimit") is not None:
+        market = D.iran_context(b, tf, bars, inp.market_context, scale, cutoff, session_lookup)
 
     for ind in inp.indicators:
         pts = [p for p in ind.values if p.time <= cutoff and p.value is not None and math.isfinite(p.value)]
@@ -523,7 +550,8 @@ def analyze(inp: AnalysisInput) -> AnalysisOutput:
         evidence=sorted(b.evidence.values(), key=lambda e: e.id),
         observed_facts=b.facts, calculated_metrics=b.metrics, interpretations=b.interps,
         scenarios=b.scenarios, levels=b.levels, conflicts=b.conflicts, uncertainty=b.uncertainty,
-        regime=regime, narrative=narrative,
+        regime=regime, patterns=patterns, confluence=conf, market_context=market, risk=risk,
+        narrative=narrative,
     )
     return out.model_copy(update={"output_digest": canonical_digest(out.model_dump(mode="json"))})
 
@@ -539,7 +567,7 @@ def _narrative(b: _B, sym: str, tf: str, cutoff: int, trust: str, regime: dict) 
         en.append(NarrativeLine(ref=cid, text=c.statement_en))
         fa_l.append(NarrativeLine(ref=cid, text=c.statement_fa))
     for c in b.metrics:
-        if c.analyzer == "levels":
+        if c.analyzer in ("levels", "confluence", "risk", "iran_context"):
             en.append(NarrativeLine(ref=c.id, text=c.statement_en))
             fa_l.append(NarrativeLine(ref=c.id, text=c.statement_fa))
     for s in b.scenarios:
