@@ -255,3 +255,9 @@ async def construct(construction_id: str, payload: m.ConstructionRequest) -> dic
         "trust": payload.input_trust,
         "extra": {k: v for k, v in result.items() if k not in core_keys},
     }
+
+
+# ---------------------------------------------------------------- AGENT4 wave-2 data/quant routers (indicators, backtest, walk-forward, alerts, screener)
+from services.chart_api.v1.indicator_routes import router as _indicator_router  # noqa: E402
+
+router.include_router(_indicator_router)
