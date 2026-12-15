@@ -1,0 +1,12 @@
+WARNING:pip_audit._cli:--no-deps is supported, but users are encouraged to fully hash their pinned dependencies
+WARNING:pip_audit._cli:Consider using a tool like `pip-compile`: https://pip-tools.readthedocs.io/en/latest/#using-hashes
+Found 3 known vulnerabilities in 1 package
+Name   Version ID              Fix Versions
+------ ------- --------------- ------------
+orjson 3.11.9  PYSEC-2026-4405
+orjson 3.11.9  PYSEC-2026-4403
+orjson 3.11.9  PYSEC-2026-4406
+exit=1
+PYSEC-2026-4405 ['CVE-2026-111189', 'GHSA-xx49-6mph-j9xm'] [] `orjson.loads()` reads the buffer address and length of a C-contiguous `memoryview` without checking whether the view has been released. If an application passes a released view after its backing storage has been freed, the decoder reads from freed memory. This can crash the process or expose data f
+PYSEC-2026-4403 ['GHSA-8w9h-qcf8-jg86', 'CVE-2026-111182'] [] `orjson.loads()` caches JSON object keys by a 64-bit hash. When two keys have the same hash, the decoder reuses the cached key without comparing the strings.  An attacker can supply a colliding key to make the decoder assign a value to the wrong field in the same document or in a later request handl
+PYSEC-2026-4406 ['CVE-2026-120506', 'GHSA-x24x-6cph-g679'] [] When `orjson.dumps()` serializes nested arrays in its default compact format, the array contents can exhaust the space reserved for the closing brackets. In release builds, the serializer can then write `]` past the end of the output buffer and corrupt the heap.  Versions 3.10.6 through 3.13.0 are a

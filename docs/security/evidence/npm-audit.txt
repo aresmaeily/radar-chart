@@ -1,0 +1,23 @@
+### npm audit (e2e)
+e2e/package-lock.json
+  "devDependencies": {
+    "@playwright/test": "1.66.0"
+  },
+  "engines": { "node": ">=20" },
+  "license": "MIT"
+}
+found 0 vulnerabilities
+### npm audit (apps/web)
+npm error code ENOLOCK
+npm error audit This command requires an existing lockfile.
+npm error audit Try creating one first with: npm i --package-lock-only
+npm error audit Original error: loadVirtual requires existing shrinkwrap file
+npm error A complete log of this run can be found in: /home/sandbox/.npm/_logs/2026-12-12T18_05_01_843Z-debug-0.log
+### npm audit (packages/chart-core)
+npm error code ENOLOCK
+npm error audit This command requires an existing lockfile.
+npm error audit Try creating one first with: npm i --package-lock-only
+npm error audit Original error: loadVirtual requires existing shrinkwrap file
+npm error A complete log of this run can be found in: /home/sandbox/.npm/_logs/2026-12-12T18_05_02_155Z-debug-0.log
+### vendored library (not covered by npm audit: no package manifest)
+46fc69534ec098f095bbcd1d9a26d693d39a8b9eeff7343536765b3dd28c2bdf  apps/web/vendor/lightweight-charts.standalone.production.js

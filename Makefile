@@ -1,7 +1,7 @@
 PY ?= .venv/bin/python
 PIP ?= .venv/bin/pip
 
-.PHONY: setup verify test test-upstream test-product bench clean
+.PHONY: setup verify test test-upstream test-product bench clean e2e e2e-setup
 
 setup:
 	python3 -m venv .venv
@@ -29,3 +29,17 @@ bench:
 clean:
 	rm -rf .venv .pytest_cache
 	find . -name __pycache__ -type d -prune -exec rm -rf {} +
+
+# Independent real-browser + API acceptance suite (Agent 6). Builds apps/web,
+# serves dist/ and chart_api (RADAR_DATA_DIR in a temp dir), runs Chromium.
+# Exit status is the honest product status: failing checks are recorded in
+# docs/qa/INDEPENDENT_ACCEPTANCE_REPORT.md, never skipped.
+PLAYWRIGHT_BROWSERS_PATH ?= $(HOME)/.cache/ms-playwright
+export PLAYWRIGHT_BROWSERS_PATH
+
+e2e-setup:
+	cd e2e && npm ci --no-audit --no-fund
+	cd e2e && npx playwright install chromium
+
+e2e:
+	cd e2e && npx playwright test
