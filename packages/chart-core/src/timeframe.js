@@ -35,11 +35,12 @@ const RANGE_RE = /^(\d+)R$/;
 const VOLUME_RE = /^(\d+)V$/;
 
 export class TimeframeError extends Error {
-  constructor(value, reason) {
+  constructor(value, reason, code = 'UNSUPPORTED_TIMEFRAME') {
     super(`invalid timeframe "${value}": ${reason}`);
     this.name = 'TimeframeError';
     this.value = value;
     this.reason = reason;
+    this.code = code;
   }
 }
 
@@ -195,4 +196,56 @@ export function validateCatalog(catalog = timeframeCatalog()) {
     }
   }
   return { ok: bad.length === 0, problems: bad };
+}
+
+/* ------------------------------------------------------------------------ */
+/* Custom intervals and resampling plans (D2/D10).                          */
+/* ------------------------------------------------------------------------ */
+
+/** Bounds for custom intervals: any N within these limits is accepted. */
+export const CUSTOM_INTERVAL_BOUNDS = Object.freeze({ s: [1, 3600], m: [1, 1440], h: [1, 24], D: [1, 365], W: [1, 52], M: [1, 12], T: [1, 1000000], R: [1, 1000000], V: [1, 1e12] });
+
+/** Parse and bound-check a (possibly custom) interval such as "7m", "90m", "3D". */
+export function parseCustomTimeframe(value) {
+  const tf = parseTimeframe(value);
+  const [lo, hi] = CUSTOM_INTERVAL_BOUNDS[tf.unit];
+  if (tf.amount < lo || tf.amount > hi) throw new TimeframeError(value, `amount must be within ${lo}..${hi} for unit ${tf.unit}`, 'PARAM_OUT_OF_BOUNDS');
+  return tf;
+}
+
+const isIntraday = (tf) => tf.kind === TimeframeKind.TIME && (tf.unit === 's' || tf.unit === 'm' || tf.unit === 'h');
+
+/**
+ * Decide whether `target` can be derived from `base` without inventing data.
+ * Returns {label:'native'|'resampled'}; throws a typed TimeframeError otherwise:
+ *   INPUT_UNAVAILABLE      — tick/range/volume target from time bars (needs trades)
+ *   INVALID_TRANSFORMATION — finer target, non-multiple, weeks into months, time from non-time base
+ */
+export function planResample(base, target) {
+  const b = parseCustomTimeframe(base);
+  const t = parseCustomTimeframe(target);
+  if (t.kind !== TimeframeKind.TIME) {
+    if (b.kind === t.kind && b.amount === t.amount) return { label: 'native', base: b.id, target: t.id };
+    throw new TimeframeError(target, `${t.kind} bars need trade ticks; they cannot be derived from ${b.kind} bars without fabrication`, 'INPUT_UNAVAILABLE');
+  }
+  if (b.kind !== TimeframeKind.TIME) throw new TimeframeError(target, `time bars cannot be rebuilt from ${b.kind} bars (their timestamps are event-driven)`, 'INVALID_TRANSFORMATION');
+  const sameLength = (b.unit === t.unit && b.amount === t.amount) || (isIntraday(b) && isIntraday(t) && b.seconds === t.seconds);
+  if (sameLength) return { label: 'native', base: b.id, target: t.id };
+  if (isIntraday(t)) {
+    if (!isIntraday(b)) throw new TimeframeError(target, `cannot derive ${target} from coarser ${base}: lower-timeframe data is unavailable`, 'INVALID_TRANSFORMATION');
+    if (t.seconds < b.seconds) throw new TimeframeError(target, `cannot derive ${target} from coarser ${base}: lower-timeframe data is unavailable`, 'INVALID_TRANSFORMATION');
+    if (t.seconds % b.seconds !== 0) throw new TimeframeError(target, `${target} is not a whole multiple of ${base}`, 'INVALID_TRANSFORMATION');
+    return { label: 'resampled', base: b.id, target: t.id };
+  }
+  if (t.unit === 'D') {
+    if (isIntraday(b) || (b.unit === 'D' && t.amount % b.amount === 0 && b.amount <= t.amount)) return { label: 'resampled', base: b.id, target: t.id };
+    throw new TimeframeError(target, `cannot derive ${target} from ${base}`, 'INVALID_TRANSFORMATION');
+  }
+  if (t.unit === 'W') {
+    if (isIntraday(b) || (b.unit === 'D' && b.amount === 1) || (b.unit === 'W' && t.amount % b.amount === 0 && b.amount <= t.amount)) return { label: 'resampled', base: b.id, target: t.id };
+    throw new TimeframeError(target, `cannot derive ${target} from ${base}: weeks need daily or intraday bars`, 'INVALID_TRANSFORMATION');
+  }
+  // Months
+  if (isIntraday(b) || (b.unit === 'D' && b.amount === 1) || (b.unit === 'M' && t.amount % b.amount === 0 && b.amount <= t.amount)) return { label: 'resampled', base: b.id, target: t.id };
+  throw new TimeframeError(target, `cannot derive ${target} from ${base}: weeks and multi-day bars do not nest into months`, 'INVALID_TRANSFORMATION');
 }

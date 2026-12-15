@@ -172,11 +172,17 @@ export function parseJalali(text) {
 const pad2 = (n) => String(n).padStart(2, '0');
 
 /** Wall-clock parts of an instant in an IANA timezone (DST-correct via ICU). */
+const FORMATTERS = new Map();
+
 export function zonedParts(ms, timeZone = 'Asia/Tehran') {
   if (!Number.isFinite(ms)) throw new CalendarError('instant must be finite epoch milliseconds');
-  const fmt = new Intl.DateTimeFormat('en-US', {
-    timeZone, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit',
-  });
+  let fmt = FORMATTERS.get(timeZone);
+  if (!fmt) {
+    fmt = new Intl.DateTimeFormat('en-US', {
+      timeZone, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit',
+    });
+    FORMATTERS.set(timeZone, fmt);
+  }
   const parts = Object.fromEntries(fmt.formatToParts(new Date(ms)).filter((p) => p.type !== 'literal').map((p) => [p.type, Number(p.value)]));
   return { year: parts.year, month: parts.month, day: parts.day, hour: parts.hour % 24, minute: parts.minute, second: parts.second };
 }
