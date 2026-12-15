@@ -21,7 +21,7 @@ Status vocabulary per charter. Everything below is **Implemented + Tested in thi
 | 3b7681e | SEC-004/005/010 + rate limiting + security headers + strict CORS (middleware, app wiring, conftest ceiling) |
 | 2b0a584 | SEC-011 web build CSP + e2e CSP spec + rate-limit/header tests |
 | 3a2d0ac | SEC-006 evidence (pip-audit wave 2) + real strategy-lab export test |
-| (this commit) | docs: THREAT_MODEL statuses, SECURITY_FIXES.md, this report |
+| 5806056 | docs: THREAT_MODEL statuses, SECURITY_FIXES.md, this report |
 
 Judgment call: fixes share `routes.py`/`app.py`, so SEC-001/002/003 landed in one commit and the middleware items in another, instead of one commit per finding.
 
