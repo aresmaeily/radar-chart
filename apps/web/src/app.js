@@ -1938,6 +1938,22 @@ export function mountApp({
     },
   };
 
+  // WAVE2-MOUNT-BEGIN (Agent 3b; keep self-contained — panels mount from index.html via this public api)
+  // Two hooks the wave-2 panels need: a notification after every chart render
+  // (replay steps included) and the bars a chart currently shows.
+  const wave2Listeners = new Set();
+  const wave2RenderCharts = renderCharts;
+  renderCharts = function renderChartsWithWave2Hooks() { // eslint-disable-line no-func-assign
+    const out = wave2RenderCharts();
+    for (const fn of wave2Listeners) {
+      try { fn(state); } catch (error) { api.wave2Errors.push(String(error?.message ?? error)); }
+    }
+    return out;
+  };
+  api.wave2Errors = [];
+  api.subscribe = (fn) => { wave2Listeners.add(fn); return () => wave2Listeners.delete(fn); };
+  api.visibleBars = (chartId) => { const model = chartById(state, chartId); return model ? barsForRender(model) : []; };
+  // WAVE2-MOUNT-END
   return start();
 }
 

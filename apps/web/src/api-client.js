@@ -92,6 +92,7 @@ function qs(query) {
 export function createApiClient({ baseUrl = '', fetch: fetchImpl = globalThis.fetch?.bind(globalThis), timeoutMs = DEFAULT_TIMEOUT_MS, apiKey = null } = {}) {
   const base = String(baseUrl ?? '').replace(/\/+$/, '');
   const stats = { requests: 0, refusals: 0, unreachable: 0, lastVersion: null, lastContract: null };
+  let routeCache = null;
 
   async function request(method, path, { query = null, body = undefined, timeout = timeoutMs, auth = false } = {}) {
     if (typeof fetchImpl !== 'function') throw new ApiUnreachable({ code: 'NO_FETCH', message: 'fetch is not available', path });
@@ -136,10 +137,11 @@ export function createApiClient({ baseUrl = '', fetch: fetchImpl = globalThis.fe
       stats.lastVersion = version;
       stats.lastContract = header('X-Contract-Version');
       if (version === null || version === undefined) {
-        // A gateway 502/504 without our headers is "unreachable", not a version problem.
-        if (response.status === 502 || response.status === 504) {
+        // An error without our headers (gateway 502/504, a static host's 404) means
+        // the RADAR API is not what answered: "unreachable", not a version problem.
+        if (!response.ok) {
           stats.unreachable += 1;
-          throw new ApiUnreachable({ code: `HTTP_${response.status}`, message: 'gateway error', path });
+          throw new ApiUnreachable({ code: response.status === 404 ? 'NO_API_AT_BASE_URL' : `HTTP_${response.status}`, message: `no RADAR API answered ${path} (HTTP ${response.status})`, path });
         }
         stats.refusals += 1;
         throw new ApiRefusal({ status: response.status, code: 'VERSION_HEADER_MISSING', message: `response from ${path} has no X-API-Version header (expected ${API_VERSION})`, path });
@@ -170,6 +172,14 @@ export function createApiClient({ baseUrl = '', fetch: fetchImpl = globalThis.fe
     baseUrl: base,
     stats,
     request,
+    /** Route discovery without 404 probes: the server's OpenAPI document (cached). */
+    async routes() {
+      if (!routeCache) {
+        const doc = await request('GET', '/openapi.json', { timeout: Math.min(timeoutMs, 5000) });
+        routeCache = new Set(Object.keys(doc?.paths ?? {}));
+      }
+      return routeCache;
+    },
     // ---- chart data (/v1)
     meta: (opts) => get('/v1/meta', null, opts),
     instruments: (market) => get('/v1/instruments', { market }),
@@ -186,6 +196,8 @@ export function createApiClient({ baseUrl = '', fetch: fetchImpl = globalThis.fe
     indicator: (id, payload) => post(`/v1/indicators/${enc(id)}`, payload),
     timeframes: () => get('/v1/timeframes'),
     mtf: (payload) => post('/v1/mtf', payload),
+    // ---- legacy research surface (not /v1; synthetic-only deterministic backtest engine BT-PRODUCT)
+    strategyLabBacktest: (payload) => post('/api/v10/strategylab/backtest', payload, { timeout: Math.max(timeoutMs, 30000) }),
     // ---- AI brain (/v1/ai)
     ai: {
       contract: () => get('/v1/ai/contract'),
@@ -207,8 +219,13 @@ export function createApiClient({ baseUrl = '', fetch: fetchImpl = globalThis.fe
 
 /* ---------------------------------------------------------------- settings */
 
+/**
+ * Default is the in-page synthetic feed: the API is opt-in (settings, or
+ * `?api=<base url>`), so a static deployment without an API never fires
+ * requests that can only fail.
+ */
 export function defaultDataSettings() {
-  return { source: DataSource.API, baseUrl: '', timeoutMs: DEFAULT_TIMEOUT_MS };
+  return { source: DataSource.SYNTHETIC, baseUrl: '', timeoutMs: DEFAULT_TIMEOUT_MS };
 }
 
 /** Settings precedence: ?api= / ?source= query → stored → defaults. */
@@ -222,10 +239,13 @@ export function loadDataSettings(storage, search = '') {
   const out = { ...defaultDataSettings(), ...stored };
   try {
     const params = new URLSearchParams(search);
-    if (params.has('api')) out.baseUrl = params.get('api');
+    if (params.has('api')) {
+      out.baseUrl = params.get('api');
+      out.source = DataSource.API;
+    }
     if (params.get('source') === DataSource.SYNTHETIC || params.get('source') === DataSource.API) out.source = params.get('source');
   } catch { /* no URLSearchParams: keep stored */ }
-  if (out.source !== DataSource.API && out.source !== DataSource.SYNTHETIC) out.source = DataSource.API;
+  if (out.source !== DataSource.API && out.source !== DataSource.SYNTHETIC) out.source = DataSource.SYNTHETIC;
   out.timeoutMs = Number.isFinite(Number(out.timeoutMs)) && Number(out.timeoutMs) > 0 ? Number(out.timeoutMs) : DEFAULT_TIMEOUT_MS;
   return out;
 }
@@ -298,6 +318,7 @@ export class ApiFeedAdapter {
     this.now = now;
     this.sourceKind = 'api';
     this.instruments = null; // [{id: symbol, apiId, name, market}] after prefetch
+    this.apiDown = false; // set by a failed handshake; series then come from the fallback until the next prefetch
     this.status = { mode: settings.source, source: settings.source === DataSource.SYNTHETIC ? 'synthetic-selected' : 'pending', reason: '', apiVersion: null, contractVersion: null, at: 0 };
   }
 
@@ -321,11 +342,13 @@ export class ApiFeedAdapter {
     try {
       const meta = await this.client.meta({ timeout: timeoutMs });
       const list = await this.client.request('GET', '/v1/instruments', { timeout: timeoutMs });
+      this.apiDown = false;
       this.instruments = (list?.instruments ?? []).map((i) => ({ id: i.symbol, apiId: i.id, name: i.nameFa ?? i.nameEn ?? i.symbol, market: i.market, trust: i.trust }));
       this.setStatus({ source: 'api', reason: '', apiVersion: meta?.api_version ?? null, contractVersion: meta?.contract_version ?? null, dataClass: meta?.data_class ?? null, gates: meta?.gates ?? null });
       return true;
     } catch (error) {
       this.instruments = null;
+      this.apiDown = true;
       this.setStatus({ source: 'synthetic-fallback', reason: describeApiError(error), code: error?.code ?? null });
       return false;
     }
@@ -345,12 +368,17 @@ export class ApiFeedAdapter {
   async fallbackSeries(request, source, reason) {
     const series = await this.fallback.getSeries(request);
     this.setStatus({ source, reason });
-    return { ...series, note: `${series.note ?? 'synthetic'} — ${source === 'local-symbol' ? 'local demo symbol' : 'API unreachable, in-page synthetic feed'}` };
+    return { ...series, dataSource: source, note: `${series.note ?? 'synthetic'} — ${source === 'local-symbol' ? 'local demo symbol' : 'API unreachable, in-page synthetic feed'}` };
   }
 
   async getSeries(request = {}) {
     const { symbol, timeframe = '1D', limit = 1000 } = request;
     if (this.mode !== DataSource.API || !this.client) return this.fallbackSeries(request, 'synthetic-selected', '');
+    if (this.apiDown) return this.fallbackSeries(request, 'synthetic-fallback', this.status.reason || 'API handshake failed');
+    if (this.instruments && !this.instruments.some((i) => i.id === symbol || i.apiId === symbol)) {
+      // Not in the API's instrument master: a local demo symbol. No request that can only 404.
+      return this.fallbackSeries(request, 'local-symbol', `${symbol}: not in the API instrument master`);
+    }
     const { from, to } = windowFor(timeframe, limit, this.now());
     let result;
     try {
@@ -376,6 +404,7 @@ export class ApiFeedAdapter {
       providerId: null,
       note: `chart-api v${API_VERSION} ${result?.instrument_id ?? ''}: ${label.note ?? 'synthetic'}`,
       apiInstrumentId: result?.instrument_id ?? null,
+      dataSource: 'api',
     };
   }
 }

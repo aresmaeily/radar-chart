@@ -79,6 +79,8 @@ test('version check: mismatch and missing header are refused', async () => {
   await assert.rejects(c2.meta(), (e) => e.code === 'VERSION_HEADER_MISSING');
   const c3 = createApiClient({ fetch: fakeFetch({ '/v1/meta': () => response(502, 'bad gateway', null) }) });
   await assert.rejects(c3.meta(), (e) => e instanceof ApiUnreachable);
+  const c4 = createApiClient({ fetch: fakeFetch({ '/v1/meta': () => response(404, 'not found', null) }) });
+  await assert.rejects(c4.meta(), (e) => e instanceof ApiUnreachable && e.code === 'NO_API_AT_BASE_URL');
 });
 
 test('timeouts and network errors are ApiUnreachable, ENGINE_UNAVAILABLE too', async () => {
@@ -108,7 +110,7 @@ test('windowFor respects API span limits', () => {
 test('adapter: API series passes through loadSeries with SYNTHETIC_OR_PAPER label', async () => {
   const f = fakeFetch({ '/v1/bars': () => response(200, barsBody) });
   const statuses = [];
-  const a = new ApiFeedAdapter({ client: createApiClient({ fetch: f }), fallback: new SyntheticFeedAdapter(), onStatus: (s) => statuses.push(s.source), now: () => Date.UTC(2026, 11, 15) });
+  const a = new ApiFeedAdapter({ client: createApiClient({ fetch: f }), fallback: new SyntheticFeedAdapter(), settings: { source: 'api' }, onStatus: (s) => statuses.push(s.source), now: () => Date.UTC(2026, 11, 15) });
   const s = await loadSeries(a, { symbol: 'فولاد', timeframe: '1D', limit: 10 });
   assert.equal(s.bars.length, 2);
   assert.equal(s.trust, 'SYNTHETIC_OR_PAPER');
@@ -118,28 +120,33 @@ test('adapter: API series passes through loadSeries with SYNTHETIC_OR_PAPER labe
 
 test('adapter: verified=true from a non-verified provenance can never upgrade trust', async () => {
   const body = { ...barsBody, label: { provenance: 'SEEDED_FIXTURE', verified: true } };
-  const a = new ApiFeedAdapter({ client: createApiClient({ fetch: fakeFetch({ '/v1/bars': () => response(200, body) }) }), fallback: new SyntheticFeedAdapter() });
+  const a = new ApiFeedAdapter({ client: createApiClient({ fetch: fakeFetch({ '/v1/bars': () => response(200, body) }) }), fallback: new SyntheticFeedAdapter(), settings: { source: 'api' } });
   const s = await loadSeries(a, { symbol: 'فولاد', timeframe: '1D', limit: 10 });
   assert.equal(s.trust, 'SYNTHETIC_OR_PAPER');
 });
 
 test('adapter: unreachable API falls back to the synthetic feed and says so', async () => {
   const statuses = [];
-  const a = new ApiFeedAdapter({ client: createApiClient({ fetch: async () => { throw new TypeError('Failed to fetch'); } }), fallback: new SyntheticFeedAdapter(), onStatus: (s) => statuses.push(s) });
+  const a = new ApiFeedAdapter({ client: createApiClient({ fetch: async () => { throw new TypeError('Failed to fetch'); } }), fallback: new SyntheticFeedAdapter(), settings: { source: 'api' }, onStatus: (s) => statuses.push(s) });
   const s = await loadSeries(a, { symbol: 'فولاد', timeframe: '1D', limit: 50 });
   assert.equal(s.bars.length, 50);
   assert.equal(s.trust, 'SYNTHETIC_OR_PAPER');
   assert.equal(statuses.at(-1).source, 'synthetic-fallback');
   assert.match(dataSourceLabel(statuses.at(-1)), /API در دسترس نیست/);
-  assert.equal(await a.prefetch(), false);
-  assert.equal(a.status.source, 'synthetic-fallback');
+  const calls = [];
+  const b = new ApiFeedAdapter({ client: createApiClient({ fetch: async (u) => { calls.push(u); throw new TypeError('Failed to fetch'); } }), fallback: new SyntheticFeedAdapter(), settings: { source: 'api' } });
+  assert.equal(await b.prefetch(), false);
+  assert.equal(b.status.source, 'synthetic-fallback');
+  const n = calls.length;
+  await b.getSeries({ symbol: 'فولاد', timeframe: '1D', limit: 5 });
+  assert.equal(calls.length, n, 'after a failed handshake series come from the fallback without new requests');
 });
 
 test('adapter: honest refusals propagate (no silent fallback), unknown local symbol falls back', async () => {
   const f = fakeFetch({ '/v1/bars': (url) => (url.includes('TEST')
     ? response(404, { api_version: '1', error: { code: 'UNKNOWN_INSTRUMENT', message: 'x' } })
     : response(422, { api_version: '1', error: { code: 'INPUT_UNAVAILABLE', message: '10R needs tick data' } })) });
-  const a = new ApiFeedAdapter({ client: createApiClient({ fetch: f }), fallback: new SyntheticFeedAdapter() });
+  const a = new ApiFeedAdapter({ client: createApiClient({ fetch: f }), fallback: new SyntheticFeedAdapter(), settings: { source: 'api' } });
   await assert.rejects(a.getSeries({ symbol: 'فولاد', timeframe: '10R' }), (e) => e.code === 'INPUT_UNAVAILABLE' && /رد کرد/.test(e.message));
   const s = await a.getSeries({ symbol: 'TEST', timeframe: '1D', limit: 20 });
   assert.equal(s.bars.length, 20);
@@ -173,5 +180,7 @@ test('settings: query string overrides storage; invalid values sanitised', () =>
   assert.equal(q.baseUrl, 'http://127.0.0.1:9');
   assert.equal(q.source, 'api');
   mem.set(SETTINGS_KEY, '{"source":"evil","timeoutMs":-3}');
-  assert.deepEqual(loadDataSettings(storage, ''), { source: 'api', baseUrl: '', timeoutMs: 8000 });
+  assert.deepEqual(loadDataSettings(storage, ''), { source: 'synthetic', baseUrl: '', timeoutMs: 8000 });
+  assert.equal(loadDataSettings({ getItem: () => null }, '?api=http://h:1').source, 'api', '?api= opts in to the API');
+  assert.equal(loadDataSettings({ getItem: () => null }, '').source, 'synthetic', 'API is opt-in by default');
 });
