@@ -335,13 +335,16 @@ def test_api_capabilities_gates_orchestrate_narrate_killswitch():
     assert r.status_code == 200, r.text
     assert r.json()["status"] == "completed" and r.json()["approval_state"] == "awaiting_human_review"
     r = c.post("/v1/ai/orchestrate", json=body | {"budget": {"max_parallel": 99}})
-    assert r.status_code == 403 and r.json()["detail"]["code"] == "BUDGET_ABOVE_CEILING"
+    assert r.status_code == 422 and r.json()["error"]["code"] == "PARAM_OUT_OF_BOUNDS"
+    assert r.json()["error"]["detail"]["ai_code"] == "BUDGET_ABOVE_CEILING"
     n = c.post("/v1/ai/narrate", json={"text": "x", "evidence_ids": ["ev:1"]})
-    assert n.status_code == 403 and n.json()["detail"]["code"] == "LLM_PROVIDER_DISABLED"
+    assert n.status_code == 503 and n.json()["error"]["code"] == "ENGINE_UNAVAILABLE"
+    assert n.json()["error"]["detail"]["ai_code"] == "LLM_PROVIDER_DISABLED"
     try:
         assert c.post("/v1/ai/kill-switch", json={"engaged": True, "actor": "qa"}).json()["engaged"] is True
-        assert c.post("/v1/ai/orchestrate", json=body).status_code == 403
+        ks = c.post("/v1/ai/orchestrate", json=body)
+        assert ks.status_code == 503 and ks.json()["error"]["detail"]["ai_code"] == "KILL_SWITCH_ENGAGED"
         bad = c.post("/v1/ai/kill-switch", json={"engaged": False, "actor": "bot", "actor_kind": "machine"})
-        assert bad.status_code == 403
+        assert bad.status_code == 409 and bad.json()["error"]["detail"]["ai_code"] == "HUMAN_ONLY"
     finally:
         assert c.post("/v1/ai/kill-switch", json={"engaged": False, "actor": "owner"}).json()["engaged"] is False

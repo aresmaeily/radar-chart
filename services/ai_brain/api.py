@@ -8,13 +8,16 @@ from __future__ import annotations
 
 from typing import Any
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter
 
 from services.ai_brain.analysis import AnalysisRefused, analyze
 from services.ai_brain.contracts import AnalysisInput
+from services.ai_brain.http_errors import ai_refusal
 from services.ai_brain.versions import ANALYZER_VERSION, CONTRACT_VERSION
+from services.chart_api.v1.errors import REFUSAL_RESPONSES
 
-router = APIRouter(prefix="/v1/ai", tags=["ai-brain"])
+# Same shared refusal envelope models as every other /v1 route.
+router = APIRouter(prefix="/v1/ai", tags=["ai-brain"], responses=REFUSAL_RESPONSES)
 
 
 @router.get("/contract")
@@ -35,7 +38,7 @@ async def analyze_endpoint(payload: AnalysisInput) -> dict[str, Any]:
     try:
         return analyze(payload).model_dump(mode="json")
     except AnalysisRefused as exc:
-        raise HTTPException(status_code=422, detail={"code": exc.code, "message": str(exc)}) from exc
+        raise ai_refusal(exc.code, str(exc)) from exc
 
 
 # --------------------------------------------------------------------------- AI-MA (item 2)
@@ -101,7 +104,7 @@ async def orchestrate(payload: OrchestratePayload) -> dict[str, Any]:
                            dataset=inp.model_dump(mode="json"), data_trust=inp.primary.effective_trust,
                            data_cutoff=inp.data_cutoff if inp.data_cutoff is not None else inp.primary.bars[-1].time)
     except GovernanceRefusal as exc:
-        raise HTTPException(status_code=403, detail={"code": exc.code, "message": str(exc)}) from exc
+        raise ai_refusal(exc.code, str(exc)) from exc
     result = Orchestrator(gov, default_registry()).run(
         ctx, {"analysis_input": inp.model_dump(mode="json")}, wanted=payload.specialists,
         synthesize=deterministic_synthesis)
@@ -133,7 +136,7 @@ async def kill_switch(payload: KillSwitchPayload) -> dict[str, Any]:
         try:
             KILL_SWITCH.release(payload.actor, payload.actor_kind)
         except GovernanceRefusal as exc:
-            raise HTTPException(status_code=403, detail={"code": exc.code, "message": str(exc)}) from exc
+            raise ai_refusal(exc.code, str(exc)) from exc
     return {"engaged": KILL_SWITCH.engaged}
 
 
@@ -149,9 +152,8 @@ async def narrate(payload: NarratePayload) -> dict[str, Any]:
     try:
         client.generate(LLMRequest("narrate_analysis", "narrate/0-unreleased", tuple(payload.evidence_ids), payload.text))
     except GovernanceRefusal as exc:
-        raise HTTPException(status_code=403, detail={"code": exc.code, "message": str(exc),
-                                                     "deterministic_alternative": "/v1/ai/analyze"}) from exc
-    raise HTTPException(status_code=500, detail={"code": "UNREACHABLE"})  # pragma: no cover
+        raise ai_refusal(exc.code, str(exc), deterministic_alternative="/v1/ai/analyze") from exc
+    raise ai_refusal("UNREACHABLE", "unreachable")  # pragma: no cover
 
 
 # --------------------------------------------------------------------------- AI-3 memory (item 3)
@@ -175,8 +177,8 @@ def memory() -> ResearchMemory:
         return _MEM[key]
 
 
-def _refuse(exc: GovernanceRefusal, status: int = 409):
-    return HTTPException(status_code=status, detail={"code": exc.code, "message": str(exc)})
+def _refuse(exc: GovernanceRefusal, status: int = 409):  # status kept for call-site readability only
+    return ai_refusal(exc.code, str(exc))
 
 
 @router.get("/memory/verify")
@@ -256,7 +258,7 @@ async def get_prediction(pid: str) -> dict[str, Any]:
     m = memory()
     rec = m.prediction(pid)
     if rec is None:
-        raise HTTPException(status_code=404, detail={"code": "UNKNOWN_PREDICTION"})
+        raise ai_refusal("UNKNOWN_PREDICTION", f"unknown prediction {pid}")
     return {"prediction": rec, "outcome": m.outcome(pid)}
 
 
@@ -301,9 +303,8 @@ class DecisionPayload(BaseModel):
     rationale: str = Field(default="", max_length=2000)
 
 
-def _cand_error(exc: GovernanceRefusal) -> HTTPException:
-    status = {"UNKNOWN_CANDIDATE": 404, "HUMAN_APPROVAL_REQUIRED": 403}.get(exc.code, 409)
-    return HTTPException(status_code=status, detail={"code": exc.code, "message": str(exc)})
+def _cand_error(exc: GovernanceRefusal):
+    return ai_refusal(exc.code, str(exc))
 
 
 @router.post("/strategy/design")
