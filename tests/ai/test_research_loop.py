@@ -229,3 +229,16 @@ def test_api_research_run_and_refusals(tmp_path, monkeypatch):
     finally:
         KILL_SWITCH.release("owner", "human")
     api._DESIGNER.clear()
+
+
+def test_skeptic_reads_the_flat_metric_shape_of_the_quant_hook():
+    """services.quant (Agent 4) emits is_*/oos_* fractions and costs_preset; the skeptic maps them."""
+    flat = {"is_sharpe": 1.4, "is_total_return": 0.22, "is_max_drawdown": 0.18, "is_trades": 40,
+            "oos_sharpe": -0.2, "oos_total_return": -0.03, "oos_max_drawdown": 0.09, "oos_trades": 12,
+            "costs_preset": "tse (PROVISIONAL)"}
+    res = critique({"status": "completed", "metrics": flat, "trust": "SYNTHETIC_OR_PAPER"}, rsl="", variants_in_loop=1)
+    codes = {f["code"] for f in res["findings"]}
+    assert "OOS_DEGRADATION" in res["blocking"]
+    assert "COSTS_UNVERIFIED" not in codes and "TRADES_UNVERIFIABLE" not in codes
+    deg = next(f for f in res["findings"] if f["code"] == "OOS_DEGRADATION")
+    assert deg["values"]["is_return"] == pytest.approx(22.0) and deg["values"]["oos_sharpe"] == -0.2

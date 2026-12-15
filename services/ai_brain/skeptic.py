@@ -65,11 +65,52 @@ def _section(m: dict, *names: str) -> dict:
 _FUTURE_REF = re.compile(r"\bref\s*\([^,()]*(?:\([^()]*\)[^,()]*)*,\s*-\s*\d")
 
 
+_FLAT = ("sharpe", "total_return", "max_drawdown", "trades", "win_rate", "cagr")
+
+
+def canonical_metrics(raw: dict[str, Any]) -> dict[str, Any]:
+    """Accept both metric shapes: the nested one in the contract (``in_sample``/``out_of_sample``) and the
+    flat one Agent 4's ``services.quant`` hook emits (``is_sharpe``, ``oos_total_return`` as fractions,
+    ``costs_preset``). Original keys are kept; derived keys are only added when absent."""
+    m = dict(raw)
+    flat_is = {k[3:]: v for k, v in raw.items() if k.startswith("is_") and k[3:] in _FLAT}
+    flat_oos = {k[4:]: v for k, v in raw.items() if k.startswith("oos_") and k[4:] in _FLAT}
+
+    def seg(d: dict) -> dict:
+        out: dict[str, Any] = {}
+        if _num(d.get("sharpe")) is not None:
+            out["sharpe"] = _num(d["sharpe"])
+        if _num(d.get("total_return")) is not None:
+            out["net_return_pct"] = _num(d["total_return"]) * 100.0  # fraction → percent
+        if _num(d.get("trades")) is not None:
+            out["trades"] = _num(d["trades"])
+        if _num(d.get("max_drawdown")) is not None:
+            out["max_drawdown_pct"] = _num(d["max_drawdown"]) * 100.0
+        return out
+
+    if flat_is and "in_sample" not in m and "is" not in m:
+        m["in_sample"] = seg(flat_is)
+    if flat_oos and "out_of_sample" not in m and "oos" not in m:
+        m["out_of_sample"] = seg(flat_oos)
+    ins, oos = m.get("in_sample") or {}, m.get("out_of_sample") or {}
+    if "trades" not in m and (ins.get("trades") is not None or oos.get("trades") is not None):
+        m["trades"] = (ins.get("trades") or 0) + (oos.get("trades") or 0)
+    if "sharpe" not in m and ins.get("sharpe") is not None:
+        m["sharpe"] = ins["sharpe"]
+    if "max_drawdown_pct" not in m:
+        dds = [x["max_drawdown_pct"] for x in (ins, oos) if x.get("max_drawdown_pct") is not None]
+        if dds:
+            m["max_drawdown_pct"] = max(dds)
+    if not m.get("cost_model") and raw.get("costs_preset"):
+        m["cost_model"] = raw["costs_preset"]
+    return m
+
+
 def critique(result: dict[str, Any], *, rsl: str, variants_in_loop: int, data_mode: str = "synthetic") -> dict[str, Any]:
     """Critique one backtest result dict (``BacktestHookResult.__dict__``)."""
     f: list[Finding] = []
     status = result.get("status")
-    m = dict(result.get("metrics") or {})
+    m = canonical_metrics(dict(result.get("metrics") or {}))
 
     if _FUTURE_REF.search(rsl or ""):
         f.append(Finding("LOOK_AHEAD_IN_RULES", "block", "The rules reference a future bar (negative ref offset).",
