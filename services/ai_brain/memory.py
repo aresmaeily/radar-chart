@@ -53,7 +53,7 @@ GENESIS = "0" * 64
 EPISODE_KINDS = {
     "research_run", "finding", "failed_hypothesis", "regime_observation", "strategy_candidate",
     "candidate_decision", "prediction_registered", "outcome_recorded", "evaluation", "source_fact",
-    "improvement_proposal", "governance_event",
+    "improvement_proposal", "governance_event", "research_loop", "challenge_report",
 }
 
 

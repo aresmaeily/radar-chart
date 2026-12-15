@@ -287,10 +287,18 @@ from services.ai_brain.strategy_designer import DesignerService, validate_rsl  #
 _DESIGNER: dict[str, DesignerService] = {}
 
 
+_HOOK_INFO: dict[str, Any] = {}
+
+
 def designer() -> DesignerService:
+    from services.ai_brain.backtest_hooks import resolve_backtest_hook
+
     with _MEM_LOCK:
         if "d" not in _DESIGNER:
-            _DESIGNER["d"] = DesignerService(_governor(), memory())
+            hook, info = resolve_backtest_hook()  # auto-detects Agent 4's services.quant hook when importable
+            _HOOK_INFO.clear()
+            _HOOK_INFO.update(info)
+            _DESIGNER["d"] = DesignerService(_governor(), memory(), hook=hook)
         _DESIGNER["d"].governor = _governor()
         _DESIGNER["d"].memory = memory()
         return _DESIGNER["d"]
@@ -361,3 +369,58 @@ async def strategy_decision(cid: str, payload: DecisionPayload) -> dict[str, Any
                                  actor_kind=payload.actor_kind, rationale=payload.rationale)
     except GovernanceRefusal as exc:
         raise _cand_error(exc) from exc
+
+
+# --------------------------------------------------------------------------- research loop (wave 2)
+
+from services.ai_brain.research_loop import ResearchBudget, ResearchLoop  # noqa: E402
+
+
+class ResearchBudgetPayload(BaseModel):
+    max_iterations: int = 2
+    max_backtests: int = 4
+    max_wall_seconds: float = 30.0
+
+
+class ResearchPayload(BaseModel):
+    text: str = Field(min_length=1, max_length=1000, description="Hypothesis / strategy idea (Persian or English)")
+    answers: dict[str, str] = Field(default_factory=dict)
+    actor: str = Field(default="chart-ui", max_length=80)
+    data_mode: Literal["synthetic", "real"] = "synthetic"
+    budget: ResearchBudgetPayload = Field(default_factory=ResearchBudgetPayload)
+    horizon_days: int = 30
+    force: bool = False
+
+
+@router.get("/research/hook")
+async def research_hook() -> dict[str, Any]:
+    """Which BacktestHook implementation the research loop is using (auto-detected)."""
+    d = designer()
+    return {"hook": dict(_HOOK_INFO) or {"hook": type(d.hook).__name__}}
+
+
+@router.post("/research/run")
+async def research_run(payload: ResearchPayload) -> dict[str, Any]:
+    """Bounded research loop: hypothesis → RSL → backtest (hook) → skeptic → memory + prediction.
+
+    Synthetic dry-run only; ``data_mode=real`` is refused while AI2_ENABLED=0 (503, ai_code
+    AI2_DISABLED_G2_NOT_PASSED). Budgets above ceilings → 422; kill switch → stops the run."""
+    from fastapi.concurrency import run_in_threadpool
+
+    d = designer()
+    loop = ResearchLoop(_governor(), memory(), d, hook_info=dict(_HOOK_INFO))
+    try:
+        return await run_in_threadpool(lambda: loop.run(
+            payload.text, answers=payload.answers, actor=payload.actor,
+            budget=ResearchBudget(**payload.budget.model_dump()), data_mode=payload.data_mode,
+            horizon_days=payload.horizon_days, force=payload.force))
+    except GovernanceRefusal as exc:
+        raise ai_refusal(exc.code, str(exc)) from exc
+
+
+@router.get("/research/runs/{run_id}")
+async def research_run_get(run_id: str) -> dict[str, Any]:
+    eps = memory().search(run_id=run_id, limit=200)
+    if not eps:
+        raise ai_refusal("UNKNOWN_RUN", f"no research episodes for {run_id}")
+    return {"run_id": run_id, "episodes": list(reversed(eps))}
