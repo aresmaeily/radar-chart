@@ -424,3 +424,62 @@ async def research_run_get(run_id: str) -> dict[str, Any]:
     if not eps:
         raise ai_refusal("UNKNOWN_RUN", f"no research episodes for {run_id}")
     return {"run_id": run_id, "episodes": list(reversed(eps))}
+
+
+# --------------------------------------------------------------------------- explainability (wave 2)
+
+from pydantic import model_validator  # noqa: E402
+
+from services.ai_brain.contracts import AnalysisOutput as _AnalysisOutput  # noqa: E402
+from services.ai_brain.explain import UnknownItem, compose, why  # noqa: E402
+
+
+class _AnalysisRef(BaseModel):
+    """Either the analysis input (recomputed deterministically) or a previously returned output
+    (re-validated by the contract's grounding rules before use)."""
+
+    analysis_input: AnalysisInput | None = None
+    analysis: _AnalysisOutput | None = None
+
+    @model_validator(mode="after")
+    def _one(self) -> "_AnalysisRef":
+        if (self.analysis_input is None) == (self.analysis is None):
+            raise ValueError("send exactly one of analysis_input or analysis")
+        return self
+
+    def resolve(self) -> _AnalysisOutput:
+        if self.analysis is not None:
+            return self.analysis
+        try:
+            return analyze(self.analysis_input)
+        except AnalysisRefused as exc:
+            raise ai_refusal(exc.code, str(exc)) from exc
+
+
+class ExplainPayload(_AnalysisRef):
+    lang: Literal["fa", "en", "both"] = "fa"
+    depth: Literal["summary", "full"] = "full"
+
+
+class WhyPayload(_AnalysisRef):
+    item_id: str = Field(min_length=1, max_length=200)
+
+
+@router.post("/explain")
+async def explain(payload: ExplainPayload) -> dict[str, Any]:
+    """Bilingual narrative where every sentence renders exactly one contract item (ref = claim/scenario/
+    conflict/uncertainty id). No sentence adds a number or a claim of its own."""
+    out = payload.resolve()
+    langs = ["fa", "en"] if payload.lang == "both" else [payload.lang]
+    return {"analysis_digest": out.output_digest, **{lg: compose(out, lg, payload.depth) for lg in langs}}
+
+
+@router.post("/why")
+async def why_endpoint(payload: WhyPayload) -> dict[str, Any]:
+    """Evidence chain behind one item: the item, the claims it rests on, every evidence record and,
+    when analysis_input was sent, the input bars those records point at."""
+    out = payload.resolve()
+    try:
+        return why(out, payload.item_id, payload.analysis_input)
+    except UnknownItem as exc:
+        raise ai_refusal("UNKNOWN_CLAIM", f"no item {payload.item_id!r} in this analysis") from exc
