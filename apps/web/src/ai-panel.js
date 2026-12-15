@@ -24,7 +24,7 @@ import { mountAlertsPanel } from './alerts-panel.js';
 import { mountScreenerPanel } from './screener-panel.js';
 import { mountBacktestPanel } from './backtest-panel.js';
 
-export const AI_CONTRACT_VERSION = 'radar.ai.chart-analysis/1.0.0';
+export const AI_CONTRACT_VERSION = 'radar.ai.chart-analysis/1.1.0'; // additive over 1.0; server accepts any 1.x
 export const MIN_ANALYSIS_BARS = 60;
 export const MAX_ANALYSIS_BARS = 2000;
 export const EVIDENCE_COLOR = '#e040fb';
@@ -40,6 +40,8 @@ const CHALLENGE_LABELS_FA = Object.freeze({
 const VERDICT_FA = Object.freeze({ contested: 'مورد مناقشه', supported: 'پشتیبانی‌شده', rejected: 'رد شده', inconclusive: 'بی‌نتیجه' });
 const EVIDENCE_KIND_FA = Object.freeze({ bar: 'کندل', swing: 'نقطه چرخش', indicator: 'اندیکاتور', volume_profile: 'پروفایل حجم', derived: 'مشتق', input_indicator: 'اندیکاتور نمودار', data_gap: 'شکاف داده' });
 const DIRECTION_FA = Object.freeze({ bullish: 'صعودی', bearish: 'نزولی', range: 'رنج' });
+const PATTERN_FA = Object.freeze({ double_top: 'سقف دوقلو', double_bottom: 'کف دوقلو', head_and_shoulders: 'سر و شانه', inverse_head_and_shoulders: 'سر و شانه معکوس', ascending_triangle: 'مثلث صعودی', descending_triangle: 'مثلث نزولی', symmetrical_triangle: 'مثلث متقارن', rising_wedge: 'گوه صعودی', falling_wedge: 'گوه نزولی', ascending_channel: 'کانال صعودی', descending_channel: 'کانال نزولی', horizontal_channel: 'کانال افقی', bull_flag: 'پرچم صعودی', bear_flag: 'پرچم نزولی' });
+const CONFLUENCE_FA = Object.freeze({ ALIGNED_BULLISH: 'هم‌سو صعودی', ALIGNED_BEARISH: 'هم‌سو نزولی', MIXED: 'مختلط', INSUFFICIENT_DATA: 'داده ناکافی' });
 const TRUST_FA = Object.freeze({ SYNTHETIC_OR_PAPER: 'ساختگی/کاغذی — نه داده بازار', USER_IMPORTED: 'واردشده توسط کاربر — تأییدنشده', HISTORICAL: 'تاریخی تأییدشده' });
 
 /* ------------------------------------------------------------ pure helpers */
@@ -111,6 +113,12 @@ export function evidenceTarget(record, { evidenceById = new Map(), barStep = 864
     // a level: its price, over the span of the evidence it cites
     const times = (record.evidence_ids ?? []).flatMap((id) => evidenceById.get(id)?.times ?? []);
     return { kind: 'level', id: record.id, from: times.length ? Math.min(...times) : null, to: times.length ? Math.max(...times) : null, prices: [record.price], fullWidth: true, step: barStep };
+  }
+  if (Array.isArray(record.points) && Array.isArray(record.lines)) {
+    // a chart pattern (contract 1.1): its swing points and fitted lines
+    const ts = [...record.points.map((p) => p.time), ...record.lines.flatMap((l) => [l.t1, l.t2])].filter(Number.isFinite);
+    return { kind: 'pattern', id: record.id, from: Math.min(...ts), to: Math.max(...ts), prices: Number.isFinite(record.invalidation_price) ? [record.invalidation_price] : [], fullWidth: false, step: barStep,
+      lines: record.lines.map((l) => ({ t1: l.t1, p1: l.p1, t2: l.t2, p2: l.p2 })), points: record.points.map((p) => ({ time: p.time, price: p.price })) };
   }
   const times = (record.times ?? []).filter(Number.isFinite);
   if (!times.length) return null;
@@ -231,7 +239,29 @@ export class EvidenceHighlighter {
       ctx.stroke();
       ctx.setLineDash([]);
     }
-    this.current.rect = { x1, x2, ys, width: w, height: hgt };
+    let segments = 0;
+    for (const l of target.lines ?? []) {
+      const a = view.timeToX(l.t1);
+      const b = view.timeToX(l.t2);
+      const ya = view.priceToY(l.p1);
+      const yb = view.priceToY(l.p2);
+      if ([a, b, ya, yb].some((v) => v === null || !Number.isFinite(v))) continue;
+      ctx.beginPath();
+      ctx.moveTo(a, ya);
+      ctx.lineTo(b, yb);
+      ctx.stroke();
+      segments += 1;
+    }
+    ctx.fillStyle = EVIDENCE_COLOR;
+    for (const p of target.points ?? []) {
+      const x = view.timeToX(p.time);
+      const y = view.priceToY(p.price);
+      if (x === null || y === null || !Number.isFinite(y)) continue;
+      ctx.beginPath();
+      ctx.arc(x, y, 4, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    this.current.rect = { x1, x2, ys, segments, width: w, height: hgt };
     return this.current.rect;
   }
 }
@@ -364,7 +394,7 @@ export function mountAiPanel({ root, doc, app, client, adapter, highlighter, ann
     const a = state.analysis;
     if (!a) return null;
     const evidenceById = new Map(a.evidence.map((e) => [e.id, e]));
-    const record = evidenceById.get(id) ?? a.levels.find((l) => l.id === id);
+    const record = evidenceById.get(id) ?? a.levels.find((l) => l.id === id) ?? (a.patterns ?? []).find((p) => p.id === id);
     const view = app.getView(state.analysisChartId);
     const target = evidenceTarget(record, { evidenceById, barStep: view?.barStep?.() ?? 86400000 });
     if (!target) return null;
@@ -374,11 +404,45 @@ export function mountAiPanel({ root, doc, app, client, adapter, highlighter, ann
     return rect;
   }
 
+  function whyButton(itemId) {
+    return h(doc, 'button', { type: 'button', class: 'ai-why', dataset: { item: itemId }, title: 'زنجیره شواهد این ادعا', text: 'چرا؟', onclick: (e) => why(itemId, e.currentTarget.closest('li')) });
+  }
+
   function claimItem(c) {
     return h(doc, 'li', { class: `ai-claim ${c.category}`, dataset: { claimId: c.id } },
       h(doc, 'span', { class: 'ai-claim-text', title: c.statement_en, text: c.statement_fa }),
       c.confidence !== null && c.confidence !== undefined ? h(doc, 'span', { class: 'ai-conf', title: 'اطمینان (سقف ۶۵٪ — قاعده فروتنی)', text: `اطمینان ${faNumber(c.confidence * 100, 0)}٪` }) : null,
-      evidenceChips(c.evidence_ids));
+      c.provisional ? h(doc, 'span', { class: 'ai-tag', text: 'موقت' }) : null,
+      c.educational ? h(doc, 'span', { class: 'ai-tag', text: 'آموزشی' }) : null,
+      evidenceChips(c.evidence_ids),
+      c.category === 'observed_fact' ? null : whyButton(c.id));
+  }
+
+  /** «چرا؟»: the server's evidence chain for one item (POST /v1/ai/why), rendered under it. */
+  async function why(itemId, host) {
+    if (!state.analysis) return null;
+    const box = host?.querySelector(':scope > .ai-why-chain') ?? h(doc, 'div', { class: 'ai-why-chain', dataset: { item: itemId } });
+    clear(box);
+    host?.appendChild(box);
+    box.appendChild(h(doc, 'p', { class: 'w2-hint', text: 'در حال ردیابی شواهد…' }));
+    try {
+      const out = await client.ai.why({ analysis: state.analysis, item_id: itemId });
+      state.why = out;
+      clear(box);
+      const render = (node, depth) => {
+        if (!node || depth > 4) return null;
+        return h(doc, 'li', { dataset: { chainId: node.id ?? '' } },
+          h(doc, 'span', { text: node.statement_fa ?? node.condition_fa ?? node.id ?? '' }),
+          node.evidence_ids?.length ? evidenceChips(node.evidence_ids) : null,
+          node.supported_by?.length ? h(doc, 'ul', { class: 'ai-list' }, node.supported_by.map((n) => render(n, depth + 1))) : null);
+      };
+      box.append(h(doc, 'p', { class: 'w2-hint', text: `زنجیره شواهد (digest ${String(out.analysis_digest).slice(0, 10)}, ${out.trust}):` }),
+        h(doc, 'ul', { class: 'ai-list' }, render(out.chain, 0)));
+    } catch (error) {
+      clear(box);
+      box.appendChild(refusalBox(doc, error));
+    }
+    return state.why;
   }
 
   function section(title, id, items) {
@@ -424,6 +488,17 @@ export function mountAiPanel({ root, doc, app, client, adapter, highlighter, ann
           h(doc, 'span', { class: 'ai-conf', text: `اطمینان ${faNumber(s.confidence * 100, 0)}٪` }),
           evidenceChips(s.evidence_ids));
       })),
+      section('الگوهای نموداری', 'ai-patterns', (a.patterns ?? []).map((p) => h(doc, 'li', { class: `ai-pattern ${p.bias}`, dataset: { patternId: p.id } },
+        h(doc, 'strong', { text: `${PATTERN_FA[p.kind] ?? p.kind}` }),
+        ` · ${DIRECTION_FA[p.bias] ?? p.bias} · ${p.status === 'confirmed' ? 'تأییدشده' : p.status} · ابطال ${faNumber(p.invalidation_price)}`,
+        h(doc, 'span', { class: 'ai-conf', text: `اطمینان ${faNumber((p.confidence ?? 0) * 100, 0)}٪` }),
+        h(doc, 'span', { class: 'ai-evs' }, evidenceChip(p.id, 'رسم روی نمودار')),
+        p.claim_id ? whyButton(p.claim_id) : null))),
+      a.confluence && a.confluence.state ? h(doc, 'p', { class: 'ai-confluence', id: 'ai-confluence', dataset: { state: a.confluence.state } },
+        h(doc, 'strong', { text: 'هم‌گرایی چندزمانی: ' }), `${CONFLUENCE_FA[a.confluence.state] ?? a.confluence.state} (امتیاز ${faNumber(a.confluence.score)})`) : null,
+      a.risk && Object.keys(a.risk).length ? h(doc, 'section', { class: 'ai-section', id: 'ai-risk' },
+        h(doc, 'h3', { class: 'ai-section-title', text: 'ریسک (صرفاً آموزشی، نه توصیه)' }),
+        h(doc, 'p', { class: 'w2-hint', text: `حد ضرر ATR خرید ${faNumber(a.risk.atr_stop_long)} · فروش ${faNumber(a.risk.atr_stop_short)} · ریسک هر واحد ${faNumber(a.risk.risk_per_unit)}` })) : null,
       section('سطوح', 'ai-levels', a.levels.map((l) => h(doc, 'li', { class: `ai-level ${l.side}` },
         `${l.side === 'support' ? 'حمایت' : 'مقاومت'} ${faNumber(l.price)} · ${faNumber(l.touches, 0)} برخورد · ${l.method}`,
         h(doc, 'span', { class: 'ai-evs' }, evidenceChip(l.id, 'نمایش روی نمودار'))))),
@@ -459,7 +534,7 @@ export function mountAiPanel({ root, doc, app, client, adapter, highlighter, ann
         h(doc, 'p', { class: 'w2-hint', text: syn.note ?? '' }));
     } catch (error) {
       clear(challengeEl);
-      challengeEl.appendChild(refusalBox(doc, error, error?.status === 403 ? 'اجرای چندعاملی توسط حاکمیت رد شد (مثلاً کلید توقف فعال است).' : ''));
+      challengeEl.appendChild(refusalBox(doc, error, error?.kind === 'refusal' ? 'اجرای چندعاملی توسط حاکمیت رد شد (مثلاً کلید توقف فعال است).' : ''));
     } finally {
       challengeBtn.disabled = false;
     }
@@ -470,11 +545,11 @@ export function mountAiPanel({ root, doc, app, client, adapter, highlighter, ann
     clear(narrateEl);
     const ids = (state.analysis?.evidence ?? []).slice(0, 5).map((e) => e.id);
     try {
-      const out = await client.ai.narrate({ text: state.analysis?.narrative?.fa?.map((l) => l.text).join(' ') ?? '', evidence_ids: ids });
+      const out = await client.ai.narrate({ text: (state.analysis?.narrative?.fa?.map((l) => l.text).join(' ') ?? '').slice(0, 2000) /* NarratePayload max_length */, evidence_ids: ids });
       state.narrate = { ok: true, out };
       narrateEl.appendChild(h(doc, 'p', { text: JSON.stringify(out) }));
     } catch (error) {
-      state.narrate = { ok: false, code: error.code, status: error.status };
+      state.narrate = { ok: false, code: error.code, aiCode: error.aiCode ?? null, status: error.status };
       narrateEl.appendChild(refusalBox(doc, error, `روایت با مدل زبانی بسته است (LLM_PROVIDER_ENABLED=0). جایگزین قطعی: ${error?.detail?.deterministic_alternative ?? '/v1/ai/analyze'} — روایت بالا از قالب قطعی است.`));
     }
     return state.narrate;

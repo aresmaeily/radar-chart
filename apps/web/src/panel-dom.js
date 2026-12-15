@@ -67,9 +67,11 @@ export function gateChips(doc, gates) {
 /** A refusal/unreachable box. */
 export function refusalBox(doc, error, extra = '') {
   const unreachable = error?.kind === 'unreachable';
-  return h(doc, 'div', { class: `w2-refusal ${unreachable ? 'unreachable' : 'refused'}`, role: 'alert', dataset: { code: error?.code ?? 'ERROR' } },
+  const reason = error?.aiCode ?? error?.code ?? 'ERROR';
+  return h(doc, 'div', { class: `w2-refusal ${unreachable ? 'unreachable' : 'refused'}`, role: 'alert', dataset: { code: reason, v1Code: error?.code ?? 'ERROR', status: String(error?.status ?? '') } },
     h(doc, 'strong', { text: unreachable ? 'در دسترس نیست' : 'رد شد' }),
-    h(doc, 'code', { class: 'w2-code', text: error?.code ?? 'ERROR' }),
+    h(doc, 'code', { class: 'w2-code', text: error?.aiCode ? `${error.code} · ${error.aiCode}` : (error?.code ?? 'ERROR') }),
+    error?.retryAfter !== null && error?.retryAfter !== undefined ? h(doc, 'span', { class: 'w2-hint', text: ` تلاش دوباره پس از ${error.retryAfter} ثانیه` }) : null,
     h(doc, 'span', { text: error?.message ? ` ${error.message}` : '' }),
     extra ? h(doc, 'p', { class: 'w2-hint', text: extra }) : null);
 }

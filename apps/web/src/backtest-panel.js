@@ -59,9 +59,24 @@ export function mountBacktestPanel({ root, doc, app, client, dock }) {
       return null;
     }
     const a = state.availability;
+    // The designer's hook status comes from the brain itself when it publishes it.
+    const hook = { connected: false, name: 'not_connected', reason: '' };
+    if (a.designerHook) {
+      try {
+        const info = (await client.ai.researchHook())?.hook ?? {};
+        hook.name = String(info.hook ?? 'unknown');
+        hook.reason = String(info.reason ?? '');
+        hook.connected = hook.name !== 'not_connected' && hook.name !== 'unknown';
+      } catch (error) {
+        hook.reason = error?.reason ?? error?.code ?? '';
+      }
+    }
+    state.hook = hook;
     availEl.appendChild(h(doc, 'ul', { class: 'w2-list backtest-avail' },
       h(doc, 'li', { dataset: { surface: 'v1', available: String(a.v1) }, text: `مسیر بک‌تست در /v1: ${a.v1 ? 'موجود' : 'وجود ندارد — Owner-gated / هنوز در دسترس نیست'}` }),
-      h(doc, 'li', { dataset: { surface: 'designer', available: 'false' }, text: 'اتصال بک‌تست طراح استراتژی (پاکت شواهد برای تأیید): وصل نیست (not_connected) — تأیید کاندید ممکن نیست' }),
+      h(doc, 'li', { dataset: { surface: 'designer', available: String(hook.connected), hook: hook.name }, text: hook.connected
+        ? `اتصال بک‌تست طراح استراتژی: ${hook.name} — نتیجه به‌صورت پاکت شواهد به کاندید پیوست می‌شود`
+        : `اتصال بک‌تست طراح استراتژی (پاکت شواهد برای تأیید): وصل نیست (${hook.name}${hook.reason ? ` — ${hook.reason}` : ''}) — تأیید کاندید ممکن نیست` }),
       h(doc, 'li', { dataset: { surface: 'strategylab', available: String(a.strategyLab) }, text: `آزمایشگاه پژوهشی قدیمی /api/v10/strategylab/backtest: ${a.strategyLab ? 'موجود (موتور قطعی بالادست روی سری ساختگی خودش)' : 'وجود ندارد'}` })));
     runBtn.disabled = !a.strategyLab;
     return a;

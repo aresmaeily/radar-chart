@@ -33,6 +33,11 @@ export async function startChartApi({ port = Number(process.env.E2E_API_PORT ?? 
     CHART_LIFECYCLE_DB: join(dataDir, 'lifecycle.sqlite'),
     CHART_API_KEY: 'e2e-test-key-0123456789abcdef',
     PYTHONDONTWRITEBYTECODE: '1',
+    // One browser on one IP drives ~40 AI calls across the suite; the default AI bucket
+    // (burst 10, 30/min) would turn later calls into 429s. The limiter itself is covered by
+    // tests/security; here it is widened, not disabled.
+    CHART_AI_RATE_LIMIT_PER_MINUTE: '600',
+    CHART_AI_RATE_LIMIT_BURST: '200',
   };
   for (const gate of ['AI2_ENABLED', 'LIVE_MARKET_DATA_ENABLED', 'BROKER_ORDERS_ENABLED', 'EXTERNAL_NOTIFICATIONS_ENABLED', 'LLM_PROVIDER_ENABLED']) delete env[gate];
   const proc = spawn(python, ['-m', 'uvicorn', 'services.chart_api.app:app', '--host', '127.0.0.1', '--port', String(port), '--log-level', 'warning'], { cwd: REPO, env, stdio: ['ignore', 'ignore', 'pipe'] });

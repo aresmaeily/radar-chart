@@ -175,9 +175,10 @@ export function mountStrategyPanel({ root, doc, client, announce }) {
         render();
       } catch (error) {
         state.decisionError = error;
-        msg.appendChild(refusalBox(doc, error, error?.code === 'BACKTEST_EVIDENCE_REQUIRED'
+        const reason = error?.aiCode ?? error?.code;
+        msg.appendChild(refusalBox(doc, error, reason === 'BACKTEST_EVIDENCE_REQUIRED'
           ? 'تأیید بدون پاکت شواهد بک‌تست قطعی ممکن نیست. موتور بک‌تست هنوز به طراح وصل نیست (Owner-gated).'
-          : error?.code === 'HUMAN_APPROVAL_REQUIRED' ? 'فقط یک انسان نام‌دار می‌تواند تصمیم بگیرد.' : ''));
+          : reason === 'HUMAN_APPROVAL_REQUIRED' ? 'فقط یک انسان نام‌دار می‌تواند تصمیم بگیرد.' : ''));
       }
     };
     const actor = h(doc, 'input', { id: 'strategy-actor', type: 'text', placeholder: 'نام بازبین انسانی', 'aria-label': 'نام بازبین' });

@@ -184,3 +184,22 @@ test('settings: query string overrides storage; invalid values sanitised', () =>
   assert.equal(loadDataSettings({ getItem: () => null }, '?api=http://h:1').source, 'api', '?api= opts in to the API');
   assert.equal(loadDataSettings({ getItem: () => null }, '').source, 'synthetic', 'API is opt-in by default');
 });
+
+test('AI refusal envelope (contract 1.1): ai_code kept; capability-off 503 is a refusal, worker-down 503 is unreachable; 429 Retry-After', async () => {
+  const f = fakeFetch({
+    'POST /v1/ai/narrate': () => response(503, { api_version: '1', error: { code: 'ENGINE_UNAVAILABLE', message: 'gate closed', detail: { ai_code: 'LLM_PROVIDER_DISABLED', deterministic_alternative: '/v1/ai/analyze' } } }),
+    'POST /v1/ai/strategy/candidates/c1/decision': () => response(409, { api_version: '1', error: { code: 'LIFECYCLE_REFUSED', message: 'needs envelope', detail: { ai_code: 'BACKTEST_EVIDENCE_REQUIRED' } } }),
+    'POST /v1/ai/analyze': () => response(503, { api_version: '1', error: { code: 'ENGINE_UNAVAILABLE', message: 'worker down', detail: null } }),
+    'GET /v1/meta': () => {
+      const r = response(429, { api_version: '1', error: { code: 'RATE_LIMITED', message: 'slow down' } });
+      const get = r.headers.get;
+      r.headers = { get: (k) => (k.toLowerCase() === 'retry-after' ? '7' : get(k)) };
+      return r;
+    },
+  });
+  const c = createApiClient({ fetch: f });
+  await assert.rejects(c.ai.narrate({}), (e) => e instanceof ApiRefusal && e.code === 'ENGINE_UNAVAILABLE' && e.aiCode === 'LLM_PROVIDER_DISABLED' && e.reason === 'LLM_PROVIDER_DISABLED' && e.status === 503);
+  await assert.rejects(c.ai.candidateDecision('c1', {}), (e) => e instanceof ApiRefusal && e.status === 409 && e.reason === 'BACKTEST_EVIDENCE_REQUIRED');
+  await assert.rejects(c.ai.analyze({}), (e) => e instanceof ApiUnreachable && e.code === 'ENGINE_UNAVAILABLE');
+  await assert.rejects(c.meta(), (e) => e instanceof ApiRefusal && e.status === 429 && e.retryAfter === 7);
+});

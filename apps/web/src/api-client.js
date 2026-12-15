@@ -25,14 +25,22 @@ export const DataSource = Object.freeze({ API: 'api', SYNTHETIC: 'synthetic' });
 export const SETTINGS_KEY = 'radar.wave2.data-settings';
 
 export class ApiRefusal extends Error {
-  constructor({ status = 0, code = 'UNKNOWN', message = '', detail = null, path = '' } = {}) {
+  constructor({ status = 0, code = 'UNKNOWN', message = '', detail = null, path = '', retryAfter = null } = {}) {
     super(message || code);
     this.name = 'ApiRefusal';
     this.kind = 'refusal';
     this.status = status;
-    this.code = code;
+    this.code = code; // closed v1 RefusalCode — what clients branch on
     this.detail = detail;
+    // The AI Brain's finer reason (KILL_SWITCH_ENGAGED, BACKTEST_EVIDENCE_REQUIRED, …) when present.
+    this.aiCode = detail && typeof detail === 'object' && typeof detail.ai_code === 'string' ? detail.ai_code : null;
+    this.retryAfter = retryAfter; // seconds, from Retry-After on 429
     this.path = path;
+  }
+
+  /** The most specific code available, for display and fine-grained UI branching. */
+  get reason() {
+    return this.aiCode ?? this.code;
   }
 }
 
@@ -154,12 +162,16 @@ export function createApiClient({ baseUrl = '', fetch: fetchImpl = globalThis.fe
 
     if (!response.ok) {
       const { code, message, detail } = normalizeRefusal(response.status, payload);
-      if (code === 'ENGINE_UNAVAILABLE' || response.status === 502 || response.status === 504) {
+      // ENGINE_UNAVAILABLE carrying an AI `ai_code` means "this capability is deliberately
+      // off" (closed gate, kill switch): a refusal. Without it the compute worker is down.
+      const capabilityOff = code === 'ENGINE_UNAVAILABLE' && detail && typeof detail === 'object' && detail.ai_code;
+      if ((code === 'ENGINE_UNAVAILABLE' && !capabilityOff) || response.status === 502 || response.status === 504) {
         stats.unreachable += 1;
         throw new ApiUnreachable({ code, message, path });
       }
       stats.refusals += 1;
-      throw new ApiRefusal({ status: response.status, code, message, detail, path });
+      const ra = Number(header('Retry-After'));
+      throw new ApiRefusal({ status: response.status, code, message, detail, path, retryAfter: Number.isFinite(ra) && ra >= 0 ? ra : null });
     }
     return payload;
   }
@@ -207,6 +219,10 @@ export function createApiClient({ baseUrl = '', fetch: fetchImpl = globalThis.fe
       orchestrate: (payload) => post('/v1/ai/orchestrate', payload, { timeout: Math.max(timeoutMs, 30000) }),
       killSwitch: () => get('/v1/ai/kill-switch'),
       narrate: (payload) => post('/v1/ai/narrate', payload),
+      explain: (payload) => post('/v1/ai/explain', payload),
+      why: (payload) => post('/v1/ai/why', payload),
+      researchHook: () => get('/v1/ai/research/hook'),
+      researchRun: (payload) => post('/v1/ai/research/run', payload, { timeout: Math.max(timeoutMs, 60000) }),
       strategyDesign: (payload) => post('/v1/ai/strategy/design', payload),
       strategyValidate: (source) => post('/v1/ai/strategy/validate', { source }),
       candidate: (cid) => get(`/v1/ai/strategy/candidates/${enc(cid)}`),
@@ -299,7 +315,11 @@ function hash(text) {
 export function describeApiError(error) {
   if (!error) return '';
   if (error.kind === 'unreachable') return `API در دسترس نیست (${error.code})`;
-  if (error.kind === 'refusal') return `API درخواست را رد کرد: ${error.code}${error.message ? ` — ${error.message}` : ''}`;
+  if (error.kind === 'refusal') {
+    const why = error.aiCode ? `${error.code}/${error.aiCode}` : error.code;
+    const wait = error.retryAfter !== null && error.retryAfter !== undefined ? ` (تلاش دوباره پس از ${error.retryAfter} ثانیه)` : '';
+    return `API درخواست را رد کرد: ${why}${error.message ? ` — ${error.message}` : ''}${wait}`;
+  }
   return String(error.message ?? error);
 }
 

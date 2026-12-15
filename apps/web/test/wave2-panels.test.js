@@ -25,7 +25,7 @@ test('buildAnalysisInput: visible window, cutoff = last visible bar, never later
   const series = new SyntheticFeedAdapter().getSeries({ symbol: 'فولاد', timeframe: '1D', limit: 300 }).bars;
   const visible = { from: series[150].time, to: series[249].time };
   const input = buildAnalysisInput({ symbol: 'فولاد', timeframe: '1D', bars: series, visible, indicators: [{ id: 'RSI', params: { period: 14 } }, { id: 'MACD', params: { fast: 12, slow: 26, signal: 9 } }] });
-  assert.equal(input.contract_version, 'radar.ai.chart-analysis/1.0.0');
+  assert.equal(input.contract_version, 'radar.ai.chart-analysis/1.1.0');
   assert.equal(input.primary.bars.length, 100);
   assert.equal(input.data_cutoff, series[249].time);
   assert.ok(input.primary.bars.every((b) => b.time <= input.data_cutoff));
@@ -69,6 +69,10 @@ test('evidenceTarget: bar, swing, indicator range and level geometry', () => {
   const t = evidenceTarget(lvl, { evidenceById: new Map([['s', sw], ['b', bar]]) });
   assert.deepEqual([t.kind, t.from, t.to, t.prices, t.fullWidth], ['level', 5, 7, [120], true]);
   assert.equal(evidenceTarget(null), null);
+  // contract 1.1 chart pattern: points + fitted lines
+  const pat = { id: 'pattern:1', points: [{ time: 10, price: 5 }, { time: 30, price: 7 }], lines: [{ t1: 10, p1: 5, t2: 40, p2: 8 }], invalidation_price: 9 };
+  const pt = evidenceTarget(pat);
+  assert.deepEqual([pt.kind, pt.from, pt.to, pt.prices, pt.lines.length, pt.points.length], ['pattern', 10, 40, [9], 1, 2]);
 });
 
 test('dock declares every wave-2 tab with a mount function', () => {

@@ -110,3 +110,9 @@ canvas.ai-evidence-layer { position: absolute; inset: 0 auto auto 0; pointer-eve
   .app.ai-open .workspace-body { grid-template-columns: 1fr; grid-template-rows: 1fr 45% 44px; grid-template-areas: "charts" "ai" "tools"; }
   .ai-dock { border-top: 1px solid var(--border); }
 }
+.ai-why { font-size: 10.5px; border: 1px solid var(--border); background: transparent; color: var(--accent-text); border-radius: 10px; padding: 0 6px; cursor: pointer; margin-inline-start: 4px; }
+.ai-why-chain { margin: 4px 0 2px; padding-inline-start: 8px; border-inline-start: 2px dotted var(--accent); }
+.ai-tag { font-size: 10px; border: 1px solid var(--warn); color: var(--warn); border-radius: 8px; padding: 0 5px; margin-inline-start: 4px; }
+.ai-pattern.bullish { border-inline-start: 2px solid var(--up); padding-inline-start: 6px; }
+.ai-pattern.bearish { border-inline-start: 2px solid var(--down); padding-inline-start: 6px; }
+.ai-confluence { font-size: 12px; }

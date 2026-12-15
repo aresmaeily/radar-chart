@@ -12,12 +12,20 @@
  */
 import { test, expect } from '@playwright/test';
 import { startChartApi } from './wave2-api.mjs';
+import { build } from '../build.mjs';
 
 let api;
 const WEB_PORT = Number(process.env.E2E_PORT ?? 4733);
 
+const DEAD_API = 'http://127.0.0.1:59997';
+
 test.beforeAll(async () => {
   api = await startChartApi({ webOrigin: `http://127.0.0.1:${WEB_PORT}` });
+  // The build's CSP allows connect-src to same origin + RADAR_CSP_CONNECT_SRC only. Rebuild
+  // the served dist so the page may reach this test's API (and the dead port used by the
+  // fallback test, so that test exercises a refused connection rather than a CSP block).
+  process.env.RADAR_CSP_CONNECT_SRC = `${api.base} ${DEAD_API}`;
+  await build({ quiet: true });
 });
 test.afterAll(async () => {
   await api?.stop();
@@ -180,10 +188,26 @@ test('AI brain: evidence-grounded analysis, evidence click highlights the chart,
   // LLM narration is refused honestly (403 LLM_PROVIDER_DISABLED).
   await page.click('#ai-narrate');
   await expect(page.locator('#ai-narrate-result .w2-refusal')).toHaveAttribute('data-code', 'LLM_PROVIDER_DISABLED');
+  await expect(page.locator('#ai-narrate-result .w2-refusal')).toHaveAttribute('data-v1-code', 'ENGINE_UNAVAILABLE');
   await expect(page.locator('#ai-narrate-result')).toContainText('LLM_PROVIDER_ENABLED=0');
 
+  // «چرا؟» — the server's evidence chain for an interpretation
+  const interp = await page.evaluate(() => window.radarWave2.controllers.ai.state.analysis.interpretations[0].id);
+  await page.locator(`#ai-interpretations li[data-claim-id="${interp}"] .ai-why`).click();
+  await expect(page.locator(`#ai-interpretations li[data-claim-id="${interp}"] .ai-why-chain li[data-chain-id="${interp}"]`)).toBeVisible();
+  await expect(page.locator(`#ai-interpretations li[data-claim-id="${interp}"] .ai-why-chain .ai-ev`).first()).toBeVisible();
+
+  // contract 1.1 chart pattern (when the brain found one): fitted lines drawn on the chart
+  const pattern = await page.evaluate(() => window.radarWave2.controllers.ai.state.analysis.patterns?.[0]?.id ?? null);
+  if (pattern) {
+    await page.locator(`#ai-patterns .ai-ev[data-ev-id="${pattern}"]`).click();
+    await page.waitForTimeout(150);
+    expect(await page.evaluate(() => window.radarWave2.highlighter.current.rect.segments)).toBeGreaterThan(0);
+    expect(await evidencePixels(page)).toBeGreaterThan(50);
+  }
+
   await page.screenshot({ path: 'test-results/wave2-ai-panel.png' });
-  expectOnlyAllowed(errors, { 403: 1 });
+  expectOnlyAllowed(errors, { 503: 1 });
 });
 
 test('AI analysis respects the replay cutoff (no look-ahead)', async ({ page }) => {
@@ -367,7 +391,9 @@ test('backtest panel: honest availability and a research backtest labelled SYNTH
   await page.click('#w2-tab-backtest');
   await expect(page.locator('#backtest-availability [data-surface="v1"]')).toHaveAttribute('data-available', 'false');
   await expect(page.locator('#backtest-availability [data-surface="v1"]')).toContainText('Owner-gated');
-  await expect(page.locator('#backtest-availability [data-surface="designer"]')).toContainText('not_connected');
+  const hook = await page.evaluate(async (base) => (await (await fetch(`${base}/v1/ai/research/hook`)).json()).hook, api.base);
+  await expect(page.locator('#backtest-availability [data-surface="designer"]')).toHaveAttribute('data-hook', String(hook.hook));
+  await expect(page.locator('#backtest-availability [data-surface="designer"]')).toHaveAttribute('data-available', String(hook.hook !== 'not_connected'));
   await expect(page.locator('#backtest-availability [data-surface="strategylab"]')).toHaveAttribute('data-available', 'true');
   await page.click('#backtest-run');
   await expect(page.locator('#backtest-trust')).toHaveAttribute('data-trust', 'SYNTHETIC_OR_PAPER', { timeout: 30_000 });
@@ -394,7 +420,7 @@ test('settings: switching the data source to the synthetic feed reloads charts a
 
 test('API down: chart falls back to the in-page synthetic feed, clearly labelled; AI refuses instead of inventing', async ({ page }) => {
   const errors = collect(page);
-  await openWithApi(page, { apiBase: 'http://127.0.0.1:59997' });
+  await openWithApi(page, { apiBase: DEAD_API });
   await expect(page.locator('#data-source-status')).toHaveAttribute('data-source', 'synthetic-fallback');
   await expect(page.locator('#data-source-status')).toContainText('API در دسترس نیست');
   const st = await page.evaluate(() => {
