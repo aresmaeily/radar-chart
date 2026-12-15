@@ -55,11 +55,20 @@ def test_the_stdlib_encoder_matches_orjson_defaults():
 
 
 def test_strategy_lab_json_export_works_through_the_shim():
+    """The upstream export path that called orjson.dumps now runs on the stdlib encoder."""
+    import importlib.util
+    import json
+
     from fastapi.testclient import TestClient
 
     from services.chart_api.app import create_app
 
+    spec = importlib.util.spec_from_file_location("_wf", REPO / "upstream/shekar-saham/backend/tests/test_walk_forward.py")
+    wf = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(wf)
     client = TestClient(create_app(include_routers=True))
-    spec = client.get("/openapi.json").json()
-    export_paths = [p for p in spec["paths"] if "export" in p and "strategylab" in p]
-    assert export_paths, "strategy-lab export routes are mounted"
+    r = client.post("/api/v10/strategylab/walkforward/export", json={**wf.WF_BASE, "format": "json"})
+    assert r.status_code == 200, r.text[:500]
+    assert r.headers["content-type"].startswith("application/json")
+    body = json.loads(r.content)
+    assert body and "NaN" not in r.text and "Infinity" not in r.text
