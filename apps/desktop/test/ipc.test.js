@@ -17,13 +17,14 @@ function setup() {
 }
 
 test('allowlist is small and explicit', () => {
-  assert.deepEqual(Object.keys(CHANNELS).sort(), ['app:get-info', 'shell:open-external', 'sidecar:get-connection', 'sidecar:get-status', 'sidecar:restart']);
+  assert.deepEqual(Object.keys(CHANNELS).sort(), ['app:get-info', 'detach:close', 'detach:displays', 'detach:list', 'detach:open', 'shell:open-external', 'sidecar:get-connection', 'sidecar:get-status', 'sidecar:restart']);
 });
 
 test('preload exposes exactly the allowlisted channels and nothing else', () => {
   const exposed = {};
   const invoked = [];
-  const fake = { contextBridge: { exposeInMainWorld: (k, v) => { exposed[k] = v; } }, ipcRenderer: { invoke: (...a) => { invoked.push(a); return Promise.resolve(); }, send: () => { throw new Error('send must not be used'); } } };
+  const listeners = [];
+  const fake = { contextBridge: { exposeInMainWorld: (k, v) => { exposed[k] = v; } }, ipcRenderer: { invoke: (...a) => { invoked.push(a); return Promise.resolve(); }, send: () => { throw new Error('send must not be used'); }, on: (ch, fn) => listeners.push([ch, fn]), removeListener: (ch, fn) => { const i = listeners.findIndex((l) => l[0] === ch && l[1] === fn); if (i >= 0) listeners.splice(i, 1); } } };
   const orig = Module._load;
   Module._load = function (req, ...rest) { return req === 'electron' ? fake : orig.call(this, req, ...rest); };
   try {
@@ -42,6 +43,32 @@ test('preload exposes exactly the allowlisted channels and nothing else', () => 
   const used = invoked.map((a) => a[0]);
   for (const ch of used) assert.ok(ch in CHANNELS, ch);
   assert.deepEqual(invoked.at(-1), ['shell:open-external', { url: 'https://x.test/' }]);
+  // D10 detached windows
+  api.detachChart({ chartId: 'chart-2' });
+  api.detachChart({ chartId: 'chart-3', displayId: 7 });
+  api.closeDetached({ chartId: 'chart-2' });
+  api.listDetached();
+  api.listDisplays();
+  assert.deepEqual(invoked.slice(-5), [['detach:open', { chartId: 'chart-2' }], ['detach:open', { chartId: 'chart-3', displayId: 7 }], ['detach:close', { chartId: 'chart-2' }], ['detach:list'], ['detach:displays']]);
+  for (const ch of invoked.map((a) => a[0])) assert.ok(ch in CHANNELS, ch);
+  // the push channel hands the page only the payload, never the IPC event
+  const got = [];
+  const off = api.onDetachEvent((p) => got.push(p));
+  assert.deepEqual(listeners.map((l) => l[0]), ['detach:event']);
+  listeners[0][1]({ sender: 'SECRET' }, { type: 'closed', chartId: 'chart-2' });
+  assert.deepEqual(got, [{ type: 'closed', chartId: 'chart-2' }]);
+  off();
+  assert.equal(listeners.length, 0);
+});
+
+test('detach channels validate chart ids and display ids', () => {
+  assert.deepEqual(validate(CHANNELS['detach:open'].arg, { chartId: 'chart-1' }), []);
+  assert.deepEqual(validate(CHANNELS['detach:open'].arg, { chartId: 'chart-1', displayId: 2 }), []);
+  assert.ok(validate(CHANNELS['detach:open'].arg, { chartId: '../x' }).length);
+  assert.ok(validate(CHANNELS['detach:open'].arg, { chartId: 'chart-1', displayId: -1 }).length);
+  assert.ok(validate(CHANNELS['detach:open'].arg, { chartId: 'chart-1', url: 'http://x' }).length);
+  assert.ok(validate(CHANNELS['detach:close'].arg, {}).length);
+  assert.ok(validate(CHANNELS['detach:list'].arg, { a: 1 }).length);
 });
 
 test('schema validator', () => {

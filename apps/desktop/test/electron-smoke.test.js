@@ -41,7 +41,7 @@ test('Electron renders the chart app under the secure shell', { skip, timeout: 1
   assert.equal(result.lang, 'fa');
   assert.equal(result.hasRequire, false, 'no Node in the page');
   assert.equal(result.hasProcess, false, 'no process in the page');
-  assert.deepEqual(result.desktopApi, ['getInfo', 'getSidecarConnection', 'getSidecarStatus', 'openExternal', 'platform', 'restartSidecar']);
+  assert.deepEqual(result.desktopApi, ['closeDetached', 'detachChart', 'getInfo', 'getSidecarConnection', 'getSidecarStatus', 'listDetached', 'listDisplays', 'onDetachEvent', 'openExternal', 'platform', 'restartSidecar']);
   assert.equal(result.desktopApiFrozen, true);
   assert.ok(result.canvases > 0, 'chart canvases exist');
   assert.ok(result.paintedSamples > 1000, `canvas has painted pixels (${result.paintedSamples})`);

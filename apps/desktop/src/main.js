@@ -11,6 +11,7 @@ const { PRIVILEGES, createAppProtocolHandler } = require('./protocol');
 const { registerIpc } = require('./ipc');
 const { Sidecar } = require('./sidecar');
 const windowState = require('./window-state');
+const { DetachedWindowManager } = require('./detached-windows');
 const { updatePolicy } = require('./updater');
 
 const TITLE = 'رادار چارت — RADAR CHART';
@@ -41,8 +42,11 @@ function buildMenuTemplate({ win, devtools, quit }) {
   ];
 }
 
-function createDesktopApp(electron, { env = process.env, appRoot = path.resolve(__dirname, '..'), log = (...a) => console.log('[radar-desktop]', ...a) } = {}) {
-  const { app, BrowserWindow, Menu, ipcMain, protocol, session, shell, screen } = electron;
+function createDesktopApp(electron, { env = process.env, appRoot = path.resolve(__dirname, '..'), log = (...a) => console.log('[radar-desktop]', ...a), screenProvider = null } = {}) {
+  const { app, BrowserWindow, Menu, ipcMain, protocol, session, shell } = electron;
+  // D10: the display source is injectable (integration tests simulate monitors
+  // being added/removed); production uses electron.screen.
+  const screen = screenProvider ?? electron.screen;
   const config = readConfig(env, { appRoot });
   const buildInfo = readBuildInfo(appRoot);
   const policy = updatePolicy({ requested: config.autoUpdateRequested, buildInfo });
@@ -50,6 +54,7 @@ function createDesktopApp(electron, { env = process.env, appRoot = path.resolve(
   let sidecar = null;
   let lastReload = 0;
   let quitting = false;
+  let detached = null; // D10 DetachedWindowManager (after ready)
 
   // Must run before `ready`.
   protocol.registerSchemesAsPrivileged([{ scheme: APP_SCHEME, privileges: { ...PRIVILEGES } }]);
@@ -102,6 +107,9 @@ function createDesktopApp(electron, { env = process.env, appRoot = path.resolve(
       if (env.RADAR_DESKTOP_SMOKE !== '1') win.show();
     });
     win.on('close', () => {
+      // D10: closing the main window ends the session; detached windows close
+      // with it and stay in the saved list so the next launch restores them.
+      if (detached) detached.beginShutdown();
       try {
         windowState.saveState(stateFile(), {
           bounds: win.isMaximized() || win.isFullScreen() ? win.getNormalBounds() : win.getBounds(),
@@ -112,7 +120,16 @@ function createDesktopApp(electron, { env = process.env, appRoot = path.resolve(
         log('window state not saved', err.message);
       }
     });
-    win.on('closed', () => { if (mainWindow === win) mainWindow = null; });
+    win.on('closed', () => {
+      if (mainWindow === win) mainWindow = null;
+      app.quit();
+    });
+    win.webContents.once('did-finish-load', () => {
+      if (detached && env.RADAR_DESKTOP_SMOKE !== '1') {
+        const restored = detached.restore();
+        if (restored.length) log('detached windows restored', JSON.stringify(restored.map((r) => ({ chartId: r.chartId, ok: r.ok, displayId: r.displayId, fallback: r.fallback }))));
+      }
+    });
     win.webContents.on('render-process-gone', (_e, details) => {
       log('renderer gone', details?.reason, details?.exitCode);
       const now = Date.now();
@@ -143,6 +160,10 @@ function createDesktopApp(electron, { env = process.env, appRoot = path.resolve(
     // The renderer gets the base URL only; the API key stays in the main process.
     'sidecar:get-connection': () => (sidecar && sidecar.connection() ? { baseUrl: '', proxied: true } : null),
     'sidecar:restart': () => (sidecar ? sidecar.restart() : { state: 'disabled' }),
+    'detach:open': ({ chartId, displayId }) => (detached ? detached.open(chartId, { displayId }) : { ok: false, reason: 'not-ready' }),
+    'detach:close': ({ chartId }) => (detached ? detached.close(chartId, 'reattach') : { ok: false, reason: 'not-ready' }),
+    'detach:list': () => (detached ? detached.list() : []),
+    'detach:displays': () => (detached ? detached.listDisplays() : []),
     'shell:open-external': async ({ url }) => {
       if (!isSafeExternal(url)) return false;
       await shell.openExternal(url);
@@ -151,6 +172,7 @@ function createDesktopApp(electron, { env = process.env, appRoot = path.resolve(
   };
 
   app.on('before-quit', (event) => {
+    if (detached) detached.beginShutdown();
     if (quitting || !sidecar) return;
     const s = sidecar.status().state;
     if (s === 'stopped' || s === 'degraded') return;
@@ -169,13 +191,26 @@ function createDesktopApp(electron, { env = process.env, appRoot = path.resolve(
     const handler = createAppProtocolHandler({ webRoot: config.webRoot, proxy: () => (sidecar ? sidecar.connection() : null) });
     protocol.handle(APP_SCHEME, handler);
     registerIpc(ipcMain, ipcHandlers, { log });
+    detached = new DetachedWindowManager({
+      BrowserWindow,
+      screen,
+      stateFile: path.join(app.getPath('userData'), 'detached-windows.json'),
+      startUrl: START_URL,
+      webPreferences: secureWebPreferences(path.join(__dirname, 'preload.js')),
+      title: TITLE,
+      log,
+      show: env.RADAR_DESKTOP_SMOKE !== '1',
+      notify: (event) => {
+        if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('detach:event', event);
+      },
+    });
     Menu.setApplicationMenu(Menu.buildFromTemplate(buildMenuTemplate({ win: () => mainWindow, devtools: config.devtools, quit: () => app.quit() })));
     const win = createWindow();
     if (env.RADAR_DESKTOP_SMOKE === '1') require('./smoke').runSmoke({ app, win, log });
     return { csp: handler.csp };
   });
 
-  return { config, singleInstance: true, ready, ipcHandlers, policy, get window() { return mainWindow; }, get sidecar() { return sidecar; } };
+  return { config, singleInstance: true, ready, ipcHandlers, policy, get window() { return mainWindow; }, get sidecar() { return sidecar; }, get detached() { return detached; } };
 }
 
 module.exports = { createDesktopApp, buildMenuTemplate, TITLE };
