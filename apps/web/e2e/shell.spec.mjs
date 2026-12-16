@@ -173,3 +173,31 @@ test('data window, watchlist and screenshot work from the real UI', async ({ pag
   await expect(page.locator('#undo-button')).toBeDisabled();
   expectNoErrors(errors);
 });
+
+// DEF-W4-001 regression: when the host's fallback fonts render the Persian
+// labels wider, the desktop toolbar must still fit — no horizontal overflow,
+// no control pushed past the viewport edge (the workspace-reset button ended
+// up at x = -25 under the page corner), no icon button squeezed below 32 px.
+for (const width of [1440, 1366]) {
+  test(`desktop toolbar fits at ${width}px: every control on screen, nothing squeezed`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    const { errors } = await openApp(page);
+    const r = await page.evaluate(() => {
+      const bar = document.querySelector('.topbar');
+      const vw = document.documentElement.clientWidth;
+      const controls = [...bar.querySelectorAll('button, input:not([type="file"]), select:not(.sr-only), label.file-button')]
+        .filter((el) => el.getClientRects().length && getComputedStyle(el).visibility !== 'hidden' && !el.closest('.popup') && !el.classList.contains('sr-only'))
+        .map((el) => { const b = el.getBoundingClientRect(); return { id: el.id || el.className, left: b.left, right: b.right, width: b.width, iconOnly: el.classList.contains('icon-only') }; })
+        .filter((c) => c.width > 0);
+      return { vw, scrollWidth: bar.scrollWidth, clientWidth: bar.clientWidth, controls };
+    });
+    expect(r.scrollWidth, 'toolbar overflows horizontally').toBeLessThanOrEqual(r.clientWidth);
+    expect(r.controls.map((c) => c.id)).toContain('reset-button');
+    for (const c of r.controls) {
+      expect(c.left, `${c.id} starts off-screen`).toBeGreaterThanOrEqual(0);
+      expect(c.right, `${c.id} ends off-screen`).toBeLessThanOrEqual(r.vw);
+      if (c.iconOnly) expect(c.width, `${c.id} squeezed`).toBeGreaterThanOrEqual(31.5);
+    }
+    expectNoErrors(errors);
+  });
+}
