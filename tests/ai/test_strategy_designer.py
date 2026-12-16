@@ -174,9 +174,10 @@ def test_api_designer_flow(tmp_path, monkeypatch):
     assert c.post(f"/v1/ai/strategy/candidates/{cid}/review").json()["state"] == "awaiting_human_review"
     d = c.post(f"/v1/ai/strategy/candidates/{cid}/decision", json={"decision": "approve", "actor": "bot",
                                                                   "actor_kind": "machine", "rationale": "x"})
-    assert d.status_code == 403
+    assert d.status_code == 409 and d.json()["error"]["code"] == "LIFECYCLE_REFUSED"
     v = c.post("/v1/ai/strategy/validate", json={"source": "ENTRY close > sma(close, 20)\n"})
     assert v.json()["ok"] is True
-    assert c.get("/v1/ai/strategy/candidates/cand-nope").status_code == 404
+    nf = c.get("/v1/ai/strategy/candidates/cand-nope")
+    assert nf.status_code == 404 and nf.json()["error"]["code"] == "NOT_FOUND"
     q = c.post("/v1/ai/strategy/design", json={"text": "MACD cross"})
     assert q.json()["state"] == "needs_clarification"

@@ -1,0 +1,25 @@
+# pip-audit wave 2 (Agent 8), 2026-12-15, pip-audit 2.10.1
+
+## 1. product requirements.txt (orjson removed): pip-audit -r requirements.txt --no-deps --disable-pip
+WARNING:pip_audit._cli:--no-deps is supported, but users are encouraged to fully hash their pinned dependencies
+WARNING:pip_audit._cli:Consider using a tool like `pip-compile`: https://pip-tools.readthedocs.io/en/latest/#using-hashes
+No known vulnerabilities found
+exit=0
+
+## 2. installed set of the shared venv minus orjson (docs/security/evidence/pip-freeze-wave2.txt, 42 pkgs): pip-audit -r pip-freeze-wave2.txt --no-deps --disable-pip
+No known vulnerabilities found
+exit=0
+
+## 3. for comparison, the verbatim upstream pins (unchanged, still orjson==3.11.9; exact-pinned lines only, since pytest>=9.0.3 is unpinned): pip-audit -r <pinned lines> --no-deps --disable-pip
+Found 3 known vulnerabilities in 1 package
+Name   Version ID              Fix Versions
+------ ------- --------------- ------------
+orjson 3.11.9  PYSEC-2026-4405
+orjson 3.11.9  PYSEC-2026-4403
+orjson 3.11.9  PYSEC-2026-4406
+
+## 4. orjson fix availability: pip index versions orjson
+orjson (3.13.0)
+Latest 3.13.0; upstream SEC-01 note (shekar-saham 3808ef8) records 3.13.0 as still affected; pip-audit lists no fix version.
+
+Note: the shared .venv (read-only for agents) still has orjson 3.11.9 installed; the chart service never imports it (services/chart_api/json_export.install_orjson_shim binds the stdlib encoder first; tests/security/test_sec006_orjson.py asserts sys.modules["orjson"] is the shim).

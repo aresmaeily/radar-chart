@@ -327,6 +327,12 @@ class BacktestHookRequest:
     dsl_version: str
     timeframe: str | None
     risk: dict[str, float]
+    # Added in wave 2 (defaults keep wave-1 callers valid). Real-data runs stay refused by the
+    # governor (AI2_ENABLED=0), so a hook only ever sees data_mode="synthetic".
+    data_mode: str = "synthetic"
+    oos_fraction: float = 0.3
+    seed: int = 42
+    run_id: str | None = None
 
 
 @dataclass(frozen=True)
@@ -402,6 +408,21 @@ class DesignerService:
         if blocking:
             return base | {"state": "needs_clarification", "hypothesis": None, "rsl": None}
         h = {"entry": parsed["entry"], "exit": parsed["exit"], "risk": parsed["risk"], "timeframe": parsed["timeframe"]}
+        return self._materialize(h, base, actor)
+
+    def design_structured(self, h: dict[str, Any], *, actor: str = "ai-brain", parent_id: str | None = None,
+                          rationale: str = "") -> dict[str, Any]:
+        """Materialize a structured hypothesis (e.g. a research-loop variant) through the same
+        RSL emission → upstream validation → sandbox path as a natural-language request."""
+        self.governor.require("design_strategy_candidate", actor=actor)
+        h = {"entry": [dict(c) for c in h["entry"]], "exit": [dict(c) for c in h.get("exit", [])],
+             "risk": dict(h.get("risk", {})), "timeframe": h.get("timeframe")}
+        base = {"grammar_version": STRATEGY_GRAMMAR_VERSION, "request": f"variant of {parent_id}: {rationale}",
+                "normalized": "", "clarifications": [], "assumptions": [], "advisory_only": True,
+                "parent_id": parent_id}
+        return self._materialize(h, base, actor)
+
+    def _materialize(self, h: dict[str, Any], base: dict[str, Any], actor: str) -> dict[str, Any]:
         s_en, s_fa = describe(h)
         hypothesis = h | {
             "statement_en": s_en, "statement_fa": s_fa,
@@ -438,13 +459,20 @@ class DesignerService:
             raise GovernanceRefusal("UNKNOWN_CANDIDATE", cid)
         return self.candidates[cid]
 
-    def request_backtest(self, cid: str, *, actor: str = "chart-ui") -> dict[str, Any]:
+    def request_backtest(self, cid: str, *, actor: str = "chart-ui", run_id: str | None = None,
+                         seed: int = 42) -> dict[str, Any]:
+        from services.ai_brain.backtest_hooks import normalize_result
+
         cand = self.get(cid)
         self._move(cand, "backtest_requested", actor)
-        res = self.hook.submit(BacktestHookRequest(cid, cand["rsl"], cand["validation"]["source_digest"],
-                                                   cand["validation"]["dsl_version"], cand["hypothesis"]["timeframe"],
-                                                   dict(cand["hypothesis"]["risk"])))
-        cand["backtest"] = res.__dict__
+        req = BacktestHookRequest(cid, cand["rsl"], cand["validation"]["source_digest"],
+                                  cand["validation"]["dsl_version"], cand["hypothesis"]["timeframe"],
+                                  dict(cand["hypothesis"]["risk"]), run_id=run_id, seed=seed)
+        try:
+            res = normalize_result(self.hook.submit(req))
+        except Exception as exc:  # a failing hook is isolated: the candidate returns to `candidate`
+            res = BacktestHookResult("failed", message=f"hook error: {type(exc).__name__}: {exc}"[:300])
+        cand["backtest"] = dict(res.__dict__)
         if res.status == "completed" and res.envelope_id:
             self._move(cand, "backtest_attached", "backtest-hook", f"envelope {res.envelope_id}")
         elif res.status in ("not_connected", "failed"):

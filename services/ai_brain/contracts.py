@@ -48,6 +48,11 @@ class Bar(_Frozen):
     low: float
     close: float
     volume: float | None = 0.0
+    # Optional Iran-market fields, exactly as /v1/bars emits them (all observed inputs).
+    tradingDay: str | None = Field(default=None, max_length=10)
+    reference: float | None = None
+    upperLimit: float | None = None
+    lowerLimit: float | None = None
 
     @model_validator(mode="after")
     def _ohlc(self) -> "Bar":
@@ -58,6 +63,11 @@ class Bar(_Frozen):
             raise ValueError(f"bar {self.time}: high/low do not bracket open/close")
         if self.volume is not None and (not math.isfinite(self.volume) or self.volume < 0):
             raise ValueError(f"bar {self.time}: volume must be finite and >= 0")
+        for v in (self.reference, self.upperLimit, self.lowerLimit):
+            if v is not None and (not math.isfinite(v) or v <= 0):
+                raise ValueError(f"bar {self.time}: reference/limits must be finite and > 0")
+        if self.upperLimit is not None and self.lowerLimit is not None and self.upperLimit < self.lowerLimit:
+            raise ValueError(f"bar {self.time}: upperLimit < lowerLimit")
         return self
 
 
@@ -106,6 +116,24 @@ class IndicatorInput(_Frozen):
     values: list[IndicatorPoint] = Field(default_factory=list, max_length=20_000)
 
 
+class MarketContext(_Frozen):
+    """Optional market facts the caller knows (normally from /v1/instruments)."""
+
+    market: Literal["IR_TSE", "IR_IFB", "FOREX", "US_INDEX", "OTHER"] = "OTHER"
+    calendar_id: str | None = Field(default=None, max_length=40)
+    price_limit_pct: float | None = Field(default=None, gt=0, le=50,
+                                          description="Daily price band (دامنه نوسان) as a percent, e.g. 3 for ±3%")
+    tick_size: float | None = Field(default=None, gt=0)
+
+
+class RiskIllustration(_Frozen):
+    """Educational position-sizing illustration parameters (never advice)."""
+
+    capital: float = Field(default=100_000_000.0, gt=0)
+    risk_pct: float = Field(default=1.0, gt=0, le=5)
+    atr_multiple: float = Field(default=2.0, gt=0, le=6)
+
+
 class AnalysisInput(_Frozen):
     contract_version: str = CONTRACT_VERSION
     symbol: str = Field(min_length=1, max_length=40)
@@ -119,6 +147,8 @@ class AnalysisInput(_Frozen):
         "Defaults to the last primary bar; later bars are dropped and counted.",
     )
     question: str = Field(default="", max_length=500)
+    market_context: MarketContext | None = None
+    risk_illustration: RiskIllustration = Field(default_factory=RiskIllustration)
 
     @field_validator("contract_version")
     @classmethod
@@ -130,7 +160,8 @@ class AnalysisInput(_Frozen):
 
 class Evidence(_Frozen):
     id: str
-    kind: Literal["bar", "swing", "indicator", "volume_profile", "derived", "input_indicator", "data_gap"]
+    kind: Literal["bar", "swing", "indicator", "volume_profile", "derived", "input_indicator", "data_gap",
+                  "pattern", "candle", "divergence", "confluence", "market_context", "calendar", "risk"]
     timeframe: str
     method: str
     times: list[int] = Field(min_length=1)
@@ -147,6 +178,8 @@ class Claim(_Frozen):
     evidence_ids: list[str] = Field(min_length=1)
     cutoff: int
     confidence: float | None = None
+    provisional: bool = False  # heuristic whose rule is not yet validated (e.g. queue risk)
+    educational: bool = False  # illustration, never advice (e.g. position sizing)
 
     @model_validator(mode="after")
     def _confidence_scope(self) -> "Claim":
@@ -176,6 +209,45 @@ class Scenario(_Frozen):
     invalidation_en: str
     invalidation_fa: str
     invalidation_level_id: str
+    evidence_ids: list[str] = Field(min_length=1)
+    confidence: float = Field(ge=0.0, le=MAX_CONFIDENCE)
+
+
+PatternKind = Literal[
+    "double_top", "double_bottom", "head_and_shoulders", "inverse_head_and_shoulders",
+    "ascending_triangle", "descending_triangle", "symmetrical_triangle", "rising_wedge", "falling_wedge",
+    "ascending_channel", "descending_channel", "horizontal_channel", "bull_flag", "bear_flag",
+]
+
+
+class PatternPoint(_Frozen):
+    role: str
+    time: int
+    price: float
+
+
+class PatternLine(_Frozen):
+    role: str
+    t1: int
+    p1: float
+    t2: int
+    p2: float
+
+
+class PatternFinding(_Frozen):
+    """A chart pattern with its geometry. Every point/line price must be a value
+    of the evidence it cites (checked by AnalysisOutput), so the UI can draw it
+    and the user can audit it."""
+
+    id: str
+    kind: PatternKind
+    family: Literal["reversal", "continuation", "bilateral"]
+    bias: Literal["bullish", "bearish", "neutral"]
+    status: Literal["forming", "confirmed"]
+    claim_id: str
+    points: list[PatternPoint] = Field(min_length=2)
+    lines: list[PatternLine] = Field(default_factory=list)
+    invalidation_price: float | None = None
     evidence_ids: list[str] = Field(min_length=1)
     confidence: float = Field(ge=0.0, le=MAX_CONFIDENCE)
 
@@ -229,6 +301,10 @@ class AnalysisOutput(_Frozen):
     conflicts: list[Conflict]
     uncertainty: list[Uncertainty]
     regime: dict[str, Any]
+    patterns: list[PatternFinding] = Field(default_factory=list)
+    confluence: dict[str, Any] = Field(default_factory=dict)
+    market_context: dict[str, Any] = Field(default_factory=dict)
+    risk: dict[str, Any] = Field(default_factory=dict)
     narrative: Narrative
     output_digest: str = ""
 
@@ -278,6 +354,29 @@ class AnalysisOutput(_Frozen):
                 raise ValueError(f"conflict {k.id} references unknown claims")
         for u in self.uncertainty:
             _resolve(u.code, u.evidence_ids)
+        interp_ids = {c.id for c in self.interpretations}
+        tol = lambda x: 1e-9 * max(1.0, abs(x))  # noqa: E731
+        for p in self.patterns:
+            _resolve(p.id, p.evidence_ids)
+            if p.claim_id not in interp_ids:
+                raise ValueError(f"pattern {p.id} is not backed by an interpretation claim")
+            cited = [v for i in p.evidence_ids for v in ev[i].values.values()]
+
+            def _present(x: float, what: str) -> None:
+                if not any(abs(v - x) <= tol(x) for v in cited):
+                    raise ValueError(f"pattern {p.id} {what} {x} is not present in its evidence (invented geometry)")
+
+            for pt in p.points:
+                if pt.time > self.data_cutoff:
+                    raise ValueError(f"pattern {p.id} point after cutoff (look-ahead)")
+                _present(pt.price, f"point {pt.role}")
+            for ln in p.lines:
+                if max(ln.t1, ln.t2) > self.data_cutoff:
+                    raise ValueError(f"pattern {p.id} line after cutoff (look-ahead)")
+                _present(ln.p1, f"line {ln.role} p1")
+                _present(ln.p2, f"line {ln.role} p2")
+            if p.invalidation_price is not None:
+                _present(p.invalidation_price, "invalidation")
         refs = claim_ids | {s.id for s in self.scenarios} | {k.id for k in self.conflicts} | {
             u.code for u in self.uncertainty
         } | {"header"}

@@ -12,6 +12,7 @@ rewritten here; this module only wires transport, governance and health.
 from __future__ import annotations
 
 import os
+import re
 import sys
 import time
 import uuid
@@ -22,7 +23,17 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
+from .data_dir import ensure_runtime_data_dir
 from .governance import Gates, assert_safe
+from .json_export import install_orjson_shim
+
+# SEC-009: runtime files (sqlite, market cache) go to the chart data dir
+# (CHART_DATA_DIR > RADAR_DATA_DIR > <repo>/var), never into the checksummed
+# upstream snapshot. Must happen before any upstream ``app.*`` import.
+ensure_runtime_data_dir()
+# SEC-006: the verbatim upstream strategy_lab does ``import orjson`` (unfixed
+# advisories); bind the stdlib encoder upstream itself moved to (3808ef8).
+install_orjson_shim()
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 UPSTREAM_BACKEND = REPO_ROOT / "upstream" / "shekar-saham" / "backend"
@@ -63,15 +74,26 @@ FORBIDDEN_MODULES = (
 )
 
 
+def _cors_origins() -> list[str]:
+    """Strict allowlist: explicit http(s) origins only; a wildcard is a startup error."""
+    origins = [o.strip() for o in os.getenv("CHART_CORS_ORIGINS", "http://localhost:5173").split(",") if o.strip()]
+    for origin in origins:
+        if "*" in origin or not re.fullmatch(r"https?://[A-Za-z0-9.\-\[\]:]+", origin):
+            raise RuntimeError(f"CORS origin {origin!r} is not an explicit http(s) origin; wildcards are refused")
+    return origins
+
+
 def create_app(include_routers: bool = True) -> FastAPI:
     _ensure_upstream_importable()
     gates = assert_safe(Gates.from_env())
+    cors_origins = _cors_origins()
+    docs_enabled = os.getenv("CHART_API_DOCS", "0").strip().lower() in {"1", "true", "yes", "on"}  # SEC-010: opt-in
 
     app = FastAPI(
         title="RADAR CHART API",
         version="1.0.0",
         description="Independent chart API — migrated engines, synthetic/paper data only",
-        docs_url="/docs",
+        docs_url="/docs" if docs_enabled else None,
         redoc_url=None,
         openapi_url="/openapi.json",
     )
@@ -79,7 +101,7 @@ def create_app(include_routers: bool = True) -> FastAPI:
 
     app.add_middleware(
         CORSMiddleware,
-        allow_origins=[o for o in os.getenv("CHART_CORS_ORIGINS", "http://localhost:5173").split(",") if o],
+        allow_origins=cors_origins,
         allow_credentials=False,
         allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
         allow_headers=["X-Request-ID", "Content-Type", "X-API-Key", "X-API-Version"],
@@ -184,6 +206,19 @@ def create_app(include_routers: bool = True) -> FastAPI:
         for module_name, attr in CHART_ROUTERS:
             module = importlib.import_module(module_name)
             app.include_router(getattr(module, attr))
+
+    # Agent 8 security middleware (pure ASGI). Added last = outermost.
+    from .security_middleware import (
+        BodyLimitMiddleware,
+        OpsGuardMiddleware,
+        RateLimitMiddleware,
+        SecurityHeadersMiddleware,
+    )
+
+    app.add_middleware(OpsGuardMiddleware)
+    app.add_middleware(BodyLimitMiddleware)
+    app.add_middleware(RateLimitMiddleware)
+    app.add_middleware(SecurityHeadersMiddleware)
 
     return app
 
