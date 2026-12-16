@@ -97,3 +97,36 @@ export const RENDER_MIN_NONBG = 2000;
 export const RENDER_MIN_COLORS = 4;
 /** Saturated pixels required to say a price series (not just axes) is drawn. */
 export const SERIES_MIN_CHROMA = 150;
+
+// ---- Wave 3 navigation helpers (UI redesign by Agent 3a, wave 2) ----------------
+// The controls the wave-1 specs drive still exist with the same ids, but several
+// moved behind a menu, a side-panel tab or a toolbar toggle. These helpers only
+// make a control reachable; they assert nothing about the product.
+
+/** Layout buttons live in the #layout-button popup menu. */
+export async function chooseLayout(page, layout) {
+  if (!(await page.locator(`#layout-${layout}`).isVisible())) await page.click('#layout-button');
+  await page.click(`#layout-${layout}`);
+  if (await page.locator('#layout-menu').isVisible()) await page.keyboard.press('Escape');
+}
+
+/** The per-chart indicator select/add/chips panel lives in the side panel's "tools" tab. */
+export async function openToolsTab(page) {
+  if (!(await page.locator('#indicator-add').isVisible())) await page.click('#tab-tools');
+}
+
+/** Replay controls appear after the toolbar's replay toggle. */
+export async function openReplayBar(page) {
+  if (!(await page.locator('#replay-start').isVisible())) await page.click('#replay-button');
+}
+
+/**
+ * Drawings in the persisted workspace document. Wave 2 moved drawings from
+ * charts[].drawings to a per-symbol library (drawingsBySymbol); read both.
+ */
+export function persistedDrawings(doc) {
+  return [
+    ...(doc.charts ?? []).flatMap((c) => c.drawings ?? []),
+    ...Object.values(doc.drawingsBySymbol ?? {}).flat(),
+  ];
+}

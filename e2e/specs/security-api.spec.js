@@ -1,8 +1,25 @@
 // Independent security checks against a real chart_api process (Agent 6).
 // Each failing test is a confirmed finding in docs/security/THREAT_MODEL.md.
-// The server runs with its default configuration (no API_KEY), which is the
-// configuration `uvicorn services.chart_api.app:app` ships with.
+// Wave 3: the server runs with the wave-2 auth model (X-API-Key principals via
+// CHART_API_PRINCIPALS_FILE, see specs/auth.js). Only the SETUP of SEC-001/002
+// changed (creating a strategy and obtaining a server-issued validation report now
+// need the author's key); every assertion is the wave-1 assertion, unchanged.
 import { test, expect } from '@playwright/test';
+import { asRole, RSL_OK } from './auth.js';
+
+/** Setup: the legitimate author creates the strategy (create needs the author role since SEC-001). */
+async function createAsAuthor(request, id) {
+  const r = await request.post('/api/v10/chart/lifecycle', { data: { strategy_id: id, author: 'qa-author' }, headers: asRole('author') });
+  expect(r.status(), `setup: author creates ${id}: ${await r.text()}`).toBe(201);
+}
+
+/** Setup: VALIDATED with a server-issued validation report (SEC-002 remainder). */
+async function validateAsAuthor(request, id) {
+  const rep = await request.post(`/api/v10/chart/lifecycle/${id}/validation-report`, { data: { source: RSL_OK }, headers: asRole('author') });
+  expect(rep.status(), `setup: validation report: ${await rep.text()}`).toBe(201);
+  const t = await request.post(`/api/v10/chart/lifecycle/${id}/transition`, { data: { target: 'VALIDATED', actor: 'qa-author', evidence: { validation_report: { id: (await rep.json()).id } } }, headers: asRole('author') });
+  expect(t.status(), `setup: VALIDATED: ${await t.text()}`).toBe(200);
+}
 
 const bars = (n) => Array.from({ length: n }, (_, i) => ({ time: 1700000000 + i * 60, open: 1, high: 2, low: 0.5, close: 1.5, volume: 1 }));
 const req = { strategy_id: 'sec-env', strategy_source: 'x', symbol: 'TEST', timeframe: '1m', seed: 1 };
@@ -19,7 +36,7 @@ const forgedIdentities = { ...fullEvidence, review: { reviewer: 'alice-claimed',
 
 test('SEC-001 anonymous caller cannot move a strategy to APPROVED', async ({ request }) => {
   const id = `sec001-${Date.now()}`;
-  await request.post('/api/v10/chart/lifecycle', { data: { strategy_id: id, author: 'mallory' } });
+  await createAsAuthor(request, id);
   let last;
   for (const target of ['VALIDATED', 'BACKTESTED', 'REVIEWED', 'APPROVED']) {
     last = await request.post(`/api/v10/chart/lifecycle/${id}/transition`, { data: { target, actor: 'mallory', evidence: forgedIdentities } });
@@ -31,11 +48,11 @@ test('SEC-001 anonymous caller cannot move a strategy to APPROVED', async ({ req
 
 test('SEC-002 forged evidence ids (never-issued backtest envelope) are rejected', async ({ request }) => {
   const id = `sec002-${Date.now()}`;
-  await request.post('/api/v10/chart/lifecycle', { data: { strategy_id: id, author: 'mallory' } });
-  for (const target of ['VALIDATED', 'BACKTESTED']) {
-    await request.post(`/api/v10/chart/lifecycle/${id}/transition`, { data: { target, actor: 'mallory', evidence: fullEvidence } });
-  }
-  const r = await request.post(`/api/v10/chart/lifecycle/${id}/transition`, { data: { target: 'BACKTESTED', actor: 'mallory', evidence: fullEvidence } });
+  await createAsAuthor(request, id);
+  await validateAsAuthor(request, id);
+  // The attacker now holds a VALID author key: authentication alone must not make a forged id evidence.
+  await request.post(`/api/v10/chart/lifecycle/${id}/transition`, { data: { target: 'BACKTESTED', actor: 'qa-author', evidence: fullEvidence }, headers: asRole('author') });
+  const r = await request.post(`/api/v10/chart/lifecycle/${id}/transition`, { data: { target: 'BACKTESTED', actor: 'qa-author', evidence: fullEvidence }, headers: asRole('author') });
   const s = await (await request.get(`/api/v10/chart/lifecycle/${id}`)).json();
   expect(s.state ?? s.strategy?.state, `backtest_envelope_id "forged-envelope" was never issued (last status ${r.status()})`).toBe('VALIDATED');
 });
