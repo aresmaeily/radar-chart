@@ -159,3 +159,12 @@ test('parseDetachedState drops malformed entries', () => {
   ] });
   assert.deepEqual(r.map((w) => w.chartId), ['ok-1']);
 });
+
+test('the D10 integration probe can never run in a packaged app', () => {
+  const probe = require('../src/d10-probe');
+  assert.equal(probe.enabled({ isPackaged: true }, { RADAR_DESKTOP_D10_PROBE: 'lifecycle' }), false);
+  assert.equal(probe.enabled({ isPackaged: false }, {}), false);
+  assert.equal(probe.enabled({ isPackaged: false }, { RADAR_DESKTOP_D10_PROBE: 'lifecycle' }), true);
+  const s = probe.probeScreen({ RADAR_DESKTOP_D10_DISPLAYS: 'garbage' });
+  assert.deepEqual(s.getAllDisplays().map((d) => d.id), [1], 'bad JSON → one default display');
+});

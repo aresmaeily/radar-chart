@@ -207,6 +207,8 @@ function createDesktopApp(electron, { env = process.env, appRoot = path.resolve(
     Menu.setApplicationMenu(Menu.buildFromTemplate(buildMenuTemplate({ win: () => mainWindow, devtools: config.devtools, quit: () => app.quit() })));
     const win = createWindow();
     if (env.RADAR_DESKTOP_SMOKE === '1') require('./smoke').runSmoke({ app, win, log });
+    const d10Probe = require('./d10-probe');
+    if (d10Probe.enabled(app, env)) d10Probe.runProbe({ app, BrowserWindow, getMain: () => mainWindow, getDetached: () => detached, screen, env, log });
     return { csp: handler.csp };
   });
 
