@@ -3088,12 +3088,122 @@
         "title": "Scenario",
         "type": "object"
       },
+      "ScreenColumn": {
+        "description": "D16 custom column. Bounds here are only hard payload caps; the Persian validation\n(catalog, arity, period range, name collisions, type, limits) is services.quant.screener.compile_columns.",
+        "properties": {
+          "decimals": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": 2,
+            "description": "0–6 fixed decimals for number/percent",
+            "title": "Decimals"
+          },
+          "expr": {
+            "description": "column expression, e.g. RSI(14), SMA(50)/close, change_pct(5), close > sma(20)",
+            "maxLength": 1000,
+            "title": "Expr",
+            "type": "string"
+          },
+          "label": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Label"
+          },
+          "name": {
+            "description": "a-z0-9_ identifier, 2–24 chars, referenced by the filter and sort_by",
+            "maxLength": 64,
+            "title": "Name",
+            "type": "string"
+          },
+          "sort": {
+            "anyOf": [
+              {
+                "maxLength": 8,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "asc | desc — default sort when sort_by is not given (one column at most)",
+            "title": "Sort"
+          },
+          "type": {
+            "default": "number",
+            "description": "number | percent | bool | text",
+            "maxLength": 16,
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "expr"
+        ],
+        "title": "ScreenColumn",
+        "type": "object"
+      },
+      "ScreenColumnsRequest": {
+        "properties": {
+          "columns": {
+            "items": {
+              "$ref": "#/components/schemas/ScreenColumn"
+            },
+            "maxItems": 50,
+            "title": "Columns",
+            "type": "array"
+          },
+          "expression": {
+            "anyOf": [
+              {
+                "maxLength": 1000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expression"
+          }
+        },
+        "title": "ScreenColumnsRequest",
+        "type": "object"
+      },
       "ScreenRequest": {
         "properties": {
           "as_of": {
             "format": "date",
             "title": "As Of",
             "type": "string"
+          },
+          "columns": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/ScreenColumn"
+                },
+                "maxItems": 50,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "D16 custom columns (see /v1/screener/fields → columns)",
+            "title": "Columns"
           },
           "descending": {
             "default": true,
@@ -11021,6 +11131,121 @@
           }
         },
         "summary": "Screener",
+        "tags": [
+          "chart-api-v1",
+          "quant-v1-signals"
+        ]
+      }
+    },
+    "/v1/screener/columns/validate": {
+      "post": {
+        "description": "Validate custom columns (and, optionally, a filter that names them) without screening.",
+        "operationId": "screener_columns_validate_v1_screener_columns_validate_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ScreenColumnsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Screener Columns Validate V1 Screener Columns Validate Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RefusalEnvelope"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RefusalEnvelope"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RefusalEnvelope"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RefusalEnvelope"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RefusalEnvelope"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RefusalEnvelope"
+                }
+              }
+            },
+            "description": "Request Entity Too Large"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RefusalEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RefusalEnvelope"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Screener Columns Validate",
         "tags": [
           "chart-api-v1",
           "quant-v1-signals"

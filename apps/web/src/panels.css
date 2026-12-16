@@ -116,3 +116,9 @@ canvas.ai-evidence-layer { position: absolute; inset: 0 auto auto 0; pointer-eve
 .ai-pattern.bullish { border-inline-start: 2px solid var(--up); padding-inline-start: 6px; }
 .ai-pattern.bearish { border-inline-start: 2px solid var(--down); padding-inline-start: 6px; }
 .ai-confluence { font-size: 12px; }
+
+/* D16 screener custom columns */
+.screener-cell.null { color: var(--muted, #888); }
+#screener-columns li[data-invalid="true"] { outline: 1px solid var(--down, #e5534b); }
+.screener-col-head { cursor: pointer; }
+#screener-col-error:empty { display: none; }

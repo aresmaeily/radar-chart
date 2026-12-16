@@ -2196,6 +2196,34 @@ export function mountApp({
   api.wave2Errors = [];
   api.subscribe = (fn) => { wave2Listeners.add(fn); return () => wave2Listeners.delete(fn); };
   api.visibleBars = (chartId) => { const model = chartById(state, chartId); return model ? barsForRender(model) : []; };
+  // D16: the screener config (custom columns, filter, sort) rides in the workspace document
+  // under `screener`, so localStorage persistence and D13 export/import carry it. The panel
+  // registers a {get, set} provider; until it mounts, the hydrated section is held as-is.
+  let screenerSection = null;
+  let screenerProvider = null;
+  const wave2BuildWorkspace = buildWorkspace;
+  buildWorkspace = function buildWorkspaceWithScreener() { // eslint-disable-line no-func-assign
+    const ws = wave2BuildWorkspace();
+    const cfg = screenerProvider ? screenerProvider.get() : screenerSection;
+    if (cfg) ws.screener = cfg;
+    return ws;
+  };
+  const wave2ApplyWorkspace = applyWorkspace;
+  applyWorkspace = function applyWorkspaceWithScreener(saved) { // eslint-disable-line no-func-assign
+    wave2ApplyWorkspace(saved);
+    if (saved?.screener) {
+      screenerSection = saved.screener;
+      if (screenerProvider) api.lastScreenerApply = screenerProvider.set(saved.screener);
+    }
+  };
+  api.getScreenerConfig = () => (screenerProvider ? screenerProvider.get() : screenerSection);
+  api.setScreenerConfig = (cfg) => {
+    if (screenerProvider) return screenerProvider.set(cfg); // validated; the panel persists (local key + workspace)
+    screenerSection = cfg;
+    persist();
+    return { ok: true, pending: true };
+  };
+  api.registerScreenerConfig = (provider) => { screenerProvider = provider; return () => { if (screenerProvider === provider) screenerProvider = null; }; };
   // WAVE2-MOUNT-END
   // D10-DETACH-BEGIN (Agent 7; detachable windows — apps/web/src/detach.js drives these hooks)
   const d10DrawingListeners = new Set();

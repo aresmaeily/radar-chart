@@ -239,6 +239,7 @@ export function createApiClient({ baseUrl = '', fetch: fetchImpl = globalThis.fe
     },
     screener: (payload) => post('/v1/screener', payload, { timeout: LONG }),
     screenerFields: () => get('/v1/screener/fields'),
+    screenerValidateColumns: (payload) => post('/v1/screener/columns/validate', payload),
     // ---- legacy research surface (not /v1; synthetic-only deterministic backtest engine BT-PRODUCT)
     strategyLabBacktest: (payload) => post('/api/v10/strategylab/backtest', payload, { timeout: Math.max(timeoutMs, 30000) }),
     // ---- AI brain (/v1/ai)
