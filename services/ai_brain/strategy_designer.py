@@ -437,7 +437,9 @@ class DesignerService:
         cid = "cand-" + uuid.uuid4().hex[:12]
         cand = {"candidate_id": cid, "state": "hypothesis_ready", "hypothesis": hypothesis, "rsl": source,
                 "validation": validation, "sandbox": None, "backtest": None, "history": [], "author": actor,
-                "duplicate_of": None}
+                "duplicate_of": None,
+                # SEC-016: kept on the stored record so review/approval can walk the parent chain
+                "parent_id": base.get("parent_id")}
         if validation["ok"]:
             with self._lock:
                 dup = next((c for c in self.candidates.values() if c["validation"].get("source_digest") ==

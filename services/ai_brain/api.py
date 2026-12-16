@@ -2,6 +2,10 @@
 
 All endpoints are advisory and deterministic. None calls a language model,
 none touches a strategy lifecycle registry, none places an order.
+
+SEC-016 (Agent 8): every mutating route except the pure computations
+(analyze / explain / why / strategy/validate) requires ``X-API-Key`` and a role
+(``services/chart_api/ai_authz.py``); the acting identity is the principal.
 """
 
 from __future__ import annotations
@@ -14,6 +18,7 @@ from services.ai_brain.analysis import AnalysisRefused, analyze
 from services.ai_brain.contracts import AnalysisInput
 from services.ai_brain.http_errors import ai_refusal
 from services.ai_brain.versions import ANALYZER_VERSION, CONTRACT_VERSION
+from services.chart_api.ai_authz import AICaller, guard
 from services.chart_api.v1.errors import REFUSAL_RESPONSES
 
 # Same shared refusal envelope models as every other /v1 route.
@@ -78,7 +83,7 @@ class BudgetPayload(BaseModel):
 
 class OrchestratePayload(BaseModel):
     analysis_input: AnalysisInput
-    actor: str = Field(default="chart-ui", max_length=80)
+    actor: str | None = Field(default=None, max_length=80, description="Claim only; the principal is the actor (SEC-016)")
     specialists: list[str] | None = None
     budget: BudgetPayload = Field(default_factory=BudgetPayload)
 
@@ -105,11 +110,12 @@ async def capabilities() -> dict[str, Any]:
 
 
 @router.post("/orchestrate")
-async def orchestrate(payload: OrchestratePayload) -> dict[str, Any]:
+async def orchestrate(payload: OrchestratePayload, caller: AICaller = guard("author")) -> dict[str, Any]:
+    actor = caller.bind(payload.actor, strict=False)  # body actor is a claim (audit only)
     gov = _governor()
     inp = payload.analysis_input
     try:
-        ctx = gov.mint_run(purpose="chart-analysis-orchestration", actor=payload.actor,
+        ctx = gov.mint_run(purpose="chart-analysis-orchestration", actor=actor,
                            budget=Budget(**payload.budget.model_dump()),
                            dataset=inp.model_dump(mode="json"), data_trust=inp.primary.effective_trust,
                            data_cutoff=inp.data_cutoff if inp.data_cutoff is not None else inp.primary.bars[-1].time)
@@ -120,7 +126,7 @@ async def orchestrate(payload: OrchestratePayload) -> dict[str, Any]:
         synthesize=deterministic_synthesis)
     out = result.as_dict()
     try:
-        out["episode"] = memory().record_run(out)
+        out["episode"] = memory().record_run(out) | {"actor": actor}
     except GovernanceRefusal as exc:  # e.g. kill switch engaged mid-run: result still returned, not persisted
         out["episode"] = {"recorded": False, "code": exc.code}
     return out
@@ -128,7 +134,8 @@ async def orchestrate(payload: OrchestratePayload) -> dict[str, Any]:
 
 class KillSwitchPayload(BaseModel):
     engaged: bool
-    actor: str = Field(min_length=1, max_length=80)
+    actor: str | None = Field(default=None, min_length=1, max_length=80,
+                              description="Optional; must equal the authenticated principal (SEC-016)")
     actor_kind: Literal["human", "machine"] = "human"
     reason: str = Field(default="", max_length=300)
 
@@ -139,12 +146,13 @@ async def kill_switch_state() -> dict[str, Any]:
 
 
 @router.post("/kill-switch")
-async def kill_switch(payload: KillSwitchPayload) -> dict[str, Any]:
+async def kill_switch(payload: KillSwitchPayload, caller: AICaller = guard("operator")) -> dict[str, Any]:
+    actor = caller.bind(payload.actor, strict=True)
     if payload.engaged:
-        KILL_SWITCH.engage(payload.actor, payload.reason)
+        KILL_SWITCH.engage(actor, payload.reason)
     else:
         try:
-            KILL_SWITCH.release(payload.actor, payload.actor_kind)
+            KILL_SWITCH.release(actor, caller.kind(payload.actor_kind))
         except GovernanceRefusal as exc:
             raise ai_refusal(exc.code, str(exc)) from exc
     return {"engaged": KILL_SWITCH.engaged}
@@ -156,7 +164,7 @@ class NarratePayload(BaseModel):
 
 
 @router.post("/narrate")
-async def narrate(payload: NarratePayload) -> dict[str, Any]:
+async def narrate(payload: NarratePayload, caller: AICaller = guard("author")) -> dict[str, Any]:
     """LLM narration seam. Refused while LLM_PROVIDER_ENABLED=0 (and unprovisioned regardless)."""
     client = GatedLLMClient(_governor())
     try:
@@ -209,25 +217,33 @@ class LessonPayload(BaseModel):
 
 
 class CuratePayload(BaseModel):
-    actor: str = Field(min_length=1, max_length=80)
+    actor: str | None = Field(default=None, min_length=1, max_length=80,
+                              description="Optional; must equal the authenticated principal (SEC-016)")
     actor_kind: Literal["human", "machine"] = "human"
     status: Literal["curated", "retired"] = "curated"
 
 
 @router.post("/memory/lessons", status_code=201)
-async def propose_lesson(payload: LessonPayload) -> dict[str, Any]:
+async def propose_lesson(payload: LessonPayload, caller: AICaller = guard("author")) -> dict[str, Any]:
     try:
         return memory().propose_lesson(payload.statement, scope=payload.scope,
-                                       evidence_episode_ids=payload.evidence_episode_ids)
+                                       evidence_episode_ids=payload.evidence_episode_ids, actor=caller.id)
     except GovernanceRefusal as exc:
         raise _refuse(exc, 422) from exc
 
 
 @router.post("/memory/lessons/{lesson_id}/curate")
-async def curate_lesson(lesson_id: str, payload: CuratePayload) -> dict[str, Any]:
+async def curate_lesson(lesson_id: str, payload: CuratePayload, caller: AICaller = guard("reviewer")) -> dict[str, Any]:
+    from services.chart_api.ai_authz import check_curator, lesson_proposers
+
+    actor = caller.bind(payload.actor, strict=True)
+    m = memory()
+    first = m.lesson(lesson_id, version=1)
+    if first is not None:
+        check_curator(caller, lesson_proposers(lesson_id, first))
     try:
-        return memory().curate_lesson(lesson_id, actor=payload.actor, actor_kind=payload.actor_kind,
-                                      status=payload.status)
+        return m.curate_lesson(lesson_id, actor=actor, actor_kind=caller.kind(payload.actor_kind),
+                               status=payload.status)
     except GovernanceRefusal as exc:
         raise _refuse(exc, 403 if exc.code == "HUMAN_APPROVAL_REQUIRED" else 404) from exc
 
@@ -251,9 +267,9 @@ class MaturePayload(BaseModel):
 
 
 @router.post("/predictions", status_code=201)
-async def register_prediction(payload: PredictionPayload) -> dict[str, Any]:
+async def register_prediction(payload: PredictionPayload, caller: AICaller = guard("author")) -> dict[str, Any]:
     try:
-        return memory().register_prediction(**payload.model_dump())
+        return memory().register_prediction(**payload.model_dump(), actor=caller.id)
     except GovernanceRefusal as exc:
         raise _refuse(exc, 422) from exc
 
@@ -273,9 +289,9 @@ async def get_prediction(pid: str) -> dict[str, Any]:
 
 
 @router.post("/predictions/{pid}/mature")
-async def mature(pid: str, payload: MaturePayload) -> dict[str, Any]:
+async def mature(pid: str, payload: MaturePayload, caller: AICaller = guard("author")) -> dict[str, Any]:
     try:
-        return memory().mature_from_bars(pid, payload.bars, as_of=payload.as_of)
+        return memory().mature_from_bars(pid, payload.bars, as_of=payload.as_of, actor=caller.id)
     except GovernanceRefusal as exc:
         raise _refuse(exc, 404) from exc
 
@@ -307,7 +323,7 @@ def designer() -> DesignerService:
 class DesignPayload(BaseModel):
     text: str = Field(min_length=1, max_length=1000)
     answers: dict[str, str] = Field(default_factory=dict)
-    actor: str = Field(default="chart-ui", max_length=80)
+    actor: str | None = Field(default=None, max_length=80, description="Claim only; the principal is the author (SEC-016)")
 
 
 class RslPayload(BaseModel):
@@ -316,7 +332,8 @@ class RslPayload(BaseModel):
 
 class DecisionPayload(BaseModel):
     decision: Literal["approve", "reject"]
-    actor: str = Field(min_length=1, max_length=80)
+    actor: str | None = Field(default=None, min_length=1, max_length=80,
+                              description="Optional; must equal the authenticated principal (SEC-016)")
     actor_kind: Literal["human", "machine"] = "human"
     rationale: str = Field(default="", max_length=2000)
 
@@ -326,9 +343,10 @@ def _cand_error(exc: GovernanceRefusal):
 
 
 @router.post("/strategy/design")
-async def strategy_design(payload: DesignPayload) -> dict[str, Any]:
+async def strategy_design(payload: DesignPayload, caller: AICaller = guard("author")) -> dict[str, Any]:
+    actor = caller.bind(payload.actor, strict=False)
     try:
-        return designer().design(payload.text, answers=payload.answers, actor=payload.actor)
+        return designer().design(payload.text, answers=payload.answers, actor=actor)
     except GovernanceRefusal as exc:
         raise _cand_error(exc) from exc
 
@@ -346,27 +364,46 @@ async def strategy_candidate(cid: str) -> dict[str, Any]:
         raise _cand_error(exc) from exc
 
 
+def _owners(d: DesignerService, cid: str) -> set[str]:
+    from services.chart_api.ai_authz import originators
+
+    return originators(d.get(cid), lambda x: d.candidates.get(x))
+
+
 @router.post("/strategy/candidates/{cid}/backtest")
-async def strategy_backtest(cid: str) -> dict[str, Any]:
+async def strategy_backtest(cid: str, caller: AICaller = guard("author")) -> dict[str, Any]:
+    from services.chart_api.ai_authz import check_candidate_author
+
     try:
-        return designer().request_backtest(cid)
+        d = designer()
+        check_candidate_author(caller, _owners(d, cid))
+        return d.request_backtest(cid, actor=caller.id)
     except GovernanceRefusal as exc:
         raise _cand_error(exc) from exc
 
 
 @router.post("/strategy/candidates/{cid}/review")
-async def strategy_review(cid: str) -> dict[str, Any]:
+async def strategy_review(cid: str, caller: AICaller = guard("reviewer")) -> dict[str, Any]:
+    from services.chart_api.ai_authz import check_reviewer
+
     try:
-        return designer().submit_for_review(cid)
+        d = designer()
+        check_reviewer(caller, _owners(d, cid))
+        return d.submit_for_review(cid, actor=caller.id)
     except GovernanceRefusal as exc:
         raise _cand_error(exc) from exc
 
 
 @router.post("/strategy/candidates/{cid}/decision")
-async def strategy_decision(cid: str, payload: DecisionPayload) -> dict[str, Any]:
+async def strategy_decision(cid: str, payload: DecisionPayload, caller: AICaller = guard("approver")) -> dict[str, Any]:
+    from services.chart_api.ai_authz import check_approver, reviewer_of
+
+    actor = caller.bind(payload.actor, strict=True)
     try:
-        return designer().decide(cid, decision=payload.decision, actor=payload.actor,
-                                 actor_kind=payload.actor_kind, rationale=payload.rationale)
+        d = designer()
+        check_approver(caller, _owners(d, cid), reviewer_of(d.get(cid)))
+        return d.decide(cid, decision=payload.decision, actor=actor,
+                        actor_kind=caller.kind(payload.actor_kind), rationale=payload.rationale)
     except GovernanceRefusal as exc:
         raise _cand_error(exc) from exc
 
@@ -385,7 +422,7 @@ class ResearchBudgetPayload(BaseModel):
 class ResearchPayload(BaseModel):
     text: str = Field(min_length=1, max_length=1000, description="Hypothesis / strategy idea (Persian or English)")
     answers: dict[str, str] = Field(default_factory=dict)
-    actor: str = Field(default="chart-ui", max_length=80)
+    actor: str | None = Field(default=None, max_length=80, description="Claim only; the principal runs the loop (SEC-016)")
     data_mode: Literal["synthetic", "real"] = "synthetic"
     budget: ResearchBudgetPayload = Field(default_factory=ResearchBudgetPayload)
     horizon_days: int = 30
@@ -400,22 +437,29 @@ async def research_hook() -> dict[str, Any]:
 
 
 @router.post("/research/run")
-async def research_run(payload: ResearchPayload) -> dict[str, Any]:
+async def research_run(payload: ResearchPayload, caller: AICaller = guard("author")) -> dict[str, Any]:
     """Bounded research loop: hypothesis → RSL → backtest (hook) → skeptic → memory + prediction.
 
     Synthetic dry-run only; ``data_mode=real`` is refused while AI2_ENABLED=0 (503, ai_code
     AI2_DISABLED_G2_NOT_PASSED). Budgets above ceilings → 422; kill switch → stops the run."""
     from fastapi.concurrency import run_in_threadpool
 
+    from services.chart_api.ai_authz import record_lesson_origin
+
+    actor = caller.bind(payload.actor, strict=False)
     d = designer()
     loop = ResearchLoop(_governor(), memory(), d, hook_info=dict(_HOOK_INFO))
     try:
-        return await run_in_threadpool(lambda: loop.run(
-            payload.text, answers=payload.answers, actor=payload.actor,
+        out = await run_in_threadpool(lambda: loop.run(
+            payload.text, answers=payload.answers, actor=actor,
             budget=ResearchBudget(**payload.budget.model_dump()), data_mode=payload.data_mode,
             horizon_days=payload.horizon_days, force=payload.force))
     except GovernanceRefusal as exc:
         raise ai_refusal(exc.code, str(exc)) from exc
+    lesson = out.get("lesson_proposal") if isinstance(out, dict) else None
+    if isinstance(lesson, dict) and lesson.get("lesson_id"):  # the loop proposed it on this principal's behalf
+        record_lesson_origin(lesson["lesson_id"], actor)
+    return out
 
 
 @router.get("/research/runs/{run_id}")
