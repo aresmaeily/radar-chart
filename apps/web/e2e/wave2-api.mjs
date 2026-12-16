@@ -22,7 +22,12 @@ function ping(url) {
   });
 }
 
-export async function startChartApi({ port = Number(process.env.E2E_API_PORT ?? 8962), webOrigin }) {
+/**
+ * `repo`: the worktree whose services/chart_api is served (default this one). E2E_API_REPO
+ * lets the wave-2 quant spec drive another branch's backend (read-only: the API's runtime
+ * files go to a temp dir, PYTHONDONTWRITEBYTECODE keeps __pycache__ out of that tree).
+ */
+export async function startChartApi({ port = Number(process.env.E2E_API_PORT ?? 8962), webOrigin, repo = REPO }) {
   const python = process.env.E2E_PYTHON ?? join(REPO, '.venv/bin/python');
   if (!existsSync(python)) throw new Error(`python not found at ${python} (set E2E_PYTHON)`);
   const dataDir = mkdtempSync(join(tmpdir(), 'radar-a3b-e2e-'));
@@ -40,7 +45,7 @@ export async function startChartApi({ port = Number(process.env.E2E_API_PORT ?? 
     CHART_AI_RATE_LIMIT_BURST: '200',
   };
   for (const gate of ['AI2_ENABLED', 'LIVE_MARKET_DATA_ENABLED', 'BROKER_ORDERS_ENABLED', 'EXTERNAL_NOTIFICATIONS_ENABLED', 'LLM_PROVIDER_ENABLED']) delete env[gate];
-  const proc = spawn(python, ['-m', 'uvicorn', 'services.chart_api.app:app', '--host', '127.0.0.1', '--port', String(port), '--log-level', 'warning'], { cwd: REPO, env, stdio: ['ignore', 'ignore', 'pipe'] });
+  const proc = spawn(python, ['-m', 'uvicorn', 'services.chart_api.app:app', '--host', '127.0.0.1', '--port', String(port), '--log-level', 'warning'], { cwd: repo, env, stdio: ['ignore', 'ignore', 'pipe'] });
   let stderr = '';
   proc.stderr.on('data', (d) => { stderr += d; });
   const base = `http://127.0.0.1:${port}`;
@@ -55,6 +60,7 @@ export async function startChartApi({ port = Number(process.env.E2E_API_PORT ?? 
   }
   return {
     base,
+    key: env.CHART_API_KEY,
     async stop() {
       proc.kill();
       await new Promise((r) => setTimeout(r, 200));

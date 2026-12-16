@@ -227,11 +227,11 @@
   import { mountApp } from './src/app.js';
   import { SyntheticFeedAdapter } from './src/synthetic-feed.js';
   // WAVE2 (Agent 3b): API data source with labelled synthetic fallback + AI dock
-  import { ApiFeedAdapter, createApiClient, loadDataSettings } from './src/api-client.js';
+  import { ApiFeedAdapter, createApiClient, loadApiKey, loadDataSettings } from './src/api-client.js';
   import { mountAiDock } from './src/ai-panel.js';
 
   const settings = loadDataSettings(window.localStorage, window.location.search);
-  const client = createApiClient({ baseUrl: settings.baseUrl, timeoutMs: settings.timeoutMs });
+  const client = createApiClient({ baseUrl: settings.baseUrl, timeoutMs: settings.timeoutMs, apiKey: loadApiKey(window.sessionStorage) });
   const feed = new ApiFeedAdapter({ client, fallback: new SyntheticFeedAdapter(), settings });
   await feed.prefetch();
 
@@ -241,7 +241,7 @@
     adapters: [feed],
     storage: window.localStorage,
   });
-  window.radarWave2 = mountAiDock({ doc: document, app: window.radarApp, client, adapter: feed, settings, storage: window.localStorage });
+  window.radarWave2 = mountAiDock({ doc: document, app: window.radarApp, client, adapter: feed, settings, storage: window.localStorage, session: window.sessionStorage });
 </script>
 </body>
 </html>

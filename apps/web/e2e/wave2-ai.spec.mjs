@@ -389,8 +389,10 @@ test('backtest panel: honest availability and a research backtest labelled SYNTH
   await openWithApi(page);
   await page.click('#ai-toggle');
   await page.click('#w2-tab-backtest');
-  await expect(page.locator('#backtest-availability [data-surface="v1"]')).toHaveAttribute('data-available', 'false');
-  await expect(page.locator('#backtest-availability [data-surface="v1"]')).toContainText('Owner-gated');
+  // Read the real route list: once the quant routes are merged, /v1 says "available" instead.
+  const hasV1 = await page.evaluate(async (base) => Boolean((await (await fetch(`${base}/openapi.json`)).json()).paths['/v1/backtest']), api.base);
+  await expect(page.locator('#backtest-availability [data-surface="v1"]')).toHaveAttribute('data-available', String(hasV1));
+  await expect(page.locator('#backtest-availability [data-surface="v1"]')).toContainText(hasV1 ? 'SYNTHETIC_OR_PAPER' : 'Owner-gated');
   const hook = await page.evaluate(async (base) => (await (await fetch(`${base}/v1/ai/research/hook`)).json()).hook, api.base);
   await expect(page.locator('#backtest-availability [data-surface="designer"]')).toHaveAttribute('data-hook', String(hook.hook));
   await expect(page.locator('#backtest-availability [data-surface="designer"]')).toHaveAttribute('data-available', String(hook.hook !== 'not_connected'));

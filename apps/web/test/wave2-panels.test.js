@@ -190,7 +190,7 @@ test('screener conditions: indicator vs value and close vs indicator', () => {
 
 test('backtest availability is read from published routes', () => {
   const a = backtestAvailability(new Set(['/v1/bars', '/v1/ai/strategy/candidates/{cid}/backtest', '/api/v10/strategylab/backtest']));
-  assert.deepEqual(a, { v1: false, designerHook: true, strategyLab: true, envelope: false });
+  assert.deepEqual(a, { v1: false, walkforward: false, strategies: false, designerHook: true, strategyLab: true, envelope: false });
   assert.equal(backtestAvailability(new Set(['/v1/backtest'])).v1, true);
   assert.equal(backtestAvailability(null).strategyLab, false);
 });

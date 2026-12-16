@@ -16,7 +16,7 @@
 
 import { compute } from '../../../packages/chart-core/src/indicators.js';
 import { formatDate } from './jalali.js';
-import { describeApiError, dataSourceLabel, DataSource, saveDataSettings } from './api-client.js';
+import { describeApiError, dataSourceLabel, DataSource, saveApiKey, saveDataSettings } from './api-client.js';
 import { clear, faNumber, gateChips, h, refusalBox } from './panel-dom.js';
 import { mountStrategyPanel } from './strategy-panel.js';
 import { mountWatchlistPanel } from './watchlist-panel.js';
@@ -567,7 +567,7 @@ export function mountAiPanel({ root, doc, app, client, adapter, highlighter, ann
 
 /* ------------------------------------------------------------ settings panel */
 
-function mountSettings({ root, doc, adapter, settings, storage, app, onChange }) {
+function mountSettings({ root, doc, adapter, settings, storage, session, client, app, onChange }) {
   const select = h(doc, 'select', { id: 'data-source-select', 'aria-label': 'منبع داده' },
     h(doc, 'option', { value: DataSource.API, text: 'API (chart-api v1)', selected: settings.source === DataSource.API }),
     h(doc, 'option', { value: DataSource.SYNTHETIC, text: 'فید ساختگی درون‌صفحه', selected: settings.source === DataSource.SYNTHETIC }));
@@ -588,12 +588,40 @@ function mountSettings({ root, doc, adapter, settings, storage, app, onChange })
     onChange?.();
     for (const c of app.getState().charts) app.loadFor(c.id);
   });
+  // API key: sessionStorage only (cleared when the tab closes), never logged, never echoed back.
+  const keyInput = h(doc, 'input', { id: 'api-key', type: 'password', autocomplete: 'off', spellcheck: 'false', dir: 'ltr', placeholder: client?.hasApiKey?.() ? '•••••• (ذخیره در همین نشست)' : 'X-API-Key', 'aria-label': 'کلید API' });
+  const keyState = h(doc, 'p', { class: 'w2-hint', id: 'api-key-state', 'aria-live': 'polite' });
+  const renderKey = () => {
+    const on = Boolean(client?.hasApiKey?.());
+    keyState.textContent = on
+      ? 'کلید API برای این نشست تنظیم است و فقط روی مسیرهای محافظت‌شده (بک‌تست، واک‌فوروارد، هشدار سرور، اقدام‌های AI) فرستاده می‌شود.'
+      : 'کلید API تنظیم نشده؛ مسیرهای محافظت‌شده با AUTH_INVALID رد می‌شوند.';
+    keyState.dataset.set = String(on);
+  };
+  const saveKey = h(doc, 'button', { type: 'button', class: 'button', id: 'api-key-save', text: 'ذخیره کلید', onclick: () => {
+    const v = keyInput.value.trim();
+    if (!v) return;
+    client?.setApiKey?.(v);
+    saveApiKey(session, v);
+    keyInput.value = '';
+    renderKey();
+  } });
+  const clearKey = h(doc, 'button', { type: 'button', class: 'button ghost', id: 'api-key-clear', text: 'پاک‌کردن کلید', onclick: () => {
+    client?.setApiKey?.(null);
+    saveApiKey(session, null);
+    keyInput.value = '';
+    renderKey();
+  } });
+  renderKey();
   root.appendChild(h(doc, 'div', { class: 'w2-settings' },
     h(doc, 'h2', { class: 'w2-title', text: 'تنظیمات منبع داده' }),
     h(doc, 'label', { class: 'w2-field' }, 'منبع داده نمودار ', select),
     h(doc, 'label', { class: 'w2-field' }, 'نشانی API ', base),
     h(doc, 'div', { class: 'w2-row' }, apply),
     status,
+    h(doc, 'label', { class: 'w2-field' }, 'کلید API (نقش author) ', keyInput),
+    h(doc, 'div', { class: 'w2-row' }, saveKey, clearKey),
+    keyState,
     h(doc, 'p', { class: 'w2-hint', text: 'هر دو منبع داده ساختگی/کاغذی (SYNTHETIC_OR_PAPER) می‌دهند. داده زنده بازار با دروازه LIVE_MARKET_DATA_ENABLED بسته است.' })));
   return {
     render(s) {
@@ -628,7 +656,7 @@ export const WAVE2_PANELS = Object.freeze({
  * Mount the wave-2 dock. `panels` maps tab id → mount function
  * ({root, doc, app, client, adapter, storage, dock}) => controller.
  */
-export function mountAiDock({ doc, app, client, adapter, settings, storage, panels = WAVE2_PANELS }) {
+export function mountAiDock({ doc, app, client, adapter, settings, storage, session = null, panels = WAVE2_PANELS }) {
   const dockEl = doc.getElementById('ai-dock');
   const toggle = doc.getElementById('ai-toggle');
   const sourceEl = doc.getElementById('data-source-status');
@@ -717,7 +745,7 @@ export function mountAiDock({ doc, app, client, adapter, settings, storage, pane
     }
   });
 
-  const settingsCtl = mountSettings({ root: dock.panes.settings, doc, adapter, settings, storage, app, onChange: () => renderSource(adapter.status) });
+  const settingsCtl = mountSettings({ root: dock.panes.settings, doc, adapter, settings, storage, session: session ?? doc.defaultView?.sessionStorage ?? null, client, app, onChange: () => renderSource(adapter.status) });
   dock.controllers.settings = settingsCtl;
   function renderSource(status) {
     if (sourceEl) {

@@ -95,10 +95,12 @@ function qs(query) {
  * @param {string} [opts.baseUrl]  e.g. "http://127.0.0.1:8000" or "" (same origin)
  * @param {Function} [opts.fetch]  injected for tests
  * @param {number} [opts.timeoutMs]
- * @param {string|null} [opts.apiKey]  only sent on routes that need it (lifecycle mutations)
+ * @param {string|null} [opts.apiKey]  sent as X-API-Key only on guarded routes ({auth:true}: quant/alert/AI mutations)
  */
-export function createApiClient({ baseUrl = '', fetch: fetchImpl = globalThis.fetch?.bind(globalThis), timeoutMs = DEFAULT_TIMEOUT_MS, apiKey = null } = {}) {
+export function createApiClient({ baseUrl = '', fetch: fetchImpl = globalThis.fetch?.bind(globalThis), timeoutMs = DEFAULT_TIMEOUT_MS, apiKey: initialKey = null } = {}) {
   const base = String(baseUrl ?? '').replace(/\/+$/, '');
+  // Held in this closure only: never put on the returned object, in stats, or in an error.
+  let apiKey = typeof initialKey === 'string' && initialKey.trim() ? initialKey.trim() : null;
   const stats = { requests: 0, refusals: 0, unreachable: 0, lastVersion: null, lastContract: null };
   let routeCache = null;
 
@@ -107,6 +109,7 @@ export function createApiClient({ baseUrl = '', fetch: fetchImpl = globalThis.fe
     const url = `${base}${path}${qs(query)}`;
     const headers = { Accept: 'application/json', 'X-API-Version': API_VERSION };
     if (body !== undefined) headers['Content-Type'] = 'application/json';
+    // Only guarded routes ({auth:true}) carry the key; reads never do.
     if (auth && apiKey) headers['X-API-Key'] = apiKey;
     const controller = typeof AbortController === 'function' ? new AbortController() : null;
     let timer = null;
@@ -178,12 +181,21 @@ export function createApiClient({ baseUrl = '', fetch: fetchImpl = globalThis.fe
 
   const get = (path, query, opts) => request('GET', path, { ...opts, query });
   const post = (path, body, opts) => request('POST', path, { ...opts, body: body ?? {} });
+  const authed = { auth: true };
   const enc = encodeURIComponent;
+  const LONG = Math.max(timeoutMs, 30000);
 
   return {
     baseUrl: base,
     stats,
     request,
+    /** Replace the API key (null/'' clears it). The key itself is never readable back. */
+    setApiKey(key) { apiKey = typeof key === 'string' && key.trim() ? key.trim() : null; },
+    hasApiKey: () => apiKey !== null,
+    /** Which wave-2 backend surfaces this server publishes (from /openapi.json). */
+    async features() {
+      return detectFeatures(await this.routes());
+    },
     /** Route discovery without 404 probes: the server's OpenAPI document (cached). */
     async routes() {
       if (!routeCache) {
@@ -206,8 +218,25 @@ export function createApiClient({ baseUrl = '', fetch: fetchImpl = globalThis.fe
     // Agent 4 items 5–6; absent at ad17914 → typed NOT_FOUND refusal, callers degrade honestly.
     indicators: () => get('/v1/indicators'),
     indicator: (id, payload) => post(`/v1/indicators/${enc(id)}`, payload),
+    indicatorSpec: (id) => get(`/v1/indicators/${enc(id)}`),
     timeframes: () => get('/v1/timeframes'),
     mtf: (payload) => post('/v1/mtf', payload),
+    // ---- quant (Agent 4 services/quant): results are SYNTHETIC_OR_PAPER, never verified/live
+    strategies: () => get('/v1/strategies'),
+    backtest: (payload) => post('/v1/backtest', payload, { ...authed, timeout: LONG }),
+    backtestResult: (runId) => get(`/v1/backtest/${enc(runId)}`),
+    walkforward: (payload) => post('/v1/walkforward', payload, { ...authed, timeout: Math.max(timeoutMs, 60000) }),
+    walkforwardResult: (runId) => get(`/v1/walkforward/${enc(runId)}`),
+    alerts: {
+      list: () => get('/v1/alerts'),
+      get: (id) => get(`/v1/alerts/${enc(id)}`),
+      create: (spec) => post('/v1/alerts', spec, authed),
+      remove: (id) => request('DELETE', `/v1/alerts/${enc(id)}`, authed),
+      evaluate: (payload = {}) => post('/v1/alerts/evaluate', payload, { ...authed, timeout: LONG }),
+      inbox: (limit) => get('/v1/alerts/inbox', { limit }),
+    },
+    screener: (payload) => post('/v1/screener', payload, { timeout: LONG }),
+    screenerFields: () => get('/v1/screener/fields'),
     // ---- legacy research surface (not /v1; synthetic-only deterministic backtest engine BT-PRODUCT)
     strategyLabBacktest: (payload) => post('/api/v10/strategylab/backtest', payload, { timeout: Math.max(timeoutMs, 30000) }),
     // ---- AI brain (/v1/ai)
@@ -216,21 +245,77 @@ export function createApiClient({ baseUrl = '', fetch: fetchImpl = globalThis.fe
       gates: () => get('/v1/ai/gates'),
       capabilities: () => get('/v1/ai/capabilities'),
       analyze: (input) => post('/v1/ai/analyze', input, { timeout: Math.max(timeoutMs, 15000) }),
-      orchestrate: (payload) => post('/v1/ai/orchestrate', payload, { timeout: Math.max(timeoutMs, 30000) }),
+      orchestrate: (payload) => post('/v1/ai/orchestrate', payload, { ...authed, timeout: Math.max(timeoutMs, 30000) }),
       killSwitch: () => get('/v1/ai/kill-switch'),
-      narrate: (payload) => post('/v1/ai/narrate', payload),
+      narrate: (payload) => post('/v1/ai/narrate', payload, authed),
+      setKillSwitch: (payload) => post('/v1/ai/kill-switch', payload, authed),
       explain: (payload) => post('/v1/ai/explain', payload),
       why: (payload) => post('/v1/ai/why', payload),
       researchHook: () => get('/v1/ai/research/hook'),
-      researchRun: (payload) => post('/v1/ai/research/run', payload, { timeout: Math.max(timeoutMs, 60000) }),
-      strategyDesign: (payload) => post('/v1/ai/strategy/design', payload),
+      researchRun: (payload) => post('/v1/ai/research/run', payload, { ...authed, timeout: Math.max(timeoutMs, 60000) }),
+      strategyDesign: (payload) => post('/v1/ai/strategy/design', payload, authed),
       strategyValidate: (source) => post('/v1/ai/strategy/validate', { source }),
       candidate: (cid) => get(`/v1/ai/strategy/candidates/${enc(cid)}`),
-      candidateBacktest: (cid) => post(`/v1/ai/strategy/candidates/${enc(cid)}/backtest`, {}),
-      candidateReview: (cid) => post(`/v1/ai/strategy/candidates/${enc(cid)}/review`, {}),
-      candidateDecision: (cid, payload) => post(`/v1/ai/strategy/candidates/${enc(cid)}/decision`, payload),
+      candidateBacktest: (cid) => post(`/v1/ai/strategy/candidates/${enc(cid)}/backtest`, {}, authed),
+      candidateReview: (cid) => post(`/v1/ai/strategy/candidates/${enc(cid)}/review`, {}, authed),
+      candidateDecision: (cid, payload) => post(`/v1/ai/strategy/candidates/${enc(cid)}/decision`, payload, authed),
+      memoryEpisodes: () => get('/v1/ai/memory/episodes'),
+      addLesson: (payload) => post('/v1/ai/memory/lessons', payload, authed),
+      curateLesson: (id, payload) => post(`/v1/ai/memory/lessons/${enc(id)}/curate`, payload, authed),
+      predict: (payload) => post('/v1/ai/predictions', payload, authed),
+      prediction: (pid) => get(`/v1/ai/predictions/${enc(pid)}`),
+      maturePrediction: (pid, payload) => post(`/v1/ai/predictions/${enc(pid)}/mature`, payload, authed),
+      calibration: () => get('/v1/ai/predictions/calibration'),
     },
   };
+}
+
+/**
+ * Wave-2 backend surfaces, from the server's published paths. Pure; the panels
+ * branch on this instead of probing routes with requests that can only 404.
+ */
+export function detectFeatures(routes) {
+  const has = (p) => Boolean(routes?.has?.(p));
+  return {
+    indicators: has('/v1/indicators'),
+    indicatorCompute: has('/v1/indicators/{indicator_id}'),
+    strategies: has('/v1/strategies'),
+    backtest: has('/v1/backtest'),
+    walkforward: has('/v1/walkforward'),
+    alerts: has('/v1/alerts'),
+    alertsEvaluate: has('/v1/alerts/evaluate'),
+    alertsInbox: has('/v1/alerts/inbox'),
+    screener: has('/v1/screener'),
+    screenerFields: has('/v1/screener/fields'),
+    strategyLab: has('/api/v10/strategylab/backtest'),
+  };
+}
+
+/** Auth refusals the UI explains with a pointer to the API-key setting. */
+export const AUTH_CODES = Object.freeze(['AUTH_INVALID', 'AUTH_NOT_CONFIGURED', 'FORBIDDEN', 'ROLE_REQUIRED']);
+export function isAuthRefusal(error) {
+  return error?.kind === 'refusal' && (AUTH_CODES.includes(error.code) || error.status === 401 || error.status === 403);
+}
+
+/* ---------------------------------------------------------------- API key (session only) */
+
+export const API_KEY_SESSION_KEY = 'radar.wave2.api-key';
+
+/** The key lives in sessionStorage only (gone when the tab closes); never localStorage. */
+export function loadApiKey(sessionStorage) {
+  try {
+    const v = sessionStorage?.getItem?.(API_KEY_SESSION_KEY);
+    return typeof v === 'string' && v.trim() ? v.trim() : null;
+  } catch {
+    return null;
+  }
+}
+
+export function saveApiKey(sessionStorage, key) {
+  try {
+    if (typeof key === 'string' && key.trim()) sessionStorage?.setItem?.(API_KEY_SESSION_KEY, key.trim());
+    else sessionStorage?.removeItem?.(API_KEY_SESSION_KEY);
+  } catch { /* storage denied: key stays in memory for this page only */ }
 }
 
 /* ---------------------------------------------------------------- settings */
@@ -318,7 +403,8 @@ export function describeApiError(error) {
   if (error.kind === 'refusal') {
     const why = error.aiCode ? `${error.code}/${error.aiCode}` : error.code;
     const wait = error.retryAfter !== null && error.retryAfter !== undefined ? ` (تلاش دوباره پس از ${error.retryAfter} ثانیه)` : '';
-    return `API درخواست را رد کرد: ${why}${error.message ? ` — ${error.message}` : ''}${wait}`;
+    const keyHint = isAuthRefusal(error) ? ' — کلید API (نقش author) را در «تنظیمات» وارد کنید' : '';
+    return `API درخواست را رد کرد: ${why}${error.message ? ` — ${error.message}` : ''}${wait}${keyHint}`;
   }
   return String(error.message ?? error);
 }

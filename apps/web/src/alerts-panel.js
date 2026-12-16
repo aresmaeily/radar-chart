@@ -12,7 +12,8 @@
  */
 
 import { compute } from '../../../packages/chart-core/src/indicators.js';
-import { clear, faNumber, h } from './panel-dom.js';
+import { detectFeatures, isAuthRefusal } from './api-client.js';
+import { clear, faNumber, h, refusalBox } from './panel-dom.js';
 import { formatDate } from './jalali.js';
 
 export const ALERTS_KEY = 'radar.wave2.alerts';
@@ -97,6 +98,25 @@ export function evaluateAlert(alert, bars, lastSeen = null) {
   return { fire, barTime: cur.time, detail: { indicator: iCur, prevIndicator: iPrev, close: cur.close, level: alert.value } };
 }
 
+/**
+ * Map a panel alert to the server's rule shape (POST /v1/alerts, services/quant/alerts).
+ * The server's indicator-vs-close form compares the INDICATOR against close, so the
+ * panel's "price crosses above the line" is the server's indicator crossing DOWN through
+ * close — the direction is flipped. `armedAt` (the newest bar the chart shows) keeps the
+ * panel's semantics: only crossings after creation fire. Pure.
+ */
+export function toServerAlert(a, { instrument, timeframe = '1D', armedAt = null } = {}) {
+  const dir = a.condition === 'cross-up' ? 'up' : 'down';
+  const base = { instrument: String(instrument ?? a.symbol), timeframe, trigger: 'once', channels: ['in_app'], note: describeAlert(a).slice(0, 500) };
+  if (Number.isFinite(armedAt)) base.armed_at = armedAt;
+  if (a.kind === 'price') return { ...base, kind: 'price', params: { level: a.value, direction: dir } };
+  const indicator = { id: a.indicator, params: { period: a.period } };
+  if (a.target === 'price') return { ...base, kind: 'indicator', params: { indicator, other: 'close', direction: dir === 'up' ? 'down' : 'up' } };
+  return { ...base, kind: 'indicator', params: { indicator, level: a.value, direction: dir } };
+}
+
+const SERVER_EVENT_FA = Object.freeze({ cross_up: 'عبور به بالا', cross_down: 'عبور به پایین', break_up: 'شکست سقف کانال', break_down: 'شکست کف کانال', enter: 'ورود به کانال', pct_move: 'حرکت درصدی' });
+
 export function describeAlert(a) {
   const cond = COND_FA[a.condition];
   if (a.kind === 'price') return `${a.symbol}: قیمت ${cond} ${faNumber(a.value)}`;
@@ -104,7 +124,7 @@ export function describeAlert(a) {
   return `${a.symbol}: ${a.indicator}(${faNumber(a.period, 0)}) ${cond} ${faNumber(a.value)}`;
 }
 
-export function mountAlertsPanel({ root, doc, app, client, storage, announce }) {
+export function mountAlertsPanel({ root, doc, app, client, storage, announce, dock = null }) {
   let alerts = loadAlerts(storage);
   const log = []; // in-app notifications (newest first)
   const seen = new Map(); // `${alertId}|${chartId}` -> newest bar time evaluated
@@ -122,6 +142,21 @@ export function mountAlertsPanel({ root, doc, app, client, storage, announce }) 
   const logEl = h(doc, 'ol', { class: 'w2-list alert-log', id: 'alert-log', 'aria-live': 'assertive' });
   const gateEl = h(doc, 'p', { class: 'w2-gate-note', id: 'alert-external-gate', text: 'اعلان بیرونی (پوش/ایمیل/پیامک/وب‌هوک): بسته — EXTERNAL_NOTIFICATIONS_ENABLED=0. هشدارها فقط درون برنامه نمایش داده می‌شوند.' });
   const indFields = h(doc, 'span', { class: 'alert-ind-fields', hidden: true }, indicator, period, target);
+  // ---- server alerts (/v1/alerts, Agent 4): shown only when the server publishes them
+  const serverToggle = h(doc, 'input', { id: 'alert-server', type: 'checkbox', 'aria-label': 'ثبت روی سرور' });
+  const serverList = h(doc, 'ul', { class: 'w2-list', id: 'alert-server-list' });
+  const serverInbox = h(doc, 'ol', { class: 'w2-list', id: 'alert-server-inbox' });
+  const serverStatus = h(doc, 'div', { class: 'w2-status', id: 'alert-server-status', 'aria-live': 'polite' });
+  const serverEval = h(doc, 'button', { type: 'button', class: 'button', id: 'alert-server-evaluate', text: 'ارزیابی سرور روی کندل‌های نمودار فعال', onclick: () => evaluateServer() });
+  const serverSection = h(doc, 'div', { class: 'alerts-server', id: 'alert-server-section', hidden: true },
+    h(doc, 'h3', { class: 'ai-section-title', text: 'هشدارهای سرور (/v1/alerts)' }),
+    h(doc, 'p', { class: 'w2-hint', text: 'ثبت، حذف و ارزیابی به کلید API با نقش author نیاز دارد («تنظیمات»). تحویل فقط درون برنامه؛ کانال‌های بیرونی با دروازه بسته‌اند.' }),
+    serverList,
+    h(doc, 'div', { class: 'w2-row' }, serverEval),
+    serverStatus,
+    h(doc, 'h4', { class: 'ai-section-title', text: 'صندوق رویداد سرور' }),
+    serverInbox);
+  const server = { features: null, rules: [], inbox: [], lastEvaluation: null };
 
   const syncKind = () => {
     indFields.hidden = kind.value !== 'indicator';
@@ -136,10 +171,13 @@ export function mountAlertsPanel({ root, doc, app, client, storage, announce }) 
     h(doc, 'form', { class: 'alert-form', id: 'alert-form', novalidate: true, onsubmit: (e) => { e.preventDefault(); create(); } },
       h(doc, 'div', { class: 'w2-row' }, symbol, kind, condition),
       h(doc, 'div', { class: 'w2-row' }, indFields, value),
-      h(doc, 'div', { class: 'w2-row' }, h(doc, 'button', { type: 'submit', class: 'button primary', id: 'alert-create', text: 'ساخت هشدار' }))),
+      h(doc, 'div', { class: 'w2-row' },
+        h(doc, 'label', { class: 'w2-field', id: 'alert-server-toggle', hidden: true }, serverToggle, ' همچنین روی سرور ثبت شود'),
+        h(doc, 'button', { type: 'submit', class: 'button primary', id: 'alert-create', text: 'ساخت هشدار' }))),
     err,
     h(doc, 'h3', { class: 'ai-section-title', text: 'هشدارهای فعال' }), list,
     h(doc, 'h3', { class: 'ai-section-title', text: 'رویدادها' }), logEl,
+    serverSection,
     h(doc, 'p', { class: 'w2-hint', text: 'ارزیابی سمت مرورگر روی هر کندل تازه (بارگذاری یا گام بازپخش). عبور بین کندل قبلی و آخرین کندل شرط شلیک است.' })));
 
   function fillSymbol() {
@@ -156,6 +194,7 @@ export function mountAlertsPanel({ root, doc, app, client, storage, announce }) 
       saveAlerts(storage, alerts);
       evaluateAll(app.getState());
       render();
+      if (serverToggle.checked && server.features?.alerts) createServer(a);
       return a;
     } catch (error) {
       err.textContent = error.message;
@@ -211,6 +250,113 @@ export function mountAlertsPanel({ root, doc, app, client, storage, announce }) 
     }
   }
 
+  function activeChart() {
+    const st = app.getState();
+    return st.charts.find((c) => c.id === st.activeChartId) ?? st.charts[0];
+  }
+
+  const instrumentFor = (symbol) => dock?.adapter?.apiIdFor?.(symbol) ?? symbol;
+
+  function showServerError(error, what) {
+    clear(serverStatus);
+    serverStatus.appendChild(refusalBox(doc, error, isAuthRefusal(error) ? `${what}: کلید API با نقش author را در «تنظیمات» وارد کنید.` : what));
+  }
+
+  async function createServer(a) {
+    const chart = activeChart();
+    const bars = chart && chart.symbol === a.symbol ? app.visibleBars?.(chart.id) ?? [] : [];
+    const spec = toServerAlert(a, { instrument: instrumentFor(a.symbol), timeframe: chart?.timeframe ?? '1D', armedAt: bars.length ? bars[bars.length - 1].time : null });
+    try {
+      const rule = await client.alerts.create(spec);
+      a.serverId = rule?.id ?? null;
+      saveAlerts(storage, alerts);
+      clear(serverStatus);
+      serverStatus.textContent = `هشدار روی سرور ثبت شد (${rule?.id ?? '—'}).`;
+      await refreshServer();
+      return rule;
+    } catch (error) {
+      showServerError(error, 'ثبت هشدار روی سرور ناموفق بود');
+      return null;
+    }
+  }
+
+  function renderServer() {
+    clear(serverList);
+    for (const r of server.rules) {
+      serverList.appendChild(h(doc, 'li', { class: 'alert-server-item', dataset: { alertId: r.id, status: r.status, fired: String(r.fired_count ?? 0) } },
+        h(doc, 'span', { class: 'mono', text: `${r.instrument} · ${r.kind} ${JSON.stringify(r.params)} · ${r.status} · ${faNumber(r.fired_count ?? 0, 0)} بار` }),
+        h(doc, 'button', { type: 'button', class: 'icon-btn', 'aria-label': 'حذف هشدار سرور', text: '✕', onclick: () => removeServer(r.id) })));
+    }
+    clear(serverInbox);
+    for (const e of [...server.inbox].reverse().slice(0, 50)) {
+      const prefs = app.getPrefs?.() ?? {};
+      const when = formatDate(e.bar_time, { calendar: prefs.calendar ?? 'jalali', digits: prefs.digits ?? 'fa' });
+      serverInbox.appendChild(h(doc, 'li', { class: 'alert-server-event', dataset: { alertId: e.alert_id, event: e.event, trust: e.trust ?? 'SYNTHETIC_OR_PAPER' },
+        text: `🔔 ${e.message_fa ?? `${e.instrument}: ${SERVER_EVENT_FA[e.event] ?? e.event}`} — کندل ${when} · ${e.trust ?? 'SYNTHETIC_OR_PAPER'}` }));
+    }
+  }
+
+  async function refreshServer() {
+    try {
+      const [list, inbox] = await Promise.all([client.alerts.list(), server.features?.alertsInbox ? client.alerts.inbox(100) : Promise.resolve({ events: [] })]);
+      server.rules = list?.alerts ?? [];
+      server.inbox = inbox?.events ?? [];
+      renderServer();
+    } catch (error) {
+      showServerError(error, 'فهرست هشدارهای سرور دریافت نشد');
+    }
+  }
+
+  async function removeServer(id) {
+    try {
+      await client.alerts.remove(id);
+      await refreshServer();
+    } catch (error) {
+      showServerError(error, 'حذف هشدار سرور ناموفق بود');
+    }
+  }
+
+  /** Evaluate the server rules of the active chart's instrument on the bars the chart shows (replay cutoff respected). */
+  async function evaluateServer() {
+    const chart = activeChart();
+    if (!chart) return null;
+    const instrument = instrumentFor(chart.symbol);
+    const ids = server.rules.filter((r) => r.instrument === instrument && r.status === 'active').map((r) => r.id);
+    if (!ids.length) {
+      clear(serverStatus);
+      serverStatus.textContent = 'هشدار فعال سرور برای نماد نمودار فعال وجود ندارد.';
+      return null;
+    }
+    const bars = (app.visibleBars?.(chart.id) ?? []).map((b) => ({ time: b.time, open: b.open, high: b.high, low: b.low, close: b.close, volume: Number.isFinite(b.volume) ? b.volume : 0 }));
+    try {
+      const out = await client.alerts.evaluate({ ids, bars: { [instrument]: bars } });
+      server.lastEvaluation = out;
+      clear(serverStatus);
+      serverStatus.textContent = `${faNumber(out?.evaluated ?? 0, 0)} هشدار ارزیابی شد؛ ${faNumber((out?.events ?? []).length, 0)} رویداد (${out?.trust ?? 'SYNTHETIC_OR_PAPER'}).`;
+      for (const e of out?.events ?? []) announce?.(`🔔 ${e.message_fa ?? e.event}`);
+      await refreshServer();
+      return out;
+    } catch (error) {
+      showServerError(error, 'ارزیابی سرور ناموفق بود');
+      return null;
+    }
+  }
+
+  async function probeServer() {
+    try {
+      server.features = detectFeatures(await client.routes());
+    } catch {
+      server.features = { alerts: false };
+    }
+    const on = Boolean(server.features.alerts);
+    serverSection.hidden = !on;
+    const toggleLabel = serverToggle.parentNode;
+    if (toggleLabel) toggleLabel.hidden = !on;
+    serverEval.disabled = !server.features.alertsEvaluate;
+    if (on) await refreshServer();
+    return server.features;
+  }
+
   async function checkGate() {
     try {
       const g = await client.ai.gates();
@@ -230,6 +376,11 @@ export function mountAlertsPanel({ root, doc, app, client, storage, announce }) 
     create,
     remove,
     evaluateAll,
-    onShow() { fillSymbol(); if (!shown) { shown = true; checkGate(); } },
+    server,
+    createServer,
+    evaluateServer,
+    refreshServer,
+    probeServer,
+    onShow() { fillSymbol(); if (!shown) { shown = true; checkGate(); probeServer(); } },
   };
 }
