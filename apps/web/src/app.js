@@ -31,7 +31,7 @@ import { DrawingOverlay, TOOLS, TOOL_BY_SHORTCUT } from './drawing-overlay.js';
 import { chartFormatters, formatDate } from './jalali.js';
 import { searchSymbols, formatNumber, formatPercent, digitsFor, toLatinDigits } from './persian.js';
 import { loadSeries } from '../../../packages/chart-core/src/data/adapter.js';
-import { DrawingStore, DrawingHistory, DrawingType, DrawingError, exportDrawings, importDrawings } from '../../../packages/chart-core/src/drawings.js';
+import { DrawingStore, DrawingHistory, DrawingType, DrawingError, exportDrawings, importDrawings, MAX_IMPORT_DRAWINGS } from '../../../packages/chart-core/src/drawings.js';
 import { LAYOUTS, LINK_GROUPS, createWorkspace, defaultPrefs, parseWorkspace, serializeWorkspace, WorkspaceStore } from '../../../packages/chart-core/src/workspace.js';
 import { parseTimeframe, parseCustomTimeframe, timeframeSeconds, CUSTOM_INTERVAL_BOUNDS } from '../../../packages/chart-core/src/timeframe.js';
 import { Trust } from '../../../packages/chart-core/src/trust.js';
@@ -92,6 +92,10 @@ export const CHART_TYPE_LABELS = Object.freeze({
   'point-and-figure': { fa: 'نقطه و شکل', en: 'Point & Figure', icon: '✕' },
 });
 
+/** DEF-W3-008: largest drawings file the import reads (a 5 000-drawing export is ~1.5 MB). */
+const DRAWINGS_IMPORT_MAX_BYTES = 5 * 1048576;
+/** DEF-W3-008: object-tree rows rendered at most (newest first). */
+const OBJECT_TREE_MAX_ROWS = 300;
 const QUICK_TIMEFRAMES = Object.freeze(['1m', '5m', '15m', '1h', '4h', '1D', '1W']);
 
 const INDICATOR_CATEGORIES = Object.freeze([
@@ -1118,7 +1122,12 @@ export function mountApp({
       tree.appendChild(el('li', { className: 'empty', text: t('ترسیمی برای این نماد نیست', 'No drawings for this symbol') }));
       return;
     }
-    for (const d of [...list].reverse()) {
+    // DEF-W3-008: the tree lists the newest OBJECT_TREE_MAX_ROWS (plus any selected
+    // drawing); thousands of DOM rows would block the main thread after an import.
+    const newestFirst = [...list].reverse();
+    const shown = newestFirst.slice(0, OBJECT_TREE_MAX_ROWS);
+    if (selection.chartId === chartId) for (const d of newestFirst.slice(OBJECT_TREE_MAX_ROWS)) if (selection.ids.includes(d.id)) shown.push(d);
+    for (const d of shown) {
       const selected = selection.chartId === chartId && selection.ids.includes(d.id);
       const li = el('li', { className: `obj${selected ? ' selected' : ''}${d.hidden ? ' hidden-obj' : ''}`, dataset: { drawingId: d.id, type: d.type } });
       const name = el('button', { className: 'obj-name', text: `${TYPE_LABELS_FA[d.type] ?? d.type}${d.text ? ` «${d.text}»` : ''}${d.groupId ? ` · ${t('گروه', 'group')}` : ''}`, attrs: { type: 'button', 'aria-pressed': String(selected) } });
@@ -1143,6 +1152,10 @@ export function mountApp({
       li.appendChild(lock);
       li.appendChild(del);
       tree.appendChild(li);
+    }
+    const more = list.length - shown.length;
+    if (more > 0) {
+      tree.appendChild(el('li', { className: 'empty obj-more', text: t(`و ${digitsFor(more, prefs.digits)} ترسیم قدیمی‌تر (برای کارایی فهرست نمی‌شوند؛ همه روی نمودار رسم می‌شوند)`, `and ${more} older drawings (not listed for performance; all are drawn on the chart)`) }));
     }
   }
 
@@ -1921,6 +1934,13 @@ export function mountApp({
     download(`radar-chart-drawings-${symbol}.json`, exportDrawings(symbol, libraryStore(symbol)), 'application/json');
   });
   on(byId('drawings-import-input'), 'change', async (event) => {
+    // DEF-W3-008: refuse oversized files before reading them, and cap the count
+    const file = event.target.files?.[0];
+    if (file && Number(file.size) > DRAWINGS_IMPORT_MAX_BYTES) {
+      toast(t(`فایل ترسیم‌ها بیش از حد بزرگ است (${digitsFor(Math.round(file.size / 1048576), prefs.digits)} مگابایت؛ سقف ${digitsFor(DRAWINGS_IMPORT_MAX_BYTES / 1048576, prefs.digits)} مگابایت)`, `drawings file too large (limit ${DRAWINGS_IMPORT_MAX_BYTES / 1048576} MB)`));
+      event.target.value = '';
+      return;
+    }
     const read = await readFileInput(event);
     if (!read) return;
     const symbol = symbolOf(state.activeChartId);
@@ -1929,7 +1949,11 @@ export function mountApp({
       commitDrawings(symbol, result.store, 'import');
       toast(`${digitsFor(result.added, prefs.digits)} ${t('ترسیم وارد شد', 'drawings imported')}`);
     } catch (error) {
-      toast(error.message);
+      if (error?.code === 'TOO_MANY_DRAWINGS') {
+        toast(t(`ورود انجام نشد: تعداد ترسیم‌ها از سقف ${digitsFor(MAX_IMPORT_DRAWINGS, prefs.digits)} ترسیم برای هر نماد بیشتر است`, `import refused: more than ${MAX_IMPORT_DRAWINGS} drawings per symbol`));
+      } else {
+        toast(error.message);
+      }
     }
     event.target.value = '';
   });
