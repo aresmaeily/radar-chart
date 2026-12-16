@@ -15,6 +15,9 @@
 import { compute } from '../../../packages/chart-core/src/indicators.js';
 import { detectFeatures } from './api-client.js';
 import { clear, faNumber, faPercent, h, refusalBox } from './panel-dom.js';
+import {
+  COLUMN_CATALOG, ColumnError, SCREENER_CONFIG_KEY, TYPE_FA, addColumn, columnRefs, defaultConfig, displayFa, normalizeConfig, removeColumn, requestColumns,
+} from './screener-columns.js';
 
 export const SCREENER_INDICATORS = Object.freeze(['RSI', 'SMA', 'EMA', 'CCI', 'WILLIAMS_R', 'ATR', 'ADX']);
 const OP_FA = Object.freeze({ '<': 'کمتر از', '>': 'بیشتر از' });
@@ -94,8 +97,8 @@ export function describeCondition(c) {
     : `${c.indicator}(${faNumber(c.period, 0)}) ${OP_FA[c.op]} ${faNumber(c.value)}`;
 }
 
-export function mountScreenerPanel({ root, doc, app, client, adapter }) {
-  const state = { conditions: [{ indicator: 'RSI', period: 14, op: '<', compare: 'value', value: 50 }], results: [], indicatorPath: null, running: false };
+export function mountScreenerPanel({ root, doc, app, client, adapter, storage = null }) {
+  const state = { conditions: [{ indicator: 'RSI', period: 14, op: '<', compare: 'value', value: 50 }], results: [], indicatorPath: null, running: false, config: defaultConfig(), configError: null };
   const condList = h(doc, 'ul', { class: 'w2-list', id: 'screener-conditions' });
   const ind = h(doc, 'select', { id: 'screener-indicator', 'aria-label': 'اندیکاتور' }, SCREENER_INDICATORS.map((i) => h(doc, 'option', { value: i, text: i })));
   const period = h(doc, 'input', { id: 'screener-period', type: 'number', min: '1', max: '500', value: '14', 'aria-label': 'دوره' });
@@ -109,6 +112,28 @@ export function mountScreenerPanel({ root, doc, app, client, adapter }) {
   const pathNote = h(doc, 'p', { class: 'w2-hint', id: 'screener-path' });
   const status = h(doc, 'p', { class: 'w2-status', id: 'screener-status', 'aria-live': 'polite' });
   const tbody = h(doc, 'tbody', { id: 'screener-rows' });
+  const theadRow = h(doc, 'tr', { id: 'screener-head' });
+  const notesEl = h(doc, 'ul', { class: 'w2-list w2-hint', id: 'screener-notes', 'aria-label': 'نمادهای ارزیابی‌نشده' });
+
+  // ---- D16 custom columns
+  const colName = h(doc, 'input', { id: 'screener-col-name', type: 'text', dir: 'ltr', class: 'mono', placeholder: 'rsi14', maxlength: '24', 'aria-label': 'نام ستون (a-z0-9_)' });
+  const colLabel = h(doc, 'input', { id: 'screener-col-label', type: 'text', placeholder: 'برچسب (اختیاری)', maxlength: String(COLUMN_CATALOG.max_label_len), 'aria-label': 'برچسب ستون' });
+  const colExpr = h(doc, 'input', { id: 'screener-col-expr', type: 'text', dir: 'ltr', class: 'mono', placeholder: 'RSI(14) · SMA(50)/close · change_pct(5)', 'aria-label': 'عبارت ستون' });
+  const colType = h(doc, 'select', { id: 'screener-col-type', 'aria-label': 'نوع ستون' }, COLUMN_CATALOG.types.map((t) => h(doc, 'option', { value: t, text: TYPE_FA[t] })));
+  const colDecimals = h(doc, 'input', { id: 'screener-col-decimals', type: 'number', min: '0', max: String(COLUMN_CATALOG.max_decimals), value: '2', 'aria-label': 'تعداد اعشار' });
+  const colError = h(doc, 'p', { class: 'w2-status error', id: 'screener-col-error', role: 'alert' });
+  const colList = h(doc, 'ul', { class: 'w2-list', id: 'screener-columns', 'aria-label': 'ستون‌های سفارشی' });
+  const sortBy = h(doc, 'select', { id: 'screener-sort', 'aria-label': 'مرتب‌سازی بر اساس', onchange: () => setSort(sortBy.value || null, sortDir.value === 'desc') });
+  const sortDir = h(doc, 'select', { id: 'screener-sort-dir', 'aria-label': 'جهت مرتب‌سازی', onchange: () => setSort(sortBy.value || null, sortDir.value === 'desc') },
+    h(doc, 'option', { value: 'desc', text: 'نزولی' }), h(doc, 'option', { value: 'asc', text: 'صعودی' }));
+  const columnsBox = h(doc, 'details', { class: 'w2-field', id: 'screener-columns-box', open: true },
+    h(doc, 'summary', { text: `ستون‌های سفارشی (حداکثر ${faNumber(COLUMN_CATALOG.max_columns, 0)})` }),
+    colList,
+    h(doc, 'div', { class: 'w2-row' }, colName, colLabel, colExpr, colType, colDecimals,
+      h(doc, 'button', { type: 'button', class: 'button', id: 'screener-col-add', text: 'افزودن ستون', onclick: () => onAddColumn() })),
+    colError,
+    h(doc, 'div', { class: 'w2-row' }, 'مرتب‌سازی: ', sortBy, sortDir),
+    h(doc, 'p', { class: 'w2-hint', text: `توابع: ${Object.keys(COLUMN_CATALOG.functions).join('، ')} · فیلدها مانند close، plp، tvol · عبارت غربال می‌تواند نام ستون را به کار ببرد (مثلاً rsi14 < 30). ستون‌ها فقط در غربال سمت سرور محاسبه می‌شوند.` }));
 
   root.appendChild(h(doc, 'div', { class: 'screener-panel' },
     h(doc, 'h2', { class: 'w2-title', text: 'غربالگر' }),
@@ -119,17 +144,140 @@ export function mountScreenerPanel({ root, doc, app, client, adapter }) {
         renderConditions();
       } })),
     serverRow,
+    columnsBox,
     h(doc, 'div', { class: 'w2-row' }, runBtn),
     status, pathNote,
     h(doc, 'table', { class: 'w2-table', id: 'screener-table' },
-      h(doc, 'thead', {}, h(doc, 'tr', {}, h(doc, 'th', { text: 'نماد' }), h(doc, 'th', { text: 'آخرین' }), h(doc, 'th', { text: 'مقادیر' }), h(doc, 'th', { text: 'نتیجه' }))),
+      h(doc, 'thead', {}, theadRow),
       tbody),
+    notesEl,
     h(doc, 'p', { class: 'w2-hint', text: 'روی داده ساختگی/کاغذی اجرا می‌شود؛ نتیجه‌ها توصیف بازار واقعی نیستند.' })));
 
   function renderConditions() {
     clear(condList);
     state.conditions.forEach((c, i) => condList.appendChild(h(doc, 'li', { dataset: { index: String(i) } }, describeCondition(c),
       h(doc, 'button', { type: 'button', class: 'icon-btn', 'aria-label': 'حذف شرط', text: '✕', onclick: () => { state.conditions.splice(i, 1); renderConditions(); } }))));
+  }
+
+  /* ---------------------------------------------------------------- D16 columns + persistence */
+
+  function showColError(error) {
+    colError.textContent = error ? error.message : '';
+    colError.dataset.rule = error?.rule ?? error?.detail?.rule ?? '';
+    for (const li of colList.children) li.dataset.invalid = String(Boolean(error && li.dataset.name === (error.column ?? error.detail?.column)));
+  }
+
+  function saveConfig({ toWorkspace = true } = {}) {
+    state.config = { ...state.config, expression: expr.value.trim() };
+    try { storage?.setItem?.(SCREENER_CONFIG_KEY, JSON.stringify(state.config)); } catch { /* storage full/blocked: workspace copy still holds it */ }
+    if (toWorkspace) app.persist?.();
+  }
+
+  /** Replace the whole config (validated first; an invalid one is refused, never half-applied). */
+  function applyConfig(raw, { save = true } = {}) {
+    let cfg;
+    try {
+      cfg = normalizeConfig(raw);
+    } catch (error) {
+      state.configError = error;
+      showColError(error);
+      return { ok: false, error: { rule: error.rule, message: error.message, column: error.column } };
+    }
+    state.config = cfg;
+    state.configError = null;
+    expr.value = cfg.expression;
+    showColError(null);
+    renderColumns();
+    if (save) saveConfig();
+    return { ok: true, config: getConfig() };
+  }
+
+  function getConfig() {
+    return JSON.parse(JSON.stringify({ ...state.config, expression: expr.value.trim() }));
+  }
+
+  function onAddColumn() {
+    try {
+      const cfg = addColumn(getConfig(), { name: colName.value.trim(), label: colLabel.value.trim() || null, expr: colExpr.value, type: colType.value, decimals: colDecimals.value === '' ? 2 : Number(colDecimals.value) });
+      state.config = cfg;
+      showColError(null);
+      colName.value = '';
+      colLabel.value = '';
+      colExpr.value = '';
+      renderColumns();
+      saveConfig();
+      return { ok: true };
+    } catch (error) {
+      if (!(error instanceof ColumnError)) throw error;
+      showColError(error);
+      return { ok: false, error };
+    }
+  }
+
+  function onRemoveColumn(name, cascade = false) {
+    try {
+      const { config, effects } = removeColumn(getConfig(), name, { cascade });
+      state.config = config;
+      expr.value = config.expression;
+      renderColumns();
+      saveConfig();
+      colError.textContent = effects.includes('expression-cleared') ? `ستون «${name}» حذف شد و عبارت غربال که به آن ارجاع داشت پاک شد.` : '';
+      colError.dataset.rule = effects.join(' ');
+      return { ok: true, effects };
+    } catch (error) {
+      if (!(error instanceof ColumnError)) throw error;
+      showColError(error);
+      if (error.rule === 'COLUMN_REFERENCED') {
+        colError.appendChild(h(doc, 'button', { type: 'button', class: 'button ghost', id: 'screener-col-cascade', dataset: { name }, text: 'حذف و پاک‌کردن عبارت', onclick: () => onRemoveColumn(name, true) }));
+      }
+      return { ok: false, error };
+    }
+  }
+
+  function setSort(by, descending) {
+    state.config = { ...state.config, sort: { by, descending } };
+    saveConfig();
+  }
+
+  function renderColumns() {
+    clear(colList);
+    const refs = columnRefs(expr.value, state.config.columns);
+    for (const c of state.config.columns) {
+      colList.appendChild(h(doc, 'li', { dataset: { name: c.name, type: c.type, referenced: String(refs.includes(c.name)) } },
+        h(doc, 'code', { class: 'mono', dir: 'ltr', text: c.name }), ` ${c.label ?? ''} = `, h(doc, 'code', { class: 'mono', dir: 'ltr', text: c.expr }),
+        ` (${TYPE_FA[c.type]}${c.type === 'number' || c.type === 'percent' ? `، ${faNumber(c.decimals, 0)} رقم اعشار` : ''})`,
+        h(doc, 'button', { type: 'button', class: 'icon-btn screener-col-remove', 'aria-label': `حذف ستون ${c.name}`, text: '✕', onclick: () => onRemoveColumn(c.name) })));
+    }
+    clear(sortBy);
+    const opts = [['', 'بدون مرتب‌سازی'], ['close', 'آخرین قیمت'], ['change_pct', 'درصد تغییر'], ['symbol', 'نماد'], ...state.config.columns.map((c) => [c.name, c.label || c.name])];
+    for (const [v, t] of opts) sortBy.appendChild(h(doc, 'option', { value: v, text: t, selected: (state.config.sort.by ?? '') === v }));
+    sortBy.value = state.config.sort.by ?? '';
+    sortDir.value = state.config.sort.descending ? 'desc' : 'asc';
+    if (!tbody.firstChild) renderHead();
+  }
+
+  function renderHead(cols = state.config.columns) {
+    clear(theadRow);
+    theadRow.append(h(doc, 'th', { text: 'نماد' }), h(doc, 'th', { text: 'آخرین' }), h(doc, 'th', { text: 'مقادیر' }));
+    for (const c of cols) {
+      theadRow.appendChild(h(doc, 'th', { class: 'screener-col-head', dataset: { col: c.name }, title: c.expr, tabindex: '0', 'aria-sort': state.config.sort.by === c.name ? (state.config.sort.descending ? 'descending' : 'ascending') : 'none',
+        text: c.label || c.name, onclick: () => { setSort(c.name, state.config.sort.by === c.name ? !state.config.sort.descending : true); renderColumns(); run(); } }));
+    }
+    theadRow.appendChild(h(doc, 'th', { text: 'نتیجه' }));
+  }
+
+  /** Initial config: the workspace's screener section when the app holds one, else this panel's local key. */
+  function restore() {
+    const fromWorkspace = app.getScreenerConfig?.();
+    let local = null;
+    try { local = JSON.parse(storage?.getItem?.(SCREENER_CONFIG_KEY) ?? 'null'); } catch { local = null; }
+    const r = applyConfig(fromWorkspace ?? local, { save: false });
+    if (!r.ok) {
+      const error = state.configError;
+      applyConfig(null, { save: false });
+      state.configError = error;
+      showColError(error); // an unreadable saved config is reported, never half-applied
+    }
   }
 
   /** Which path runs: server screener, server indicators, or local chart-core. Cached per mount. */
@@ -156,11 +304,15 @@ export function mountScreenerPanel({ root, doc, app, client, adapter }) {
   }
 
   async function runServer(expression) {
-    const r = await client.screener({ expression, limit: 200 });
+    const cfg = state.config;
+    const payload = { expression, limit: 200 };
+    if (cfg.columns.length) payload.columns = requestColumns(cfg);
+    if (cfg.sort.by) { payload.sort_by = cfg.sort.by; payload.descending = cfg.sort.descending; }
+    const r = await client.screener(payload);
     state.server = r;
     return (r.rows ?? []).map((row) => ({
       symbol: row.symbol ?? row.instrument_id, name: row.name, instrumentId: row.instrument_id, pass: true, close: row.close ?? null,
-      changePct: row.change_pct ?? null, values: Object.values(row.evidence ?? {}), evidence: row.evidence ?? {}, source: 'server',
+      changePct: row.change_pct ?? null, values: Object.values(row.evidence ?? {}), evidence: row.evidence ?? {}, columns: row.columns ?? null, source: 'server',
     }));
   }
 
@@ -209,6 +361,17 @@ export function mountScreenerPanel({ root, doc, app, client, adapter }) {
     const features = await probe();
     const serverExpr = features.screener ? (expr.value.trim() || conditionsToExpression(state.conditions)) : null;
     if (!serverExpr && !state.conditions.length) return state.results;
+    try {
+      normalizeConfig(getConfig()); // client-side check (same rules as the server) before any request
+    } catch (error) {
+      showColError(error);
+      clear(status);
+      status.appendChild(refusalBox(doc, { kind: 'refusal', code: error.code, message: error.message, detail: { rule: error.rule, column: error.column } }, 'ستون‌ها در مرورگر بررسی و رد شدند؛ درخواستی ارسال نشد.'));
+      status.dataset.side = 'client';
+      return [];
+    }
+    status.dataset.side = '';
+    if (serverExpr) saveConfig();
     state.running = true;
     runBtn.disabled = true;
     status.textContent = 'در حال غربال…';
@@ -225,8 +388,11 @@ export function mountScreenerPanel({ root, doc, app, client, adapter }) {
           state.results = [];
           state.error = error;
           clear(tbody);
+          clear(notesEl);
           status.textContent = '';
           pathNote.textContent = '';
+          status.dataset.side = 'server';
+          if (error?.detail?.column || error?.detail?.rule) showColError({ message: error.message, rule: error.detail.rule, column: error.detail.column });
           status.appendChild(refusalBox(doc, error, 'سرور عبارت غربال را نپذیرفت؛ نتیجه‌ای ساخته نشد.'));
           state.running = false;
           runBtn.disabled = false;
@@ -246,13 +412,26 @@ export function mountScreenerPanel({ root, doc, app, client, adapter }) {
     }
     if (state.indicatorPath?.kind !== 'server') results.sort((a, b) => Number(b.pass) - Number(a.pass) || a.symbol.localeCompare(b.symbol, 'fa'));
     state.results = results;
+    const shownCols = state.indicatorPath?.kind === 'server' ? (state.server?.columns ?? []) : [];
+    renderHead(shownCols);
     clear(tbody);
+    clear(notesEl);
     for (const r of results) {
       tbody.appendChild(h(doc, 'tr', { class: `screener-row ${r.pass ? 'pass' : 'fail'}`, dataset: { symbol: r.symbol, pass: String(r.pass) }, tabindex: '0', onclick: () => app.chooseSymbol(r.symbol) },
         h(doc, 'td', { text: r.symbol, title: r.name ?? '' }),
         h(doc, 'td', { class: 'mono', text: faNumber(r.close) }),
         h(doc, 'td', { class: 'mono', text: r.error ? r.error : (r.evidence ? Object.entries(r.evidence).map(([k, v]) => `${k}=${faNumber(v)}`).join(' · ') : r.values.map((v) => faNumber(v)).join(' · ')) + (Number.isFinite(r.changePct) ? ` (${faPercent(r.changePct)})` : '') }),
+        shownCols.map((c) => {
+          const cell = r.columns?.[c.name];
+          const isNull = !cell || cell.value === null || cell.value === undefined;
+          return h(doc, 'td', { class: `mono screener-cell${isNull ? ' null' : ''}`, dataset: { col: c.name, null: String(isNull), value: isNull ? '' : String(cell.value) }, title: isNull ? (cell?.reason ?? 'بدون مقدار') : c.expr, 'aria-label': isNull ? `بدون مقدار: ${cell?.reason ?? ''}` : null, text: displayFa(cell) });
+        }),
         h(doc, 'td', { text: r.pass ? '✓ منطبق' : '—' })));
+    }
+    if (state.indicatorPath?.kind === 'server') {
+      for (const ne of state.server?.not_evaluable ?? []) notesEl.appendChild(h(doc, 'li', { class: 'screener-not-evaluable', dataset: { symbol: ne.symbol ?? ne.instrument_id } }, `${ne.symbol ?? ne.instrument_id}: ${ne.reason}`));
+    } else if (state.config.columns.length) {
+      notesEl.appendChild(h(doc, 'li', { class: 'screener-columns-skipped', text: 'ستون‌های سفارشی فقط در غربال سمت سرور محاسبه می‌شوند؛ این نتیجه از مسیر محلی است و ستون‌ها نمایش داده نشده‌اند.' }));
     }
     status.textContent = state.indicatorPath?.kind === 'server'
       ? `${faNumber(state.server?.matched ?? results.length, 0)} از ${faNumber(state.server?.universe ?? results.length, 0)} نماد منطبق‌اند (سرور).`
@@ -262,6 +441,18 @@ export function mountScreenerPanel({ root, doc, app, client, adapter }) {
     return results;
   }
 
+  expr.addEventListener('change', () => { renderColumns(); saveConfig(); });
   renderConditions();
-  return { state, run, probe };
+  restore();
+  const controller = {
+    state, run, probe, getConfig, applyConfig,
+    // The dock calls onShow when the tab opens: learn the server's routes then, so the
+    // filter field (server-only) is usable before the first run.
+    onShow: () => { probe().catch(() => {}); },
+    addColumn: (c) => { colName.value = c.name ?? ''; colLabel.value = c.label ?? ''; colExpr.value = c.expr ?? ''; colType.value = c.type ?? 'number'; colDecimals.value = String(c.decimals ?? 2); return onAddColumn(); },
+    removeColumn: onRemoveColumn,
+  };
+  // Public api (D13 workspace export/import carries this): app.getScreenerConfig / app.setScreenerConfig.
+  app.registerScreenerConfig?.({ get: getConfig, set: (cfg) => applyConfig(cfg, { save: true }) });
+  return controller;
 }

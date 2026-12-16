@@ -123,3 +123,36 @@ sent (`403 IDENTITY_MISMATCH`); on `orchestrate` / `strategy/design` / `research
 `actor_kind` can only downgrade a human to `machine`; a `machine` principal can never release the kill switch,
 approve a candidate or curate a lesson (governor: `409 HUMAN_ONLY` / `HUMAN_APPROVAL_REQUIRED`).
 Audit: one hash-chained row per attempt with action `ai:<route>` (e.g. `ai:kill-switch`).
+
+## Screener custom columns (D16, Agent 3b)
+`POST /v1/screener` accepts `columns: [{name, label?, expr, type, decimals?, sort?}]` (≤10). `GET /v1/screener/fields`
+publishes the catalog and limits under `columns`; `POST /v1/screener/columns/validate` validates columns (and an
+optional `expression` naming them) without screening. Implementation: `services/quant/screener.py`
+(`compile_columns`, whitelist AST walker, no eval/exec); client mirror `apps/web/src/screener-columns.js`.
+
+- **name** `^[a-z][a-z0-9_]{1,23}$`, unique, not a DSL keyword / upstream filter_dsl field or function / catalog
+  function / row key (`reserved` in the catalog) → else `NAME_INVALID` / `NAME_COLLISION`.
+- **expr** ≤160 chars, ≤60 AST nodes; fields from `fields` (text: symbol, name, industry); functions
+  `sma ema high low avg_volume change_pct` (1–300), `rsi cci williams_r adx` (2–100), `atr` (1–100), one integer
+  literal period each; `contains(text_field, 'str')`; `+ - * /`, comparisons, `and/or/not`. Identifiers are
+  case-insensitive; Persian digits accepted. Columns cannot reference other columns.
+- **type** `number | percent | bool | text` must match the expression's static kind (`TYPE_MISMATCH`);
+  `decimals` 0–6 (default 2); `sort` `asc|desc` on at most one column = default sort when `sort_by` is absent.
+- Refusals: 422 `INVALID_INPUT` (or `PARAM_OUT_OF_BOUNDS` for a period, `INPUT_UNAVAILABLE` for an owner-gated
+  field) with a Persian `message` and `detail = {rule, column?}`; rules: `UNKNOWN_FUNCTION ARITY PARAM_TYPE
+  PARAM_RANGE NAME_INVALID NAME_COLLISION TOO_MANY_COLUMNS EXPR_TOO_LONG EXPR_TOO_COMPLEX EXPR_EMPTY TYPE_MISMATCH
+  TYPE_INVALID DECIMALS_RANGE LABEL_INVALID SORT_INVALID UNKNOWN_FIELD SYNTAX`; filter/sort: `UNKNOWN_FIELD_OR_COLUMN`
+  (`detail.name`), `SORT_UNKNOWN`.
+- Output: each row gets `columns: {name: {value, display, reason}}`. Numbers are rounded half-even to `decimals`;
+  `display` is a fixed-decimal ASCII string (`"12.30"`, `"-1.25%"`, `"true"`; never `-0.00`). A value that cannot be
+  computed is `value: null, display: null` with a Persian `reason` (insufficient bars states needed vs available,
+  e.g. `sma(300)` needs 300 bars; warm-up null; missing volume; division by zero) — never 0.
+- Filter ↔ column: the `expression` may name columns; it is validated by the upstream DSL with each column
+  reference replaced by a placeholder, and evaluated with the column's value substituted. A row whose referenced
+  column is null goes to `not_evaluable` with the reason. `sort_by` may be a column name. Sorting is deterministic:
+  nulls last in both directions, ties by symbol (stable). Response adds `columns` (compiled defs), `column_refs`,
+  and `sort {by, descending, ties, nulls}`.
+- Web: the config `{version: 1, columns, expression, sort}` is stored under localStorage `radar.screener.config` and
+  in the workspace document key `screener`; `window.radarApp.getScreenerConfig()` / `setScreenerConfig(cfg)`
+  (validated; returns `{ok:false, error:{rule,message,column}}` on refusal) are the public API for D13 export/import.
+

@@ -276,8 +276,13 @@ def column_catalog() -> dict[str, Any]:
         "name_pattern": NAME_PATTERN, "types": list(COLUMN_TYPES),
         "functions": {k: {"min": v["min"], "max": v["max"], "need": v["need"], "fa": v["fa"]} for k, v in COLUMN_FUNCTIONS.items()},
         "fields": sorted(SUPPORTED_FIELDS), "text_fields": sorted(TEXT_FIELDS), "bool_fields": sorted(BOOL_FIELDS),
-        "reserved": sorted(_RESERVED | set(fdsl.ALLOWED_FIELDS) | set(fdsl.ALLOWED_FUNCTIONS) | set(COLUMN_FUNCTIONS)),
+        "reserved": sorted(reserved_names()),
     }
+
+
+def reserved_names() -> set[str]:
+    """Names a custom column may not take: DSL keywords, every upstream field/function, the column catalog, row keys."""
+    return _RESERVED | set(fdsl.ALLOWED_FIELDS) | set(fdsl.ALLOWED_FUNCTIONS) | set(COLUMN_FUNCTIONS) | set(SUPPORTED_FIELDS) | {"change_pct", "instrument_id", "time", "market"}
 
 
 def _col_err(rule: str, message: str, column: str | None = None, code: str = "INVALID_INPUT") -> ScreenerRefusal:
@@ -421,7 +426,7 @@ def compile_columns(columns: list[dict] | None) -> list[CompiledColumn]:
     columns = list(columns or [])
     if len(columns) > MAX_COLUMNS:
         raise _col_err("TOO_MANY_COLUMNS", f"حداکثر {MAX_COLUMNS} ستون سفارشی مجاز است؛ {len(columns)} ستون داده شد")
-    reserved = _RESERVED | set(fdsl.ALLOWED_FIELDS) | set(fdsl.ALLOWED_FUNCTIONS) | set(COLUMN_FUNCTIONS) | set(SUPPORTED_FIELDS) | {"close", "change_pct", "instrument_id", "time", "market"}
+    reserved = reserved_names()
     out: list[CompiledColumn] = []
     seen: set[str] = set()
     sorted_cols = 0
