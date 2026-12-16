@@ -14,6 +14,8 @@ import { get } from 'node:http';
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO = resolve(HERE, '../../..');
 
+export const E2E_KEYS = Object.freeze({ author: 'e2e-author-key-0123456789', reviewer: 'e2e-reviewer-key-0123456789', approver: 'e2e-approver-key-0123456789' });
+
 function ping(url) {
   return new Promise((ok) => {
     const req = get(url, (res) => { res.resume(); ok(res.statusCode === 200); });
@@ -37,6 +39,8 @@ export async function startChartApi({ port = Number(process.env.E2E_API_PORT ?? 
     RADAR_DATA_DIR: dataDir,
     CHART_LIFECYCLE_DB: join(dataDir, 'lifecycle.sqlite'),
     CHART_API_KEY: 'e2e-test-key-0123456789abcdef',
+    // SEC-016 principals: separation of duties needs three distinct humans (test-only keys).
+    CHART_API_PRINCIPALS: JSON.stringify(Object.entries(E2E_KEYS).map(([id, key]) => ({ id: `e2e-${id}`, roles: id === 'author' ? ['author', 'operator'] : [id], key }))),
     PYTHONDONTWRITEBYTECODE: '1',
     // One browser on one IP drives ~40 AI calls across the suite; the default AI bucket
     // (burst 10, 30/min) would turn later calls into 429s. The limiter itself is covered by
@@ -60,7 +64,8 @@ export async function startChartApi({ port = Number(process.env.E2E_API_PORT ?? 
   }
   return {
     base,
-    key: env.CHART_API_KEY,
+    key: E2E_KEYS.author,
+    keys: E2E_KEYS,
     async stop() {
       proc.kill();
       await new Promise((r) => setTimeout(r, 200));

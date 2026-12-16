@@ -54,13 +54,15 @@ function expectOnlyAllowed(errors, allowed = {}) {
   }
 }
 
-async function openWithApi(page, { apiBase = api.base, extra = '' } = {}) {
-  await page.addInitScript(() => {
+async function openWithApi(page, { apiBase = api.base, extra = '', key = api.keys.author } = {}) {
+  // Guarded AI routes (SEC-016) need an author key: seeded into sessionStorage like the settings field does.
+  await page.addInitScript((k) => {
     if (!sessionStorage.getItem('__e2e_cleared')) {
       localStorage.clear();
       sessionStorage.setItem('__e2e_cleared', '1');
+      if (k) sessionStorage.setItem('radar.wave2.api-key', k);
     }
-  });
+  }, key);
   await page.goto(`/index.html?api=${encodeURIComponent(apiBase)}${extra}`);
   await page.waitForFunction(() => window.radarApp && window.radarApp.getState().status === 'ready' && window.radarWave2, null, { timeout: 20_000 });
 }
@@ -257,34 +259,45 @@ test('strategy designer: Persian NL → clarification → RSL preview → valida
 
   // The designer's backtest hook as the server reports it (Agent 4's quant hook once merged).
   const hook = await page.evaluate(async (base) => (await (await fetch(`${base}/v1/ai/research/hook`)).json()).hook, api.base);
-  await page.fill('#strategy-actor', 'علیرضا');
-  await page.fill('#strategy-rationale', 'آزمایش');
+  const useKey = async (key) => {
+    await page.click('#w2-tab-settings');
+    await page.fill('#api-key', key);
+    await page.click('#api-key-save');
+    await expect(page.locator('#api-key-state')).toHaveAttribute('data-set', 'true');
+    await page.click('#w2-tab-strategy');
+  };
+  // No actor field: the decider is the key's principal (SEC-016).
+  await expect(page.locator('#strategy-actor')).toHaveCount(0);
+  await expect(page.locator('#strategy-actor-note')).toContainText('کلید API');
+  await page.click('#strategy-backtest');
   if (hook.hook === 'not_connected') {
-    // not connected → candidate stays a candidate; approval refused without a backtest envelope (409)
-    await page.click('#strategy-backtest');
     await expect(page.locator('#strategy-backtest-status')).toHaveAttribute('data-status', 'not_connected');
+    await useKey(api.keys.approver);
+    await page.fill('#strategy-rationale', 'آزمایش');
     await page.click('#strategy-approve');
     await expect(page.locator('#strategy-action-result .w2-refusal')).toHaveAttribute('data-code', 'BACKTEST_EVIDENCE_REQUIRED');
     await expect(page.locator('#strategy-states [data-state="approved_for_lifecycle_entry"]')).not.toHaveAttribute('aria-current', 'step');
     expectOnlyAllowed(errors, { 409: 1 });
     return;
   }
-  // connected → the deterministic backtest envelope is attached; approval still needs human review first
-  await page.click('#strategy-backtest');
+  // connected → the deterministic envelope is attached (author key)
   await expect(page.locator('#strategy-backtest-status')).toHaveAttribute('data-status', 'completed', { timeout: 30_000 });
   await expect(page.locator('#strategy-states [data-state="backtest_attached"]')).toHaveAttribute('aria-current', 'step');
-  await page.fill('#strategy-actor', 'علیرضا');
+  // the author cannot decide: role refused (403), state unchanged
   await page.fill('#strategy-rationale', 'آزمایش');
   await page.click('#strategy-approve');
-  await expect(page.locator('#strategy-action-result .w2-refusal')).toHaveAttribute('data-code', 'ILLEGAL_TRANSITION');
+  await expect(page.locator('#strategy-action-result .w2-refusal')).toHaveAttribute('data-code', 'ROLE_REQUIRED');
   await expect(page.locator('#strategy-states [data-state="approved_for_lifecycle_entry"]')).not.toHaveAttribute('aria-current', 'step');
+  // a reviewer submits it for human review, a distinct approver approves
+  await useKey(api.keys.reviewer);
   await page.click('#strategy-review');
   await expect(page.locator('#strategy-states [data-state="awaiting_human_review"]')).toHaveAttribute('aria-current', 'step');
-  await page.fill('#strategy-actor', 'علیرضا');
+  await useKey(api.keys.approver);
   await page.fill('#strategy-rationale', 'آزمایش');
   await page.click('#strategy-approve');
   await expect(page.locator('#strategy-states [data-state="approved_for_lifecycle_entry"]')).toHaveAttribute('aria-current', 'step');
-  expectOnlyAllowed(errors, { 409: 1 });
+  await expect(page.locator('#strategy-history')).toContainText('e2e-approver');
+  expectOnlyAllowed(errors, { 403: 1 });
 });
 
 test('watchlists: multiple lists, API prices, Persian sort, quick switch, open symbol, persistence', async ({ page }) => {

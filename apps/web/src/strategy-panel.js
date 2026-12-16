@@ -10,6 +10,7 @@
  */
 
 import { clear, faNumber, h, refusalBox } from './panel-dom.js';
+import { isAuthRefusal } from './api-client.js';
 
 export const CANDIDATE_STATES = Object.freeze([
   { id: 'needs_clarification', fa: 'نیاز به شفاف‌سازی' },
@@ -31,6 +32,17 @@ const TERMINAL_EXTRA = Object.freeze({ rsl_invalid: 'RSL نامعتبر' });
 export const TEXT_MERGED_CLARIFICATIONS = Object.freeze(['exit_rule', 'no_strategy', 'unsupported_indicator', 'entry_conflict']);
 
 /** Build the next design request from the base text and the user's answers. Pure. */
+const REFUSAL_HINTS = Object.freeze({
+  BACKTEST_EVIDENCE_REQUIRED: 'تأیید بدون پاکت شواهد بک‌تست قطعی ممکن نیست؛ ابتدا «درخواست بک‌تست».',
+  HUMAN_APPROVAL_REQUIRED: 'فقط یک انسان می‌تواند تصمیم بگیرد.',
+  ILLEGAL_TRANSITION: 'این گام در وضعیت فعلی کاندید مجاز نیست (ابتدا ارسال برای بازبینی انسانی).',
+  SELF_REVIEW_REFUSED: 'نویسنده کاندید نمی‌تواند آن را بازبینی کند؛ کلید یک بازبین دیگر لازم است.',
+  SELF_APPROVAL_REFUSED: 'نویسنده یا بازبین نمی‌تواند تأیید کند؛ کلید یک تأییدکننده مستقل لازم است.',
+  DISTINCT_APPROVER_REQUIRED: 'تأییدکننده باید از نویسنده و بازبین متفاوت باشد.',
+  IDENTITY_MISMATCH: 'نام اعلام‌شده با هویت کلید API یکی نیست.',
+  ROLE_REQUIRED: 'کلید فعلی نقش لازم را ندارد.',
+});
+
 export function mergeAnswers(text, answers = {}) {
   const extra = [];
   const rest = {};
@@ -63,7 +75,7 @@ export function mountStrategyPanel({ root, doc, client, announce }) {
     clear(out);
     out.appendChild(h(doc, 'p', { class: 'w2-status', text: 'در حال طراحی…' }));
     try {
-      state.result = await client.ai.strategyDesign({ text: req.text, answers: req.answers, actor: 'chart-ui' });
+      state.result = await client.ai.strategyDesign({ text: req.text, answers: req.answers }) /* SEC-016: the key's principal is the author; no body actor */;
       state.candidate = state.result.candidate_id ? state.result : null;
       state.error = null;
       render();
@@ -176,14 +188,13 @@ export function mountStrategyPanel({ root, doc, client, announce }) {
       } catch (error) {
         state.decisionError = error;
         const reason = error?.aiCode ?? error?.code;
-        msg.appendChild(refusalBox(doc, error, reason === 'BACKTEST_EVIDENCE_REQUIRED'
-          ? 'تأیید بدون پاکت شواهد بک‌تست قطعی ممکن نیست. موتور بک‌تست هنوز به طراح وصل نیست (Owner-gated).'
-          : reason === 'HUMAN_APPROVAL_REQUIRED' ? 'فقط یک انسان نام‌دار می‌تواند تصمیم بگیرد.' : ''));
+        msg.appendChild(refusalBox(doc, error, REFUSAL_HINTS[reason] ?? (isAuthRefusal(error) ? 'کلید API با نقش لازم را در «تنظیمات» وارد کنید.' : '')));
       }
     };
-    const actor = h(doc, 'input', { id: 'strategy-actor', type: 'text', placeholder: 'نام بازبین انسانی', 'aria-label': 'نام بازبین' });
+    // SEC-016: who decides is the principal behind the API key, never a name typed in the body.
+    const who = h(doc, 'p', { class: 'w2-hint', id: 'strategy-actor-note', text: 'بازبین/تأییدکننده = هویت کلید API همین نشست (بازبینی: نقش reviewer؛ تصمیم: نقش approver، متفاوت از نویسنده و بازبین).' });
     const rationale = h(doc, 'input', { id: 'strategy-rationale', type: 'text', placeholder: 'دلیل تصمیم', 'aria-label': 'دلیل تصمیم' });
-    const decide = (decision) => run(() => client.ai.candidateDecision(c.candidate_id, { decision, actor: actor.value.trim() || 'unnamed', actor_kind: 'human', rationale: rationale.value }));
+    const decide = (decision) => run(() => client.ai.candidateDecision(c.candidate_id, { decision, actor_kind: 'human', rationale: rationale.value }));
     const backtestNote = c.backtest ? h(doc, 'p', { class: 'w2-hint', id: 'strategy-backtest-status', dataset: { status: c.backtest.status ?? '' }, text: `بک‌تست: ${c.backtest.status}${c.backtest.reason ? ` — ${c.backtest.reason}` : ''}${c.backtest.message ? ` — ${c.backtest.message}` : ''}` }) : null;
     box.append(
       h(doc, 'h3', { class: 'ai-section-title', text: `کاندید ${c.candidate_id}` }),
@@ -193,7 +204,7 @@ export function mountStrategyPanel({ root, doc, client, announce }) {
       backtestNote,
       h(doc, 'fieldset', { class: 'menu-section strategy-decision' },
         h(doc, 'legend', { text: 'تصمیم انسانی (نیازمند شواهد بک‌تست)' }),
-        actor, rationale,
+        who, rationale,
         h(doc, 'button', { type: 'button', class: 'button', id: 'strategy-approve', text: 'تأیید', onclick: () => decide('approve') }),
         h(doc, 'button', { type: 'button', class: 'button ghost', id: 'strategy-reject', text: 'رد', onclick: () => decide('reject') })),
       msg);

@@ -514,7 +514,7 @@ export function mountAiPanel({ root, doc, app, client, adapter, highlighter, ann
     clear(challengeEl);
     challengeEl.appendChild(h(doc, 'p', { class: 'w2-status', text: 'متخصص‌ها و شکاک در حال بررسی…' }));
     try {
-      const out = await client.ai.orchestrate({ analysis_input: state.lastInput, actor: 'chart-ui' });
+      const out = await client.ai.orchestrate({ analysis_input: state.lastInput }) /* SEC-016: principal = key */;
       state.orchestration = out;
       clear(challengeEl);
       const syn = out.synthesis ?? {};
