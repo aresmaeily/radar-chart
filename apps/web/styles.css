@@ -83,7 +83,14 @@ button, select, input, textarea { font: inherit; color: inherit; }
   background: var(--panel); border-bottom: 1px solid var(--border);
   overflow-x: auto; overflow-y: visible; scrollbar-width: thin;
 }
-.brand { display: flex; align-items: center; gap: 8px; padding-inline-end: 8px; white-space: nowrap; }
+/* DEF-W4-001: controls keep their natural size (icon buttons were being
+   squeezed to ~15 px and the row overflowed, pushing the workspace-reset
+   button off the viewport edge whenever the host's fallback fonts rendered
+   Persian labels wider). Only the brand text and the symbol box give way. */
+.topbar > * { flex-shrink: 0; }
+.brand { display: flex; align-items: center; gap: 8px; padding-inline-end: 8px; white-space: nowrap; flex: 0 0.2 auto; min-width: 26px; overflow: hidden; }
+.brand-mark { flex: none; }
+.brand-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .brand-mark { width: 18px; height: 18px; border-radius: 4px; background: conic-gradient(from 210deg, var(--accent), #00bcd4, var(--up), var(--accent)); }
 .brand-text { font-weight: 700; font-size: 14px; }
 .tb-group { display: flex; align-items: center; gap: 2px; position: relative; }
@@ -109,9 +116,9 @@ button, select, input, textarea { font: inherit; color: inherit; }
 .file-button { display: inline-flex; align-items: center; cursor: pointer; }
 
 /* symbol search */
-.symbol-search { position: relative; }
+.symbol-search { position: relative; flex: 0 1 190px; min-width: 112px; }
 #symbol-search {
-  width: 190px; height: 32px; border-radius: 4px; border: 1px solid var(--border);
+  width: 100%; height: 32px; border-radius: 4px; border: 1px solid var(--border);
   background: var(--panel-2); padding: 0 10px; color: var(--text);
 }
 #symbol-search::placeholder { color: var(--muted); }
@@ -336,6 +343,14 @@ button, select, input, textarea { font: inherit; color: inherit; }
 
 /* hidden on desktop; the mobile media query below shows it */
 #panel-toggle { display: none; }
+
+/* ------------------------------------------------------- laptop widths */
+/* DEF-W4-001: between the phone layout and a wide desktop the full toolbar
+   does not fit (1366 px overflowed by ~48 px), so the longest labels collapse
+   to their icons; each button keeps its title as the accessible name. */
+@media (min-width: 761px) and (max-width: 1400px) {
+  .brand-text, #indicators-button > span:not(.icon), #replay-button > span:not(.icon), #ai-toggle > span:not(.icon) { display: none; }
+}
 
 /* --------------------------------------------------------------- mobile */
 @media (max-width: 760px) {
