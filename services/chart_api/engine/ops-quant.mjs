@@ -34,9 +34,15 @@ export function install(register, core, refusal) {
     return core.build(id, ticks ?? bars, params);
   });
 
-  register('indicators.catalog', () => (core.INDICATOR_SPECS ? core.INDICATOR_SPECS : core.INDICATOR_CATALOG));
-  register('indicators.compute', ({ id, bars, params = {} }) => {
-    if (core.computeIndicator) return core.computeIndicator(id, bars, params);
+  register('indicators.catalog', () => (core.INDICATOR_SPECS ? { version: core.INDICATOR_SPEC_VERSION, specs: core.INDICATOR_SPECS } : { version: 'legacy', specs: core.INDICATOR_CATALOG }));
+  // Batch: several indicators over one bar set in a single engine round-trip (used by alerts/screener/backtest).
+  register('indicators.batch', ({ bars, jobs = [] }) => {
+    if (!Array.isArray(jobs) || jobs.length > 64) throw refusal('INVALID_INPUT', 'jobs must be an array of at most 64 {id, params}');
+    return jobs.map(({ id, params = {} }) => core.computeIndicator(id, bars, params).outputs);
+  });
+  register('indicators.spec', ({ id }) => core.getIndicatorSpec(id));
+  register('indicators.compute', ({ id, bars, params = {}, series }) => {
+    if (core.computeIndicator) return core.computeIndicator(id, bars ?? [], params, { series });
     return { id, outputs: core.compute(id, bars, params) };
   });
 

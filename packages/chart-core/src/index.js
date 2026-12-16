@@ -8,6 +8,8 @@
 export * from './timeframe.js';
 export * from './constructions.js';
 export * from './indicators.js';
+export * from './indicators/specs.js';
+export * as indicatorKernels from './indicators/kernels.js';
 export * from './reference.js';
 export * from './trust.js';
 export * from './drawings.js';
