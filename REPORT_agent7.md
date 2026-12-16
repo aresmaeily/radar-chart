@@ -22,3 +22,45 @@ Branch `agent7/platform`, base `ad17914`. Worktree `work/team/agent7`.
   sha256sum -c SHA256SUMS → all OK
   ```
   Portable: electron-builder's bundled linux makensis is x86_64-only (`Syntax error: word unexpected` on arm64) → script builds a legacy NSIS dir from Debian NSIS 3.11 (`apt-get install nsis`) + electron-builder's cached elevate.exe and sets `ELECTRON_BUILDER_NSIS_DIR`. Reproducibility (measured): web zip packing is deterministic, but zip hashes differ run-to-run because `apps/web/build.mjs` stamps `build-manifest.json.generatedAt`; all 39 per-file SHA-256 were identical across two builds. Windows artifacts: *Implemented* (cross-built), never executed on Windows.
+- **Item 4 — charter full suite** (worktree at 8efdea9, after merge of exec/master-directive-2026-12-11 @0162231):
+  ```
+  verify_import: entries=258 … ok=True
+  pytest -q tests upstream/shekar-saham/backend/tests → exit=0; 1318 passed, 2 skipped, 0 failed, 0 errors (counted from -qq progress dots; addopts -q suppresses the summary line)
+  chart-core: 170/170   apps/web: build OK (39 files), 102/102
+  check_governance: gates closed: scanned 308 source files, no gate opened
+  apps/desktop: 57/57 (0 skip)   apps/android: 11/11
+  ```
+
+## Summary — status per requirement (honest vocabulary)
+
+| Requirement | Status | Evidence |
+|---|---|---|
+| isApiPath exact/'/' match | Tested | protocol.test.js (`/healthy.js`, `/v1`, `/src/v1/x.js` not proxied) |
+| Same-origin proxy, key only in main | Tested (Linux) | real Electron smoke: renderer conn keys = `[baseUrl, proxied]`; keyless POST → 201 `desktop-local` |
+| Sidecar on merged chart_api with Agent 8 auth | Tested (Linux) | sidecar.test.js REAL: 401/401/201, no CORS grant for `http://localhost:5173` |
+| Windows unpacked + portable artifacts | Implemented (cross-built), not run on Windows | dist-release SHA256SUMS |
+| NSIS installer, signing, Windows install/upgrade/rollback | Owner-gated | WINDOWS_INSTALL_TEST_PLAN.md |
+| Android Capacitor project + hardening | Implemented; config Tested (11/11) | `npx cap add/sync android` succeeded without SDK |
+| Android APK/AAB build | Blocked | `./gradlew` → JAVA_HOME/java not found; host aarch64 |
+| Android device testing (D18) | Owner-gated | ANDROID_BUILD_AND_TEST_PLAN.md |
+| Release docs, CHANGELOG, VERSIONING, ROLLBACK | Implemented | docs/release/*, CHANGELOG.md |
+| `make release-artifacts` | Tested on this host | output above; `sha256sum -c` OK |
+
+## Files (wave 2, this session)
+apps/desktop/{src/protocol.js,src/sidecar.js,src/main.js,src/smoke.js,scripts/stage-web.js,README.md,package.json,package-lock.json,test/*.test.js}; apps/android/** (new; native `android/` committed, `www/` + node_modules gitignored); scripts/release/release-artifacts.mjs (new); Makefile (`release-artifacts` target); CHANGELOG.md (new); docs/release/*.md (new); .gitignore (`dist-release/`, `.nsis-system-*/`, `apps/android/www/`, merged `var/`).
+
+## Commits
+9b542c2, 6f6947e, 5930e83 (wave 1/early wave 2) · 6a6a324 merge exec/master-directive-2026-12-11 · 493e322 desktop proxy + Agent 8 principals · 04ba288 android · 8efdea9 release · (this report commit follows).
+
+## Environment notes / blockers
+- Since wave 1 the sandbox lost Xvfb, GTK/NSS libs, make and NSIS; reinstalled with `sudo apt-get install` (xvfb xauth libgtk-3-0t64 libnss3 libasound2t64 libgbm1 … make nsis). A fresh sandbox needs them again for the Electron smoke and `make release-artifacts`.
+- Capacitor 9.x needs Node ≥ 24 (host Node 22) → pinned 8.7.1.
+- Web build is not byte-reproducible (`generatedAt` in build-manifest.json; owned by web track) — per-file hashes stable.
+- E2E port 4795 was not needed: no Playwright run in this item set (desktop smoke uses Electron directly, sidecar uses free/derived ports).
+
+## Owner decisions needed
+1. Desktop principal roles: `desktop-local` = author+operator only (no reviewer/approver). Change only if a single local user should approve their own strategies.
+2. Android API allowlist host(s) (`RADAR_ANDROID_API_ORIGINS`), keystore, Play/channel.
+3. Windows code-signing certificate + a Windows host (or Wine) for the NSIS installer and the install/upgrade/rollback run.
+4. An x86_64/macOS build host with JDK 21 + Android SDK 36 and at least one physical device for D18.
+5. Whether to bundle Python for the desktop sidecar (currently opt-in, repo checkout only).
