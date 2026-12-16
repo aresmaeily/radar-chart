@@ -290,3 +290,6 @@ router.include_router(_indicator_router)
 from services.quant.api import router as _quant_router  # noqa: E402
 
 router.include_router(_quant_router)
+from services.quant.signal_api import router as _signal_router  # noqa: E402
+
+router.include_router(_signal_router)

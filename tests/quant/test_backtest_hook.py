@@ -57,3 +57,34 @@ def test_designer_attaches_the_quant_backtest(tmp_path):
     out = svc.request_backtest(cand["candidate_id"])
     assert out["state"] == "backtest_attached" and out["backtest"]["status"] == "completed", out["backtest"]
     assert out["backtest"]["trust"] == "SYNTHETIC_OR_PAPER"
+
+
+def test_hook_reports_a_real_look_ahead_check():
+    res = get_backtest_hook().submit(req())
+    assert res.metrics["look_ahead_check"] == "passed"
+    detail = res.metrics["look_ahead_detail"]
+    keys = ("decisions_identical", "engine_decisions_identical", "positions_identical", "equity_through_cut_minus_1_identical")
+    assert len(detail["checks"]) >= 3 and all(all(c[k] for k in keys) for c in detail["checks"])
+    assert res.metrics["cost_model"]
+
+
+def test_lookahead_invariance_catches_a_peeking_strategy():
+    from services.quant.engine import BacktestConfig
+    from services.quant.research import lookahead_invariance
+    from services.quant.strategies import Decision
+    from tests.quant.helpers import bars
+
+    class Peeker:  # cheats: buys when the NEXT close is higher
+        strategy_id, risk = "peek", {}
+
+        def prepare(self, b):
+            self.c = [x["close"] for x in b]
+
+        def decide(self, i):
+            nxt = self.c[i + 1] if i + 1 < len(self.c) else self.c[i]
+            return Decision(entry=nxt > self.c[i], exit=nxt < self.c[i])
+
+    data = bars(300, seed=12)
+    assert lookahead_invariance(data, Peeker, BacktestConfig(initial_capital=1e6))["result"] == "failed"
+    from tests.quant.helpers import SmaSide
+    assert lookahead_invariance(data, lambda: SmaSide(5), BacktestConfig(initial_capital=1e6))["result"] == "passed"

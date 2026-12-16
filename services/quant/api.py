@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from typing import Any, Literal
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends
 from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel, Field, ValidationError, model_validator
 
@@ -14,6 +14,7 @@ from services.chart_api.v1 import models as m
 from services.chart_api.v1.errors import Refusal, RefusalCode
 from services.chart_api.v1.indicator_routes import SyntheticSource, resolve_bars
 from services.quant import service
+from services.quant.authz import require_author
 from services.quant.costs import PRESETS, TSE_FEE_SOURCE
 from services.quant.engine import BacktestRefusal
 from services.quant.strategies import TEMPLATES, StrategyError
@@ -97,7 +98,7 @@ async def strategy_catalog() -> dict[str, Any]:
             "cost_presets": PRESETS, "tse_fee_source": TSE_FEE_SOURCE}
 
 
-@router.post("/backtest")
+@router.post("/backtest", dependencies=[Depends(require_author)])
 async def backtest(payload: BacktestRequest) -> dict[str, Any]:
     bars, origin = await _bars(payload.bars, payload.source)
     trust = "SYNTHETIC_OR_PAPER" if origin == "synthetic" else payload.input_trust
@@ -118,7 +119,7 @@ async def backtest_result(run_id: str) -> dict[str, Any]:
     return res
 
 
-@router.post("/walkforward")
+@router.post("/walkforward", dependencies=[Depends(require_author)])
 async def walkforward(payload: WalkForwardRequest) -> dict[str, Any]:
     bars, _ = await _bars(payload.bars, payload.source)
     try:

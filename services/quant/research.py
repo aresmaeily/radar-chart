@@ -165,3 +165,98 @@ def monte_carlo(trades: list[dict], initial: float, *, iterations: int = 1000, s
         "prob_loss": sum(1 for f in finals if f < 0) / iterations,
         "assumptions": "trades treated as i.i.d. (bootstrap) or exchangeable (shuffle); ignores autocorrelation, regime shifts and position-size path effects",
     }
+
+
+class _DecisionRecorder:
+    """Wraps a strategy and records every decide(i) the engine asks for."""
+
+    def __init__(self, inner: Any) -> None:
+        self._inner = inner
+        self.strategy_id = getattr(inner, "strategy_id", "unknown")
+        self.risk = getattr(inner, "risk", {}) or {}
+        self.calls: dict[int, tuple[bool, bool]] = {}
+
+    def prepare(self, bars: list[dict]) -> None:
+        self._inner.prepare(bars)
+
+    def decide(self, i: int):
+        d = self._inner.decide(i)
+        self.calls[i] = (bool(d.entry), bool(d.exit))
+        return d
+
+
+def _positions_before(trades: list[dict], k: int) -> list[dict]:
+    """Position state visible on bars [0, k): entries before k, exits only if before k."""
+    out = []
+    for t in trades:
+        if t["entry_index"] >= k:
+            continue
+        view = {key: t[key] for key in ("entry_signal_index", "entry_index", "entry_price", "qty")}
+        if t["exit_index"] < k:
+            view.update({key: t[key] for key in ("exit_signal_index", "exit_index", "exit_price", "net_pnl", "exit_reason")})
+        else:
+            view["open_at_cut"] = True
+        out.append(view)
+    return out
+
+
+def _perturb_from(bars: list[dict], k: int, rng: random.Random) -> list[dict]:
+    pert = [dict(b) for b in bars]
+    for b in pert[k:]:
+        f = 0.6 + 0.8 * rng.random()
+        for key in ("open", "high", "low", "close"):
+            b[key] = b[key] * f
+        b["high"] = max(b["high"], b["open"], b["close"])
+        b["low"] = min(b["low"], b["open"], b["close"])
+        if isinstance(b.get("volume"), (int, float)):
+            b["volume"] = float(rng.randint(1, 10**6))
+        for lim in ("upperLimit", "lowerLimit"):
+            if isinstance(b.get(lim), (int, float)):
+                b[lim] = b[lim] * f
+    return pert
+
+
+def lookahead_invariance(bars: list[dict], make: Callable[[], Any], cfg: BacktestConfig, *,
+                         cuts: tuple[float, ...] = (0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9), seed: int = 97) -> dict[str, Any]:
+    """Perturb-the-future invariance check (D12/D13 leakage protection).
+
+    For each cut k, every bar at index >= k is rescaled by a seeded random
+    factor (OHLC kept consistent, volume randomised). Under a causal strategy +
+    engine, everything that is knowable on bars [0, k) must be identical
+    between the original and the perturbed series:
+      * the strategy's decision at every bar i < k (probed directly on a fresh
+        prepared instance, so decisions the engine skipped are checked too),
+      * the decisions the engine actually requested during the backtest for i < k,
+      * the position state on [0, k) (entries before k, exits before k),
+      * the equity curve through bar k-1.
+    A decision at bar k-1 may only use bars <= k-1; if it changes when only bars
+    >= k changed, the strategy peeked. Any difference -> "failed".
+    """
+    rng = random.Random(seed)
+    base_rec = _DecisionRecorder(make())
+    base = run_backtest(bars, base_rec, cfg)
+    base_probe = make()
+    base_probe.prepare([dict(b) for b in bars])
+    checks = []
+    seen: set[int] = set()
+    for frac in cuts:
+        k = max(2, min(len(bars) - 1, int(len(bars) * frac)))
+        if k in seen:
+            continue
+        seen.add(k)
+        pert = _perturb_from(bars, k, rng)
+        rec = _DecisionRecorder(make())
+        other = run_backtest(pert, rec, cfg)
+        probe = make()
+        probe.prepare(pert)
+        dec_diff = [i for i in range(k)
+                    if (bool(base_probe.decide(i).entry), bool(base_probe.decide(i).exit)) != (bool(probe.decide(i).entry), bool(probe.decide(i).exit))]
+        eng_same = {i: v for i, v in base_rec.calls.items() if i < k} == {i: v for i, v in rec.calls.items() if i < k}
+        pos_same = _positions_before(base["trades"], k) == _positions_before(other["trades"], k)
+        eq_same = [p["equity"] for p in base["equity"][:k]] == [p["equity"] for p in other["equity"][:k]]
+        checks.append({"cut_index": k, "decisions_identical": not dec_diff, "first_divergent_decision": dec_diff[0] if dec_diff else None,
+                       "engine_decisions_identical": eng_same, "positions_identical": pos_same, "equity_through_cut_minus_1_identical": eq_same})
+    passed = all(c["decisions_identical"] and c["engine_decisions_identical"] and c["positions_identical"] and c["equity_through_cut_minus_1_identical"] for c in checks)
+    return {"result": "passed" if passed else "failed",
+            "method": "perturb-future-bars invariance (seeded rescale of bars >= cut k; compare decisions/positions on [0,k) and equity through k-1)",
+            "seed": seed, "checks": checks}

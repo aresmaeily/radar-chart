@@ -11,9 +11,26 @@ SRC = {"instrument": "IR_TSE:FOLD", "timeframe": "1D", "from": "2022-01-01", "to
 RSL = "INPUT f = 10\nINPUT s = 30\nRISK stop_loss_pct = 6\nENTRY crossover(sma(close, f), sma(close, s))\nEXIT crossunder(sma(close, f), sma(close, s))\n"
 
 
+KEY = "quant-author-key-0123456789"
+HDR = {"X-API-Key": KEY}
+
+
 @pytest.fixture()
-def client() -> TestClient:
-    return TestClient(create_app(include_routers=False))
+def client(monkeypatch) -> TestClient:
+    for name in ("CHART_API_KEY", "CHART_API_KEYS", "CHART_API_PRINCIPALS", "CHART_API_PRINCIPALS_FILE"):
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setenv("CHART_API_PRINCIPALS", '[{"id": "qa", "roles": ["author"], "key": "%s"}, {"id": "rev", "roles": ["reviewer"], "key": "reviewer-only-key-012345"}]' % KEY)
+    monkeypatch.setenv("CHART_RATE_LIMIT_PER_MINUTE", "100000")
+    monkeypatch.setenv("CHART_RATE_LIMIT_BURST", "100000")
+    return TestClient(create_app(include_routers=False), headers=HDR)
+
+
+def test_mutating_quant_routes_need_an_author_key(client):
+    body = {"source": SRC, "strategy": {"template": "buy_and_hold"}}
+    assert client.post("/v1/backtest", json=body, headers={"X-API-Key": ""}).json()["error"]["code"] == "AUTH_INVALID"
+    r = client.post("/v1/backtest", json=body, headers={"X-API-Key": "reviewer-only-key-012345"})
+    assert r.status_code == 403 and r.json()["error"]["code"] == "FORBIDDEN"
+    assert client.post("/v1/walkforward", json={"source": SRC, "template": "ma_cross"}, headers={"X-API-Key": "wrong-key-wrong-key"}).status_code == 401
 
 
 def test_backtest_template_tse_costs_and_get_by_id(client):
