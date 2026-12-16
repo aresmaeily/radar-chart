@@ -105,7 +105,7 @@ def create_app(include_routers: bool = True) -> FastAPI:
         allow_credentials=False,
         allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
         allow_headers=["X-Request-ID", "Content-Type", "X-API-Key", "X-API-Version"],
-        expose_headers=["X-API-Version", "X-Contract-Version", "X-Request-ID"],
+        expose_headers=["X-API-Version", "X-Contract-Version", "X-Request-ID", "Retry-After"],
         max_age=600,
     )
 

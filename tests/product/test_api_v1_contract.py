@@ -140,9 +140,12 @@ def test_mutating_routes_reject_wrong_keys_and_accept_the_right_one(client: Test
     bad = client.post("/v1/lifecycle/s-1/transition", json={"target": "APPROVED", "actor": "a"}, headers={"X-API-Key": KEY})
     body = refusal(bad, RefusalCode.LIFECYCLE_REFUSED, 409)
     assert body["error"]["detail"]["lifecycle_code"] == "SKIP_REFUSED"
+    report_id = client.post(  # SEC-002: the server issues the validation report
+        "/v1/lifecycle/s-1/validation-report", json={"source": "ENTRY close > sma(close, 20)\n"}, headers={"X-API-Key": KEY},
+    ).json()["id"]
     good = client.post(
         "/v1/lifecycle/s-1/transition",
-        json={"target": "VALIDATED", "actor": "a", "evidence": {"validation_report": {"id": "v", "blocking_problems": []}}},
+        json={"target": "VALIDATED", "actor": "a", "evidence": {"validation_report": {"id": report_id}}},
         headers={"X-API-Key": KEY},
     )
     assert good.status_code == 200 and good.json()["strategy"]["state"] == "VALIDATED"

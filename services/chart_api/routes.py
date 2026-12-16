@@ -226,6 +226,22 @@ async def transition(strategy_id: str, payload: TransitionPayload, x_api_key: st
     }
 
 
+class ValidationReportRequest(BaseModel):
+    source: str = Field(min_length=1, max_length=20_000, description="RSL-1 program text (compiled, never executed)")
+
+
+@router.post("/lifecycle/{strategy_id}/validation-report", status_code=201)
+async def issue_validation_report(strategy_id: str, payload: ValidationReportRequest,
+                                  x_api_key: str | None = Header(default=None, alias="X-API-Key")) -> dict[str, Any]:
+    """SEC-002: server-issued validation report (author only). Pass its ``id`` as
+    ``evidence.validation_report.id`` on the VALIDATED transition."""
+    principal = lifecycle_guard.authenticate_for("validation-report", strategy_id, x_api_key)
+    try:
+        return lifecycle_guard.issue_validation_report(principal, strategy_id, payload.source)
+    except lifecycle_guard.GuardError as err:
+        raise _guard_http(err) from err
+
+
 def _server_owned_trust(payload: "EnvelopePayload") -> tuple[str, bool]:
     """SEC-003: refuse client trust claims; the server assigns SYNTHETIC_OR_PAPER."""
     try:

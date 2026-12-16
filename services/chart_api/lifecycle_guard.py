@@ -12,7 +12,13 @@ Role and separation-of-duties rules (server-side):
 target          role        additional rule
 =============== =========== ==================================================
 create          author      strategy author := principal
-VALIDATED       author      principal must be the strategy's author
+validation-     author      principal must be the strategy's author; the
+report                      server compiles the RSL with the upstream compiler
+                            and issues the report (SEC-002 remainder)
+VALIDATED       author      principal must be the strategy's author;
+                            validation_report.id must be *issued* for this
+                            strategy; blocking_problems/checks are taken from
+                            the issued report, never from the body
 BACKTESTED      author      principal must be the strategy's author;
                             envelope id must be *issued* (SEC-002)
 REVIEWED        reviewer    reviewer != author (SELF_REVIEW_REFUSED)
@@ -51,6 +57,7 @@ from services.chart_api.security_store import get_store
 
 KIND_ENVELOPE = "backtest_envelope"
 KIND_APPROVAL = "approval"
+KIND_VALIDATION = "validation_report"
 
 ROLE_FOR = {
     LifecycleState.VALIDATED: "author",
@@ -158,6 +165,20 @@ def _authorize(principal: Principal, lifecycle: StrategyLifecycle, target: Lifec
     if role == "author" and principal.id != lifecycle.author:
         raise _fail(403, "NOT_STRATEGY_AUTHOR", "only the strategy's author may advance it to this state")
 
+    if target is LifecycleState.VALIDATED and bound.get("validation_report"):
+        # an absent report keeps the domain's EVIDENCE_MISSING refusal
+        report_id = bound["validation_report"].get("id")
+        rows = get_store().lookup(KIND_VALIDATION, str(report_id)) if isinstance(report_id, str) and report_id else []
+        if not rows:
+            raise _fail(409, "EVIDENCE_UNKNOWN", "validation_report.id was never issued by this server; "
+                        "POST .../lifecycle/{strategy_id}/validation-report first")
+        mine = [r for r in rows if r["strategy_id"] == lifecycle.strategy_id]
+        if not mine:
+            raise _fail(409, "EVIDENCE_MISMATCH", "the validation report was issued for a different strategy")
+        issued_report = mine[0]["detail"]
+        bound["validation_report"] = {"id": report_id, "blocking_problems": list(issued_report.get("blocking_problems", [])),
+                                      "checks": issued_report.get("checks"), "source_digest": issued_report.get("source_digest")}
+
     if target is LifecycleState.BACKTESTED:
         env_id = bound.get("backtest_envelope_id")
         if env_id:
@@ -250,3 +271,54 @@ def issue_envelope(principal: Principal | None, envelope: dict[str, Any], strate
 
 def audit_entries(strategy_id: str) -> list[dict[str, Any]]:
     return get_store().entries(strategy_id)
+
+
+def issue_validation_report(principal: Principal, strategy_id: str, source: str) -> dict[str, Any]:
+    """SEC-002 remainder: the server, not the client, produces the validation report.
+
+    The strategy's author submits the RSL-1 source; the upstream compiler
+    (``app.engines.strategy_dsl`` via ``validate_rsl`` — parse/compile only, never
+    executed as Python) decides. The report is stored as issued evidence (kind
+    ``validation_report``) bound to the strategy; a failing compile is issued too
+    and carries its blocking problem, so VALIDATED is then refused by the domain
+    (``VALIDATION_FAILED``) with the server's own findings.
+    """
+    import hashlib
+    from datetime import datetime, timezone
+
+    action = "validation-report"
+    try:
+        if not principal.has("author"):
+            raise _fail(403, "ROLE_REQUIRED", "issuing a validation report needs the 'author' role")
+        try:
+            lifecycle = REGISTRY.get(strategy_id)
+        except LifecycleError as exc:
+            raise _fail(404, exc.code, str(exc)) from exc
+        if principal.id != lifecycle.author:
+            raise _fail(403, "NOT_STRATEGY_AUTHOR", "only the strategy's author may request its validation report")
+    except GuardError as err:
+        _audit(action, "refused", strategy_id, principal, code=err.code)
+        raise
+
+    from services.ai_brain.strategy_designer import validate_rsl
+
+    result = validate_rsl(source)
+    problems: list[dict[str, Any]] = []
+    if not result.get("ok"):
+        problems.append({k: result.get(k) for k in ("code", "message", "line", "col")})
+    report = {
+        "id": f"vr-{secrets.token_hex(12)}",
+        "strategy_id": strategy_id,
+        "ok": bool(result.get("ok")),
+        "blocking_problems": problems,
+        "checks": ["rsl1_parse_and_compile"],
+        "compiler": "upstream app.engines.strategy_dsl (RSL-1)",
+        "dsl_version": result.get("dsl_version"),
+        "source_digest": hashlib.sha256(source.encode("utf-8")).hexdigest(),
+        "program_digest": result.get("source_digest"),
+        "issued_by": principal.id,
+        "issued_at": datetime.now(timezone.utc).isoformat(),
+    }
+    get_store().issue(KIND_VALIDATION, report["id"], strategy_id=strategy_id, issued_by=principal.id, detail=report)
+    _audit(action, "accepted", strategy_id, principal, detail={"report_id": report["id"], "ok": report["ok"]})
+    return report

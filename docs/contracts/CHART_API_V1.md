@@ -17,13 +17,37 @@ AMBIGUOUS_INSTRUMENT 409, UNKNOWN_CALENDAR 404, UNKNOWN_CONSTRUCTION 404, UNKNOW
 INPUT_UNAVAILABLE 422 (e.g. tick bars requested without ticks), UNSUPPORTED_TIMEFRAME 422,
 INVALID_TRANSFORMATION 422 (e.g. resampling to a finer timeframe), PARAM_OUT_OF_BOUNDS 422,
 LIVE_DATA_GATED 403, RANGE_TOO_LARGE 422, PAYLOAD_TOO_LARGE 413, VERSION_UNSUPPORTED 400,
-AUTH_NOT_CONFIGURED 503, AUTH_INVALID 401, NOT_FOUND 404, CONFLICT 409, LIFECYCLE_REFUSED 409,
+AUTH_NOT_CONFIGURED 503, AUTH_INVALID 401, FORBIDDEN 403, RATE_LIMITED 429, NOT_FOUND 404, CONFLICT 409, LIFECYCLE_REFUSED 409,
 ENGINE_UNAVAILABLE 503, ENGINE_ERROR 500.
 
 ## Authentication (mutating routes)
-- `X-API-Key` header; keys from env `CHART_API_KEYS` (comma-separated) or `CHART_API_KEY`, minimum 16 chars.
-- **Fail-closed**: no valid key configured → `503 AUTH_NOT_CONFIGURED`; wrong/missing key → `401 AUTH_INVALID`. Constant-time comparison.
-- Protected: `POST /v1/lifecycle`, `POST /v1/lifecycle/{id}/transition`, `POST /api/v10/chart/lifecycle`, `POST /api/v10/chart/lifecycle/{id}/transition`. Read routes and pure computations stay public.
+- Header **`X-API-Key: <key>`**. OpenAPI declares it as the `apiKey` security scheme `ApiKeyAuth`
+  (`in: header`, `name: X-API-Key`) on every guarded operation. Keys are never sent in a query string or body.
+- Keys belong to **principals** (server env): `CHART_API_PRINCIPALS` (JSON list) or `CHART_API_PRINCIPALS_FILE`
+  (path to the same JSON): `[{"id":"alice","roles":["author"],"key":"<>=16 chars>","kind":"human"}, …]`.
+  Roles: `author`, `reviewer`, `approver`, `operator`; `kind` is `human` (default) or `machine`.
+  Legacy `CHART_API_KEYS` / `CHART_API_KEY` keys become anonymous principals with `author`+`operator` only.
+- The acting identity is the principal, never a body field (`author` / `actor` / `reviewer` / `approver`).
+- Constant-time comparison. Every attempt (accepted or refused) on a guarded route is appended to the hash-chained audit log.
+
+| Situation | Lifecycle routes | `/v1/ai/*` guarded routes |
+|---|---|---|
+| no principal / key configured (or malformed config) | `503 AUTH_NOT_CONFIGURED` | `401 AUTH_INVALID`, `detail.ai_code=AUTH_NOT_CONFIGURED` |
+| missing / wrong key | `401 AUTH_INVALID` | `401 AUTH_INVALID`, `detail.ai_code=AUTH_INVALID` |
+| principal lacks the role | `403 FORBIDDEN` (`detail.lifecycle_code=ROLE_REQUIRED`) | `403 FORBIDDEN`, `detail.ai_code=ROLE_REQUIRED`, `detail.required_role` |
+| separation of duties / identity | `403 FORBIDDEN` (`SELF_REVIEW_REFUSED`, `SELF_APPROVAL_REFUSED`, `DISTINCT_APPROVER_REQUIRED`, `IDENTITY_MISMATCH`, `NOT_STRATEGY_AUTHOR`) | `403 FORBIDDEN` (same codes + `SELF_CURATION_REFUSED`, `NOT_CANDIDATE_AUTHOR`) in `detail.ai_code` |
+
+Protected lifecycle routes: `POST /v1/lifecycle` (author), `POST /v1/lifecycle/{id}/validation-report` (author of that
+strategy), `POST /v1/lifecycle/{id}/transition` (role per target: VALIDATED/BACKTESTED author, REVIEWED reviewer,
+APPROVED/PAPER_ELIGIBLE approver) and their `/api/v10/chart/…` twins.
+
+### Server-issued validation reports (SEC-002)
+`POST /v1/lifecycle/{strategy_id}/validation-report` `{"source": "<RSL-1 text, ≤20000 chars>"}` → `201`
+`{"id":"vr-…","strategy_id","ok","blocking_problems":[…],"checks":["rsl1_parse_and_compile"],"compiler","dsl_version",
+"source_digest","program_digest","issued_by","issued_at"}`. The server compiles the text with the upstream RSL-1 compiler
+(never executed). The VALIDATED transition then sends `evidence.validation_report = {"id": "vr-…"}`; an id the server
+did not issue → `409 LIFECYCLE_REFUSED` (`EVIDENCE_UNKNOWN`), issued for another strategy → `EVIDENCE_MISMATCH`.
+`blocking_problems` / `checks` are taken from the issued report, never from the body (a failing compile → `VALIDATION_FAILED`).
 
 ## Engine
 Computation runs in `@radar/chart-core` through a long-lived Node worker (`services/chart_api/engine/worker.mjs`,
@@ -41,7 +65,7 @@ fixed operation table, no eval). A missing/crashed/hung worker yields `503 ENGIN
 | GET | /v1/calendars/{id}/sessions?date= | trading-day status + UTC session windows |
 | GET | /v1/jalali?gregorian= \| ?jalali= | conversion |
 | GET | /v1/bars?instrument&timeframe&from&to&source&seed&start_price | synthetic labelled bars; `source=provider` → LIVE_DATA_GATED |
-| GET/POST | /v1/lifecycle… | persistent (SQLite) strategy lifecycle; POST needs API key |
+| GET/POST | /v1/lifecycle… | persistent (SQLite) strategy lifecycle; POST needs `X-API-Key` + role (see Authentication) |
 | (items 4–6) | /v1/constructions, /v1/indicators, /v1/timeframes, /v1/mtf | see sections appended below |
 
 ## Persistence
@@ -67,3 +91,21 @@ kept in `error.detail.ai_code`:
 Note (wave 2): before this change `/v1/ai/*` returned FastAPI `{"detail":{"code":..}}` bodies with
 403 for governance refusals; clients must read `error.code` / `error.detail.ai_code` instead.
 The full list of AI routes is in `docs/ai/AI_BRAIN_ARCHITECTURE.md` ("HTTP surface").
+
+### Authorization of `/v1/ai/*` (SEC-016, Agent 8)
+Open (no key; rate limited by the AI bucket): every `GET`, and `POST /v1/ai/analyze`, `/v1/ai/explain`, `/v1/ai/why`,
+`/v1/ai/strategy/validate` (pure deterministic computation, nothing persisted).
+Everything else needs `X-API-Key` and a role (`services/chart_api/ai_authz.py::ROLE_OF`):
+
+| Role | Routes |
+|---|---|
+| author | `orchestrate`, `narrate`, `research/run`, `strategy/design`, `strategy/candidates/{cid}/backtest` (candidate's author only), `memory/lessons`, `predictions`, `predictions/{pid}/mature` |
+| reviewer | `strategy/candidates/{cid}/review` (not the candidate's author, incl. research-loop variants via the parent chain), `memory/lessons/{id}/curate` (not the proposer) |
+| approver | `strategy/candidates/{cid}/decision` (not the author, not the reviewer) |
+| operator | `kill-switch` (POST) |
+
+Body `actor` is now optional everywhere. On `kill-switch`, `decision` and `curate` it must equal the principal if
+sent (`403 IDENTITY_MISMATCH`); on `orchestrate` / `strategy/design` / `research/run` it is a recorded claim only.
+`actor_kind` can only downgrade a human to `machine`; a `machine` principal can never release the kill switch,
+approve a candidate or curate a lesson (governor: `409 HUMAN_ONLY` / `HUMAN_APPROVAL_REQUIRED`).
+Audit: one hash-chained row per attempt with action `ai:<route>` (e.g. `ai:kill-switch`).

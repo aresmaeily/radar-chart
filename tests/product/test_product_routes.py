@@ -100,6 +100,10 @@ def walk_to(client: TestClient, strategy_id: str, target: str) -> None:
     issued: dict = {}
     for state in order:
         evidence = dict(EVIDENCE.get(state, {}))
+        if state == "VALIDATED":  # SEC-002: only server-issued validation reports count
+            report = client.post(f"/api/v10/chart/lifecycle/{strategy_id}/validation-report",
+                                 json={"source": "ENTRY close > sma(close, 20)\n"}).json()
+            evidence = {"validation_report": {"id": report["id"]}}
         if state == "BACKTESTED":  # SEC-002: only server-issued envelopes count
             env = client.post("/api/v10/chart/backtest/envelope", json=envelope_body()).json()
             evidence = {"backtest_envelope_id": env["envelope_id"], "dataset_hash": env["dataset_hash"]}
