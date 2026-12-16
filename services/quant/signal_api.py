@@ -152,8 +152,26 @@ async def evaluate_alerts(payload: AlertEvaluate) -> dict[str, Any]:
 
 # ------------------------------------------------------------------------------------------- screener
 
+class ScreenColumn(BaseModel):
+    """D16 custom column. Bounds here are only hard payload caps; the Persian validation
+    (catalog, arity, period range, name collisions, type, limits) is services.quant.screener.compile_columns."""
+
+    name: str = Field(max_length=64, description="a-z0-9_ identifier, 2–24 chars, referenced by the filter and sort_by")
+    label: str | None = Field(None, max_length=200)
+    expr: str = Field(max_length=1000, description="column expression, e.g. RSI(14), SMA(50)/close, change_pct(5), close > sma(20)")
+    type: str = Field("number", max_length=16, description="number | percent | bool | text")
+    decimals: int | None = Field(2, description="0–6 fixed decimals for number/percent")
+    sort: str | None = Field(None, max_length=8, description="asc | desc — default sort when sort_by is not given (one column at most)")
+
+
+class ScreenColumnsRequest(BaseModel):
+    columns: list[ScreenColumn] = Field(default_factory=list, max_length=50)
+    expression: str | None = Field(None, max_length=1000)
+
+
 class ScreenRequest(BaseModel):
     expression: str = Field(min_length=1, max_length=1000)
+    columns: list[ScreenColumn] | None = Field(None, max_length=50, description="D16 custom columns (see /v1/screener/fields → columns)")
     market: Literal["IR_TSE", "IR_IFB", "FOREX", "US_INDEX"] | None = None
     instruments: list[str] | None = Field(None, max_length=200)
     timeframe: Literal["1D", "1W"] = "1D"
@@ -167,8 +185,22 @@ class ScreenRequest(BaseModel):
 
 @router.get("/screener/fields")
 async def screener_fields() -> dict[str, Any]:
-    return {"fields": scr.SUPPORTED_FIELDS, "functions": sorted(scr.FUNCTIONS), "presets": scr.presets(),
+    return {"fields": scr.SUPPORTED_FIELDS, "functions": sorted(scr.FUNCTIONS), "presets": scr.presets(), "columns": scr.column_catalog(),
             "note": "fields needing حقیقی/حقوقی, order-book or fundamental data are refused (Owner-gated)"}
+
+
+@router.post("/screener/columns/validate")
+async def screener_columns_validate(payload: ScreenColumnsRequest) -> dict[str, Any]:
+    """Validate custom columns (and, optionally, a filter that names them) without screening."""
+    try:
+        cols = scr.compile_columns([c.model_dump() for c in payload.columns])
+        refs: list[str] = []
+        if payload.expression:
+            fnorm, refs = scr.filter_column_refs(payload.expression, cols)
+            scr.compile_expression(scr.placeholder_expr(fnorm, refs) if refs else payload.expression)
+    except Exception as exc:
+        raise _refuse(exc) from exc
+    return {"ok": True, "columns": [c.as_dict() for c in cols], "column_refs": refs}
 
 
 @router.post("/screener")
@@ -180,7 +212,8 @@ async def screener(payload: ScreenRequest) -> dict[str, Any]:
         else:
             universe = eng.call("instruments.list", {"market": payload.market})
         res = scr.screen(universe, lambda inst: _synthetic(inst["id"], payload.timeframe, payload.as_of, payload.lookback_days, scr.instrument_seed(payload.seed, inst["id"])),
-                         payload.expression, engine_indicators, sort_by=payload.sort_by, descending=payload.descending, limit=payload.limit)
+                         payload.expression, engine_indicators, sort_by=payload.sort_by, descending=payload.descending, limit=payload.limit,
+                         columns=[c.model_dump() for c in payload.columns] if payload.columns else None)
         res["as_of"] = payload.as_of.isoformat()
         return res
 
