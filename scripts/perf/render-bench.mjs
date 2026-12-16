@@ -96,14 +96,14 @@ for (const n of BARS) {
 await browser.close();
 
 const report = {
-  label: 'LIBRARY-ONLY (vendored lightweight-charts v4.2.0 in headless Chromium; RADAR CHART app not measured — DEF-A6-001)',
+  label: 'LIBRARY-ONLY (vendored lightweight-charts v4.2.0 in headless Chromium; the app itself is measured by app-bench.mjs / app-interaction-bench.mjs)',
   library_version: version,
   samples: SAMPLES, pan_zoom_steps: PAN_STEPS, warmup: 1,
   results,
   environment: {
     timestamp_utc: new Date().toISOString(), os: `${os.type()} ${os.release()}`, arch: os.arch(),
     cpu: os.cpus()[0]?.model || 'unknown', cpu_count: os.cpus().length, ram_gib: +(os.totalmem() / 2 ** 30).toFixed(1),
-    node: process.version, browser: `chromium ${browser.version?.() ?? ''} headless-shell`, gpu_renderer: gpu, viewport: '1280x720 @1x',
+    node: process.version, playwright: require('@playwright/test/package.json').version, browser: `chromium ${browser.version?.() ?? ''} headless-shell`, gpu_renderer: gpu, viewport: '1280x720 @1x',
   },
   threshold_status: 'PROVISIONAL — 40,000 bars < 2 s and 1,000-bar pan < 100 ms are not owner-approved; reported, not judged',
 };

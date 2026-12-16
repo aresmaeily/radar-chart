@@ -1,0 +1,153 @@
+{
+ "spec": "apps/web/e2e/d05-real-render.spec.mjs",
+ "stats": {
+  "startTime": "2026-12-16T20:56:57.649Z",
+  "duration": 79884.88799999999,
+  "expected": 9,
+  "skipped": 0,
+  "unexpected": 0,
+  "flaky": 0
+ },
+ "tests": [
+  {
+   "title": "initial paint: candles on canvas, time-axis labels = bar times, price axis covers visible min/max",
+   "line": 200,
+   "expectedStatus": "passed",
+   "actualStatus": "passed",
+   "outcome": "expected",
+   "durationMs": 3975,
+   "annotations": [
+    {
+     "type": "d05",
+     "description": "time labels 10 ok; price labels 24 ok; visible lo/hi 7201.1518/7627.9531"
+    }
+   ]
+  },
+  {
+   "title": "crosshair: painted price/time labels and legend match the hovered bar; pixels at y(high)/y(low)",
+   "line": 248,
+   "expectedStatus": "passed",
+   "actualStatus": "passed",
+   "outcome": "expected",
+   "durationMs": 4851,
+   "annotations": [
+    {
+     "type": "d05",
+     "description": "bar 1387 ۱۴۰۵/۰۵/۲۸: O/H/L/C 7506.588/7516.6315/7473.2593/7483.3028; painted time label \"۱۴۰۵/۰۵/۲۸\" at x 300.1 (bar x 300.7); painted price label \"۷۴۸۴\" at y 281.1 (y(close) 280.8); ink 227.0..297.0 vs y(high)..y(low) 227.2..297.0"
+    },
+    {
+     "type": "d05",
+     "description": "bar 1451 ۱۴۰۵/۰۷/۳۰: O/H/L/C 7429.43/7445.5997/7397.4139/7413.5836; painted time label \"۱۴۰۵/۰۷/۳۰\" at x 707.1 (bar x 707.2); painted price label \"۷۴۱۴\" at y 394.1 (y(close) 393.1); ink 342.0..419.0 vs y(high)..y(low) 341.5..419.1"
+    }
+   ]
+  },
+  {
+   "title": "wheel zoom changes the visible logical range, bar spacing and canvas pixels; axes stay consistent",
+   "line": 308,
+   "expectedStatus": "passed",
+   "actualStatus": "passed",
+   "outcome": "expected",
+   "durationMs": 6564,
+   "annotations": [
+    {
+     "type": "d05",
+     "description": "range width 164.0 → 123.0 → 232.3 bars; spacing 6.35 → 8.45 → 4.49 px"
+    }
+   ]
+  },
+  {
+   "title": "zoom buttons (on-screen +/− controls) exist and zoom the chart",
+   "line": 335,
+   "expectedStatus": "failed",
+   "actualStatus": "failed",
+   "outcome": "expected",
+   "durationMs": 5106,
+   "annotations": [
+    {
+     "type": "fail",
+     "description": "D05 gap: no on-screen zoom controls in apps/web (wheel only)",
+     "location": {
+      "file": "/workspace/projects/9d4f246d-b28a-42c7-a2a4-cf63daa55c73/work/team/agent6/apps/web/e2e/d05-real-render.spec.mjs",
+      "line": 339,
+      "column": 10
+     }
+    }
+   ]
+  },
+  {
+   "title": "drag pan moves the visible range by the dragged distance and repaints",
+   "line": 351,
+   "expectedStatus": "passed",
+   "actualStatus": "passed",
+   "outcome": "expected",
+   "durationMs": 10808,
+   "annotations": [
+    {
+     "type": "d05",
+     "description": "drag 300px → range.from 1340.00 → 1294.34 (shift 45.66 bars, expected 47.23)"
+    }
+   ]
+  },
+  {
+   "title": "historical navigation: dragging back reaches the earliest bar, which is painted and labelled correctly",
+   "line": 380,
+   "expectedStatus": "passed",
+   "actualStatus": "passed",
+   "outcome": "expected",
+   "durationMs": 23987,
+   "annotations": [
+    {
+     "type": "d05",
+     "description": "19 drags to reach bar 0 (2022-11-01)"
+    }
+   ]
+  },
+  {
+   "title": "go-to-date control exists and moves the chart to the chosen date",
+   "line": 418,
+   "expectedStatus": "failed",
+   "actualStatus": "failed",
+   "outcome": "expected",
+   "durationMs": 5182,
+   "annotations": [
+    {
+     "type": "fail",
+     "description": "D05 gap: no go-to-date control in apps/web",
+     "location": {
+      "file": "/workspace/projects/9d4f246d-b28a-42c7-a2a4-cf63daa55c73/work/team/agent6/apps/web/e2e/d05-real-render.spec.mjs",
+      "line": 420,
+      "column": 10
+     }
+    }
+   ]
+  },
+  {
+   "title": "window resize changes canvas size and re-renders with consistent axes",
+   "line": 427,
+   "expectedStatus": "passed",
+   "actualStatus": "passed",
+   "outcome": "expected",
+   "durationMs": 4328,
+   "annotations": [
+    {
+     "type": "d05",
+     "description": "pane canvas 1048x800 → 608x600 → 1048x800"
+    }
+   ]
+  },
+  {
+   "title": "layout 1 → 4 → 16: every slot paints non-blank candle canvases",
+   "line": 453,
+   "expectedStatus": "passed",
+   "actualStatus": "passed",
+   "outcome": "expected",
+   "durationMs": 9664,
+   "annotations": [
+    {
+     "type": "d05",
+     "description": "{\"1\":[11645],\"4\":[2753,2550,1763,1946],\"16\":[1081,739,575,778,697,775,216,604,208,814,952,200,798,798,798,798]}"
+    }
+   ]
+  }
+ ]
+}

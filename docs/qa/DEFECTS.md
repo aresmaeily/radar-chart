@@ -92,3 +92,20 @@ Every fix has a regression test. Verified failing on the pre-fix source by rever
 | DEF-W3-009 | Repo-root `VERSION` (0.2.0) is the single source: `scripts/release/version.mjs --write/--check` (web/desktop/android packages + locks, android `versionName`, CHANGELOG heading); API `/health.version`, OpenAPI `info.version`, new `/v1/meta.product_version` read it (`services/chart_api/version.py`). Contract (`chart-api-v1.0.0`) and engine (`@radar/chart-core@0.1.0`) stay component versions (docs/release/VERSIONING.md). `make release-artifacts` refuses on drift. | `tests/product/test_version_single_source.py` (5) | contract snapshot re-exported (adds `product_version`) |
 | DEF-W3-010 | Documented in `docs/contracts/CHART_API_V1.md` (body limit / early 413 / client advice). No code change. | — | — |
 | (alignment) | Quant mutating routes with no principal configured: `503 AUTH_NOT_CONFIGURED` → `401 AUTH_INVALID`, `detail.ai_code=AUTH_NOT_CONFIGURED` (same as `/v1/ai/*`); role refusals carry `ai_code=ROLE_REQUIRED`, `required_role`. Lifecycle routes unchanged (503). | `tests/product/test_api_v1_quant.py` (2 new); `qa-wave3.test.js` (client treats it as an auth refusal) | `docs/contracts/CHART_API_V1.md` auth table |
+
+## Wave 4 (2026-12-17) — found by D05 real-browser verification (`apps/web/e2e/d05-real-render.spec.mjs`)
+
+### DEF-W4-001 (P2, Open) — three sample symbols have a perfectly flat synthetic series
+- Observed in the 16-chart layout screenshot (`docs/qa/evidence/d05/07-layout-16.png`): شستا, کگل, کیمیاتک draw a flat line, legend change `+۰٫۰۰%`. All 1 500 daily bars have the same price (9491 / 2175 / 7415) and high = low (checked in Node with `SyntheticFeedAdapter.getSeries`, clock 2026-12-15).
+- Root cause (verified by computation): `apps/web/src/synthetic-feed.js` `getSeries` computes `volatility: (0.008 + ((symbolHash >> 8) % 10) / 1000) * …`. `hash()` returns an unsigned 32-bit value (`>>> 0`); for hashes ≥ 2³¹ the signed shift `>> 8` is negative, so `% 10` is in −9..0. For these three symbols it is −8 → volatility exactly 0. Other symbols get a silently reduced volatility (e.g. TEST −1 → 0.007); a −9 would give a negative volatility.
+- Impact: demo data only (SYNTHETIC_OR_PAPER), but 3 of 12 sample instruments look broken and any feature exercised on them (indicators, alerts, screener, replay) sees a constant series. Fix suggestion (owner of synthetic-feed.js): `>>> 8`. Not fixed by QA (not QA-owned code).
+- The D05 layout test does not depend on it: it asserts each candle colour is painted exactly when the visible data contains candles of that direction.
+
+### D05-GAP-1 (Open, feature gap) — no on-screen zoom controls
+- Zoom works by mouse wheel (verified: visible range 164 → 123 bars, bar spacing 6.35 → 8.45 px, pixels change, axes stay consistent). There is no zoom-in/zoom-out button in the toolbar. Recorded as an expected-fail test (`test.fail`), which turns red when such controls ship.
+
+### D05-GAP-2 (Open, feature gap) — no go-to-date control
+- Historical navigation works by dragging (19 drags reach bar 0 = 2022-11-01, painted and labelled correctly). There is no go-to-date control. Expected-fail test as above.
+
+### D05 observation (not a defect) — drag origin
+- Lightweight Charts v4.2.0 takes the first pointer move after mousedown as the drag origin (1 move → 0 px pan, 2 moves of 150 px → 150 px, 60 moves of 5 px → 290 px), then tracks the pointer 1:1. The pan test allows exactly that (≤ 2 move steps).
