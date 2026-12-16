@@ -1,0 +1,9 @@
+
+Running 5 tests using 1 worker
+
+[1/5] [chromium] › e2e/d16-screener-columns.spec.mjs:95:1 › catalog published by the server equals the client validator catalog
+[2/5] [chromium] › e2e/d16-screener-columns.spec.mjs:103:1 › invalid columns are refused in the browser with Persian messages; nothing is sent
+[3/5] [chromium] › e2e/d16-screener-columns.spec.mjs:133:1 › typed columns over the real API: filter on a column, sort by it, fixed decimals, explicit nulls, deterministic
+[4/5] [chromium] › e2e/d16-screener-columns.spec.mjs:201:1 › server refusal (unknown name in filter) is shown as the envelope; removal of a referenced column is refused, cascade is explicit
+[5/5] [chromium] › e2e/d16-screener-columns.spec.mjs:232:1 › config persists across reload (local key + workspace key) and is restored by a workspace import file
+  5 passed (1.4m)

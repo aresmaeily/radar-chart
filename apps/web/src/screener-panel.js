@@ -282,11 +282,15 @@ export function mountScreenerPanel({ root, doc, app, client, adapter, storage = 
 
   /** Which path runs: server screener, server indicators, or local chart-core. Cached per mount. */
   async function probe() {
-    if (state.features) return state.features;
+    if (state.features && !state.probeFailed) return state.features;
     try {
       state.features = detectFeatures(await client.routes());
+      state.probeFailed = false;
     } catch (error) {
+      // Not cached as final: a slow/unreachable server on the first probe must not hide
+      // the server path for the rest of the session; the next show/run probes again.
       state.features = { screener: false, indicatorCompute: false, error: error?.code ?? 'ERROR' };
+      state.probeFailed = true;
     }
     if (state.features.screener) {
       serverRow.hidden = false;
@@ -441,7 +445,14 @@ export function mountScreenerPanel({ root, doc, app, client, adapter, storage = 
     return results;
   }
 
-  expr.addEventListener('change', () => { renderColumns(); saveConfig(); });
+  // Update the referenced flags in place: re-rendering the list here would replace the ✕ button
+  // the user is pressing (the blur that fires 'change' lands between mousedown and click).
+  const markRefs = () => {
+    const refs = columnRefs(expr.value, state.config.columns);
+    for (const li of colList.children) li.dataset.referenced = String(refs.includes(li.dataset.name));
+  };
+  expr.addEventListener('input', markRefs);
+  expr.addEventListener('change', () => { markRefs(); saveConfig(); });
   renderConditions();
   restore();
   const controller = {

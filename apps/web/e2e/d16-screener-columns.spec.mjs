@@ -21,6 +21,7 @@ test.beforeAll(async () => {
   api = await startChartApi({ port: API_PORT, webOrigin: `http://127.0.0.1:${WEB_PORT}` });
   process.env.RADAR_CSP_CONNECT_SRC = api.base;
   await rebuildServedDist();
+  await fetch(`${api.base}/openapi.json`); // warm the schema so the page's first route probe is not the slow one
 });
 test.afterAll(async () => {
   await api?.stop();
@@ -59,8 +60,21 @@ async function open(page) {
   await page.goto(`/index.html?api=${encodeURIComponent(api.base)}`);
   await page.waitForFunction(() => window.radarApp && window.radarApp.getState().status === 'ready' && window.radarWave2, null, { timeout: 20_000 });
   if (await page.locator('#ai-dock').isHidden()) await page.click('#ai-toggle');
-  await page.click('#w2-tab-screener');
-  await expect(page.locator('#screener-expr')).toBeVisible({ timeout: 120_000 }); // routes probed on show
+  await showScreener(page);
+}
+
+/** Opening the tab probes the server's routes; a probe that timed out on a loaded host is retried on the next show. */
+async function showScreener(page) {
+  for (let attempt = 0; attempt < 6; attempt += 1) {
+    await page.click('#w2-tab-screener');
+    try {
+      await expect(page.locator('#screener-expr')).toBeVisible({ timeout: 20_000 });
+      return;
+    } catch {
+      await page.click('#w2-tab-settings');
+    }
+  }
+  await expect(page.locator('#screener-expr')).toBeVisible();
 }
 
 async function addColumn(page, { name, label = '', expr, type = 'number', decimals = 2 }) {
@@ -233,8 +247,7 @@ test('config persists across reload (local key + workspace key) and is restored 
   await page.reload();
   await page.waitForFunction(() => window.radarApp && window.radarApp.getState().status === 'ready' && window.radarWave2, null, { timeout: 20_000 });
   if (await page.locator('#ai-dock').isHidden()) await page.click('#ai-toggle');
-  await page.click('#w2-tab-screener');
-  await expect(page.locator('#screener-expr')).toBeVisible({ timeout: 120_000 });
+  await showScreener(page);
   await expect(page.locator('#screener-columns li')).toHaveCount(2);
   await expect(page.locator('#screener-expr')).toHaveValue('rsi14 > 0');
   await expect(page.locator('#screener-sort')).toHaveValue('chg5');
