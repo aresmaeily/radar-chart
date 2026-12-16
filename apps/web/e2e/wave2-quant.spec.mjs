@@ -72,6 +72,15 @@ async function open(page) {
   await page.waitForFunction(() => window.radarApp && window.radarApp.getState().status === 'ready' && window.radarWave2, null, { timeout: 20_000 });
 }
 
+async function chooseApiSymbol(page, symbol = 'فولاد') {
+  await page.evaluate((s) => window.radarApp.chooseSymbol(s), symbol);
+  await page.waitForFunction((s) => {
+    const st = window.radarApp.getState();
+    const c = st.charts.find((x) => x.id === st.activeChartId);
+    return st.status === 'ready' && c.symbol === s && c.bars.length > 0;
+  }, symbol, { timeout: 20_000 });
+}
+
 async function openDock(page) {
   if (await page.locator('#ai-dock').isHidden()) await page.click('#ai-toggle');
 }
@@ -135,8 +144,18 @@ test('backtest on the chart bars: metrics, equity curve pixels, trades; walk-for
   test.skip(!quant(), 'backend has no quant routes (set E2E_API_REPO)');
   const errors = collect(page);
   await open(page);
+  // A local demo symbol cannot use the server series: refused in the page, no request.
   await setKey(page, api.key);
   await page.click('#w2-tab-backtest');
+  await expect(page.locator('#backtest-v1')).toBeVisible({ timeout: 15_000 });
+  const demo = await page.evaluate(() => { const st = window.radarApp.getState(); const c = st.charts.find((x) => x.id === st.activeChartId); return window.radarWave2.adapter.instruments.some((i) => i.id === c.symbol); });
+  if (!demo) {
+    await page.selectOption('#bt-data', 'server');
+    await page.click('#bt-run-backtest');
+    await expect(page.locator('#backtest-result .w2-refusal')).toHaveAttribute('data-code', 'NOT_AN_API_INSTRUMENT');
+    await page.selectOption('#bt-data', 'chart');
+  }
+  await chooseApiSymbol(page);
   await expect(page.locator('#backtest-availability [data-surface="v1"]')).toHaveAttribute('data-available', 'true');
   await expect(page.locator('#bt-template option')).not.toHaveCount(0);
   await page.selectOption('#bt-template', 'ma_cross');
@@ -175,7 +194,9 @@ test('backtest on the chart bars: metrics, equity curve pixels, trades; walk-for
   await page.fill('#bt-grid', '{"fast":[5,10],"slow":[20,30]}');
   const wfP = page.waitForResponse((r) => r.url().endsWith('/v1/walkforward'), { timeout: 60_000 });
   await page.click('#bt-run-walkforward');
-  const wf = await (await wfP).json();
+  const wfResp = await wfP;
+  const wf = await wfResp.json();
+  expect(wfResp.status(), JSON.stringify(wf).slice(0, 400)).toBe(200);
   expect(wf.trust).toBe('SYNTHETIC_OR_PAPER');
   await expect(page.locator('#wf-folds .wf-fold')).toHaveCount(wf.folds.length);
   expect(wf.folds.length).toBeGreaterThanOrEqual(2);

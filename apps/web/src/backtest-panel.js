@@ -19,6 +19,7 @@ import { clear, faNumber, faPercent, h, refusalBox } from './panel-dom.js';
 
 export const LAB_TIMEFRAMES = Object.freeze(['1D', '1h', '15m', '5m', '1m']);
 export const TRUST_LABEL = 'SYNTHETIC_OR_PAPER';
+export const SERVER_SERIES_BARS_ESTIMATE = 400;
 const DEFAULT_RSL = 'INPUT fast = 20\nINPUT slow = 50\nENTRY crossover(ema(close, fast), ema(close, slow))\nEXIT crossunder(ema(close, fast), ema(close, slow))\n';
 
 /** Which backtest surfaces exist, from a set of published paths. Pure. */
@@ -213,6 +214,11 @@ export function mountBacktestPanel({ root, doc, app, client, dock }) {
     }
     const to = new Date(Date.UTC(2026, 11, 1));
     const from = new Date(to.getTime() - 730 * 86400000);
+    const known = dock?.adapter?.instruments;
+    if (Array.isArray(known) && !known.some((i) => i.id === chart?.symbol || i.apiId === chart?.symbol)) {
+      // A local demo symbol: the server cannot generate its series. Say so instead of sending a request that can only 404.
+      throw Object.assign(new Error(`نماد ${chart?.symbol} در فهرست نمادهای API نیست؛ «کندل‌های نمودار فعال» را انتخاب کنید یا نماد API باز کنید.`), { kind: 'refusal', code: 'NOT_AN_API_INSTRUMENT' });
+    }
     const instrument = dock?.adapter?.apiIdFor?.(chart?.symbol) ?? chart?.symbol;
     return { bars: null, source: { instrument, timeframe: '1D', from: from.toISOString().slice(0, 10), to: to.toISOString().slice(0, 10), seed: 7 }, label: `${instrument} · سری ساختگی سرور` };
   }
@@ -373,7 +379,9 @@ export function mountBacktestPanel({ root, doc, app, client, dock }) {
       let g;
       try { g = JSON.parse(grid.value || '{}'); } catch { throw Object.assign(new Error('شبکه پارامتر باید JSON معتبر باشد'), { kind: 'refusal', code: 'INVALID_GRID' }); }
       const data = inputData();
-      const n = data.bars ? data.bars.length : 480;
+      // Server series: 2 calendar years of TSE sessions ≈ 470 bars (fewer with holidays); size
+      // the windows for 400 so the folds fit — the first live run with 480 was refused.
+      const n = data.bars ? data.bars.length : SERVER_SERIES_BARS_ESTIMATE;
       const win = walkForwardWindows(n);
       const body = { template: template.value, grid: g, config: { costs: { preset: costs.value } }, mode: 'rolling', objective: 'sharpe', n_splits: win.n_splits, train_bars: win.train_bars, test_bars: win.test_bars, warmup_bars: win.warmup_bars };
       if (data.bars) body.bars = data.bars; else body.source = data.source;
