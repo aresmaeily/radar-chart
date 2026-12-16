@@ -6,6 +6,18 @@ unsigned, unpublished.
 
 ## [0.2.0] — 2026-12-16 (wave 2, unreleased — no tag)
 
+### Wave-3 QA fixes (Agent 3b, 2026-12-16)
+- DEF-W3-003: custom timeframes bound-checked (`CUSTOM_INTERVAL_BOUNDS`, Persian validation message);
+  synthetic history never before 1990-01-01 (coarser intervals refused, not fabricated); Jalali formatters
+  fall back to ISO instead of throwing. DEF-W3-004: alerts need a finite level (client inline error;
+  server `POST /v1/alerts` 422 for null/NaN/±Infinity). DEF-W3-005: watchlist accepts only catalogue
+  instruments; unknown rows never priced. DEF-W3-006: Retry-After shown only when sent (ceil, ≥1 s).
+  DEF-W3-007: one `/v1/bars` per instrument+timeframe (shared in-flight requests), per-slot loading cue.
+  DEF-W3-008: drawings import linear, 5 000/symbol + 5 MB caps. DEF-W3-009: one product version from
+  `VERSION` (web 0.1.0 → 0.2.0; API `/health` + OpenAPI 1.0.0 → 0.2.0; `/v1/meta.product_version`).
+- Quant mutating routes with no principal configured now answer `401 AUTH_INVALID` /
+  `detail.ai_code=AUTH_NOT_CONFIGURED` (was `503 AUTH_NOT_CONFIGURED`), same as `/v1/ai/*`. *Tested*.
+
 ### Platform & release (Agent 7)
 - **Windows desktop (apps/desktop)**: hardened Electron 45.7.0 shell over the built web app (CSP,
   sandbox, IPC allowlist, `app://radar` scheme, single instance, window-state, gated updater, fuses).

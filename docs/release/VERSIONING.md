@@ -3,13 +3,22 @@
 **One product version** (SemVer `MAJOR.MINOR.PATCH`) names a release of RADAR CHART across
 web, Windows and Android. Current: **0.2.0** (wave 2, pre-1.0: any MINOR may break).
 
+**Single source (DEF-W3-009, wave 3):** the repo-root `VERSION` file. Every other copy is written
+from it by `node scripts/release/version.mjs --write` and verified by `--check` (also run by
+`tests/product/test_version_single_source.py` and by `make release-artifacts`).
+
 | Where | Field | Role |
 |---|---|---|
-| `apps/desktop/package.json` | `version` | product version (Windows exe/installer name, `app.getVersion()`) |
-| `apps/android/radar.android.json` | `versionName` | must equal the product version |
-| `apps/android/radar.android.json` | `versionCode` | Android monotonic integer, **+1 on every build uploaded anywhere**; never reused, never lowered |
-| `apps/web/package.json` | `version` | web package's own number (owned by the web track); the web release zip is named with the **product** version and records the commit |
-| `services/chart_api` | `X-API-Version` / contract version | API contract, versioned separately (`docs/contracts/`); a release lists which contract it ships |
+| `VERSION` | whole file | **the product version — edit only this** |
+| `apps/web/package.json` (+ lock) | `version` | = product version (was 0.1.0 until wave 3) |
+| `apps/desktop/package.json` (+ lock) | `version` | = product version (Windows exe/installer name, `app.getVersion()`) |
+| `apps/android/package.json` (+ lock) | `version` | = product version |
+| `apps/android/radar.android.json` | `versionName` | = product version (applied to the generated `build.gradle`) |
+| `apps/android/radar.android.json` | `versionCode` | Android monotonic integer, **+1 on every build uploaded anywhere**; never reused, never lowered (not derived from VERSION) |
+| `CHANGELOG.md` | newest `## [x.y.z]` heading | must equal the product version (checked, never written) |
+| `services/chart_api` `/health.version`, OpenAPI `info.version`, `/v1/meta.product_version` | runtime | read from `VERSION` (`services/chart_api/version.py`; `RADAR_PRODUCT_VERSION` may override for a packaged sidecar) — were hard-coded 1.0.0 until wave 3 |
+| `services/chart_api` `X-API-Version` / `contract_version` (`chart-api-v1.0.0`) | API contract | **component version**, versioned separately (`docs/contracts/`); a release lists which contract it ships |
+| `/v1/meta.engine` (`@radar/chart-core@0.1.0`) | engine | **component version** of the chart-core library, independent of the product version |
 
 `make release-artifacts` refuses to run (exit 2) when the desktop version and Android
 `versionName` differ.

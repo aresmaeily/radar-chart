@@ -19,6 +19,7 @@ from services.chart_api.trust import Provenance, SeriesProvenance
 from services.chart_api.v1 import API_VERSION, CONTRACT_VERSION
 from services.chart_api.v1 import models as m
 from services.chart_api.v1.errors import REFUSAL_RESPONSES, Refusal, RefusalCode
+from services.chart_api.version import PRODUCT_VERSION
 
 router = APIRouter(prefix="/v1", tags=["chart-api-v1"], responses=REFUSAL_RESPONSES)
 
@@ -54,6 +55,7 @@ async def meta() -> dict[str, Any]:
     return {
         "api_version": API_VERSION,
         "contract_version": CONTRACT_VERSION,
+        "product_version": PRODUCT_VERSION,
         "engine": f"{info['engine']}@{info['version']}",
         "data_class": "SYNTHETIC_OR_PAPER",
         "live_market_data": gates.live_market_data,

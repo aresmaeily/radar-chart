@@ -2354,11 +2354,16 @@
           "live_market_data": {
             "title": "Live Market Data",
             "type": "boolean"
+          },
+          "product_version": {
+            "title": "Product Version",
+            "type": "string"
           }
         },
         "required": [
           "api_version",
           "contract_version",
+          "product_version",
           "engine",
           "data_class",
           "live_market_data",

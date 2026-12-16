@@ -18,6 +18,7 @@ class _Open(BaseModel):
 class Meta(BaseModel):
     api_version: str
     contract_version: str
+    product_version: str  # DEF-W3-009: repo-root VERSION (same as /health.version)
     engine: str
     data_class: TrustLabel
     live_market_data: bool
