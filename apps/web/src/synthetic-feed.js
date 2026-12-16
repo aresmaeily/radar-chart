@@ -47,11 +47,34 @@ function hash(text) {
   return h >>> 0;
 }
 
+// 1970-01-03 was a Saturday, the first day of the Iranian week.
+const SATURDAY_OFFSET_MS = 2 * 86400000;
+
+/** Bucket length and alignment for a time timeframe. */
+export function bucketFor(timeframe) {
+  const tf = parseTimeframe(timeframe);
+  if (tf.kind !== 'time') throw new TimeframeUnavailableError(timeframe, tf.kind);
+  if (tf.unit === 'M') return { stepMs: 30 * 86400000 * (tf.amount ?? 1), offsetMs: 0, approx: 'month≈30d' };
+  const stepMs = tf.seconds * 1000;
+  // weekly bars open on Saturday; everything else aligns to the epoch grid
+  const offsetMs = tf.unit === 'W' ? SATURDAY_OFFSET_MS : 0;
+  return { stepMs, offsetMs, approx: null };
+}
+
 export class SyntheticFeedAdapter {
-  constructor({ seed = 20240501, symbols = SAMPLE_SYMBOLS, end = Date.UTC(2026, 11, 10) } = {}) {
+  /**
+   * @param {object} [o]
+   * @param {number} [o.seed]
+   * @param {Array} [o.symbols]
+   * @param {number} [o.end] latest moment the feed may cover (ms). Clamped to
+   *   `now()` so no bar is ever dated in the future.
+   * @param {() => number} [o.now] clock (injectable for tests)
+   */
+  constructor({ seed = 20240501, symbols = SAMPLE_SYMBOLS, end = Date.UTC(2026, 11, 10), now = () => Date.now() } = {}) {
     this.seed = seed;
     this.symbols = symbols;
     this.end = end;
+    this.now = now;
     this.sourceKind = 'fixture';
   }
 
@@ -59,21 +82,30 @@ export class SyntheticFeedAdapter {
     return this.symbols;
   }
 
+  /**
+   * One deterministic series per (symbol, timeframe): the random walk is
+   * seeded by both, bars are spaced and aligned by the timeframe's bucket, and
+   * the last bar is the last bucket that has fully closed by min(end, now).
+   * The price level is seeded by the symbol alone, so the same instrument sits
+   * at a comparable level on every timeframe.
+   */
   getSeries({ symbol = this.symbols[0].id, timeframe = '1D', limit = 1000 } = {}) {
-    const tf = parseTimeframe(timeframe);
-    if (tf.kind !== 'time') throw new TimeframeUnavailableError(timeframe, tf.kind);
-    const stepMs = (tf.unit === 'M' ? 30 * 86400 : tf.seconds) * 1000;
-    const h = hash(symbol);
-    const start = Math.floor((this.end - stepMs * limit) / stepMs) * stepMs;
+    const { stepMs, offsetMs } = bucketFor(timeframe);
+    const symbolHash = hash(symbol);
+    const seriesHash = hash(`${symbol}|${timeframe}`);
+    const end = Math.min(this.end, this.now());
+    // open time of the last bucket that has closed by `end`
+    const lastOpen = Math.floor((end - offsetMs) / stepMs) * stepMs + offsetMs - stepMs;
+    const start = lastOpen - stepMs * (limit - 1);
     const bars = syntheticSeries({
       symbol,
       timeframe,
       count: limit,
-      seed: (this.seed ^ h) >>> 0,
+      seed: (this.seed ^ seriesHash) >>> 0,
       start,
       stepMs,
-      startPrice: 500 + (h % 9500),
-      volatility: 0.008 + ((h >> 8) % 10) / 1000,
+      startPrice: 500 + (symbolHash % 9500),
+      volatility: (0.008 + ((symbolHash >> 8) % 10) / 1000) * Math.min(4, Math.max(0.15, Math.sqrt(stepMs / 86400000))),
     });
     return { symbol, timeframe, bars, provenance: Provenance.SEEDED_FIXTURE, verified: false, providerId: null, note: 'synthetic random walk (demo only)' };
   }

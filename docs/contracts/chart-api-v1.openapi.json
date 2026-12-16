@@ -1259,10 +1259,18 @@
       "CuratePayload": {
         "properties": {
           "actor": {
-            "maxLength": 80,
-            "minLength": 1,
-            "title": "Actor",
-            "type": "string"
+            "anyOf": [
+              {
+                "maxLength": 80,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Optional; must equal the authenticated principal (SEC-016)",
+            "title": "Actor"
           },
           "actor_kind": {
             "default": "human",
@@ -1283,19 +1291,24 @@
             "type": "string"
           }
         },
-        "required": [
-          "actor"
-        ],
         "title": "CuratePayload",
         "type": "object"
       },
       "DecisionPayload": {
         "properties": {
           "actor": {
-            "maxLength": 80,
-            "minLength": 1,
-            "title": "Actor",
-            "type": "string"
+            "anyOf": [
+              {
+                "maxLength": 80,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Optional; must equal the authenticated principal (SEC-016)",
+            "title": "Actor"
           },
           "actor_kind": {
             "default": "human",
@@ -1322,8 +1335,7 @@
           }
         },
         "required": [
-          "decision",
-          "actor"
+          "decision"
         ],
         "title": "DecisionPayload",
         "type": "object"
@@ -1331,10 +1343,17 @@
       "DesignPayload": {
         "properties": {
           "actor": {
-            "default": "chart-ui",
-            "maxLength": 80,
-            "title": "Actor",
-            "type": "string"
+            "anyOf": [
+              {
+                "maxLength": 80,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Claim only; the principal is the author (SEC-016)",
+            "title": "Actor"
           },
           "answers": {
             "additionalProperties": {
@@ -2082,10 +2101,18 @@
       "KillSwitchPayload": {
         "properties": {
           "actor": {
-            "maxLength": 80,
-            "minLength": 1,
-            "title": "Actor",
-            "type": "string"
+            "anyOf": [
+              {
+                "maxLength": 80,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Optional; must equal the authenticated principal (SEC-016)",
+            "title": "Actor"
           },
           "actor_kind": {
             "default": "human",
@@ -2108,8 +2135,7 @@
           }
         },
         "required": [
-          "engaged",
-          "actor"
+          "engaged"
         ],
         "title": "KillSwitchPayload",
         "type": "object"
@@ -2441,10 +2467,17 @@
       "OrchestratePayload": {
         "properties": {
           "actor": {
-            "default": "chart-ui",
-            "maxLength": 80,
-            "title": "Actor",
-            "type": "string"
+            "anyOf": [
+              {
+                "maxLength": 80,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Claim only; the principal is the actor (SEC-016)",
+            "title": "Actor"
           },
           "analysis_input": {
             "$ref": "#/components/schemas/AnalysisInput"
@@ -2834,10 +2867,17 @@
       "ResearchPayload": {
         "properties": {
           "actor": {
-            "default": "chart-ui",
-            "maxLength": 80,
-            "title": "Actor",
-            "type": "string"
+            "anyOf": [
+              {
+                "maxLength": 80,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Claim only; the principal runs the loop (SEC-016)",
+            "title": "Actor"
           },
           "answers": {
             "additionalProperties": {
@@ -3555,6 +3595,22 @@
         "title": "V1Transition",
         "type": "object"
       },
+      "V1ValidationReportRequest": {
+        "properties": {
+          "source": {
+            "description": "RSL-1 program text (compiled, never executed)",
+            "maxLength": 20000,
+            "minLength": 1,
+            "title": "Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source"
+        ],
+        "title": "V1ValidationReportRequest",
+        "type": "object"
+      },
       "ValidationError": {
         "properties": {
           "ctx": {
@@ -3628,6 +3684,22 @@
           }
         },
         "title": "ValidationReport",
+        "type": "object"
+      },
+      "ValidationReportRequest": {
+        "properties": {
+          "source": {
+            "description": "RSL-1 program text (compiled, never executed)",
+            "maxLength": 20000,
+            "minLength": 1,
+            "title": "Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source"
+        ],
+        "title": "ValidationReportRequest",
         "type": "object"
       },
       "VerifyPayload": {
@@ -3953,6 +4025,14 @@
         ],
         "title": "Bar",
         "type": "object"
+      }
+    },
+    "securitySchemes": {
+      "ApiKeyAuth": {
+        "description": "Per-principal API key (CHART_API_PRINCIPALS). Required on guarded /v1/ai and lifecycle routes.",
+        "in": "header",
+        "name": "X-API-Key",
+        "type": "apiKey"
       }
     }
   },
@@ -4708,6 +4788,11 @@
             "description": "Service Unavailable"
           }
         },
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ],
         "summary": "Kill Switch",
         "tags": [
           "ai-brain"
@@ -4984,6 +5069,11 @@
             "description": "Service Unavailable"
           }
         },
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ],
         "summary": "Propose Lesson",
         "tags": [
           "ai-brain"
@@ -5108,6 +5198,11 @@
             "description": "Service Unavailable"
           }
         },
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ],
         "summary": "Curate Lesson",
         "tags": [
           "ai-brain"
@@ -5325,6 +5420,11 @@
             "description": "Service Unavailable"
           }
         },
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ],
         "summary": "Narrate",
         "tags": [
           "ai-brain"
@@ -5438,6 +5538,11 @@
             "description": "Service Unavailable"
           }
         },
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ],
         "summary": "Orchestrate",
         "tags": [
           "ai-brain"
@@ -5551,6 +5656,11 @@
             "description": "Service Unavailable"
           }
         },
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ],
         "summary": "Register Prediction",
         "tags": [
           "ai-brain"
@@ -5910,6 +6020,11 @@
             "description": "Service Unavailable"
           }
         },
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ],
         "summary": "Mature",
         "tags": [
           "ai-brain"
@@ -6128,6 +6243,11 @@
             "description": "Service Unavailable"
           }
         },
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ],
         "summary": "Research Run",
         "tags": [
           "ai-brain"
@@ -6470,6 +6590,11 @@
             "description": "Service Unavailable"
           }
         },
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ],
         "summary": "Strategy Backtest",
         "tags": [
           "ai-brain"
@@ -6594,6 +6719,11 @@
             "description": "Service Unavailable"
           }
         },
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ],
         "summary": "Strategy Decision",
         "tags": [
           "ai-brain"
@@ -6708,6 +6838,11 @@
             "description": "Service Unavailable"
           }
         },
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ],
         "summary": "Strategy Review",
         "tags": [
           "ai-brain"
@@ -6821,6 +6956,11 @@
             "description": "Service Unavailable"
           }
         },
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ],
         "summary": "Strategy Design",
         "tags": [
           "ai-brain"
@@ -9741,24 +9881,6 @@
       },
       "post": {
         "operationId": "v1_create_strategy_v1_lifecycle_post",
-        "parameters": [
-          {
-            "in": "header",
-            "name": "X-API-Key",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "X-Api-Key"
-            }
-          }
-        ],
         "requestBody": {
           "content": {
             "application/json": {
@@ -9863,6 +9985,11 @@
             "description": "Service Unavailable"
           }
         },
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ],
         "summary": "V1 Create Strategy",
         "tags": [
           "chart-api-v1"
@@ -9995,22 +10122,6 @@
               "title": "Strategy Id",
               "type": "string"
             }
-          },
-          {
-            "in": "header",
-            "name": "X-API-Key",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "X-Api-Key"
-            }
           }
         ],
         "requestBody": {
@@ -10117,7 +10228,142 @@
             "description": "Service Unavailable"
           }
         },
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ],
         "summary": "V1 Transition",
+        "tags": [
+          "chart-api-v1"
+        ]
+      }
+    },
+    "/v1/lifecycle/{strategy_id}/validation-report": {
+      "post": {
+        "description": "SEC-002: the server compiles the RSL-1 source (upstream compiler) and issues the\nvalidation report (author of the strategy only). VALIDATED accepts only an issued id.",
+        "operationId": "v1_issue_validation_report_v1_lifecycle__strategy_id__validation_report_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "strategy_id",
+            "required": true,
+            "schema": {
+              "title": "Strategy Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/V1ValidationReportRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response V1 Issue Validation Report V1 Lifecycle  Strategy Id  Validation Report Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RefusalEnvelope"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RefusalEnvelope"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RefusalEnvelope"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RefusalEnvelope"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RefusalEnvelope"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RefusalEnvelope"
+                }
+              }
+            },
+            "description": "Request Entity Too Large"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RefusalEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RefusalEnvelope"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "summary": "V1 Issue Validation Report",
         "tags": [
           "chart-api-v1"
         ]

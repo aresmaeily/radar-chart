@@ -350,7 +350,12 @@ export class DrawingOverlay {
       this.drag = { kind: 'brush', points: [start], last: p };
       return true;
     }
-    if (tool !== 'cursor') return true; // clicks build the drawing; never let the chart pan
+    if (tool !== 'cursor') {
+      // Clicks build the drawing; a press-drag-release builds the first two
+      // anchors in one gesture (TradingView behaviour). Never let the chart pan.
+      if (tool !== DrawingType.TEXT) this.drag = { kind: 'create', down: p, moved: false };
+      return true;
+    }
     const handle = this.handleAt(p);
     if (handle) {
       this.drag = { kind: 'handle', ...handle, start: this.getStore(), moved: false };
@@ -373,6 +378,11 @@ export class DrawingOverlay {
 
   pointerMove(p) {
     this.hover = p;
+    if (this.drag?.kind === 'create') {
+      if (Math.hypot(p.x - this.drag.down.x, p.y - this.drag.down.y) > 4) this.drag.moved = true;
+      this.schedulePaint();
+      return true;
+    }
     if (this.drag?.kind === 'brush') {
       if (Math.hypot(p.x - this.drag.last.x, p.y - this.drag.last.y) >= 3) {
         const d = this.toData(p);
@@ -414,10 +424,24 @@ export class DrawingOverlay {
     return false;
   }
 
-  pointerUp() {
+  pointerUp(p = this.hover) {
     const drag = this.drag;
     this.drag = null;
     if (!drag) return false;
+    if (drag.kind === 'create') {
+      if (!drag.moved) return true; // a plain click: the click handler adds the anchor
+      this.swallowClick();
+      const tool = this.getTool();
+      if (this.pending.length === 0) {
+        const first = this.snap(drag.down);
+        if (!first) return true;
+        this.pending.push(first);
+      }
+      const end = p ? this.snap(p) : null;
+      if (end) this.addAnchor(tool, end);
+      this.schedulePaint();
+      return true;
+    }
     if (drag.kind === 'brush') {
       if (drag.points.length >= 2) {
         const next = this.getStore().create(DrawingType.BRUSH, drag.points);
@@ -431,7 +455,7 @@ export class DrawingOverlay {
       const next = this.preview;
       this.preview = null;
       this.commit(next, drag.kind === 'handle' ? 'edit-point' : 'move');
-      this.justDragged = true;
+      this.swallowClick();
     }
     this.preview = null;
     this.schedulePaint();
@@ -452,13 +476,31 @@ export class DrawingOverlay {
       this.openEditor(point, p);
       return { consumed: true, editing: true };
     }
+    return this.addAnchor(tool, point);
+  }
+
+  /**
+   * The browser fires `click` right after the `pointerup` of a drag, in the
+   * same task. Swallow exactly that click, and forget the flag afterwards so a
+   * drag that produced no click (pointer released elsewhere) cannot eat the
+   * user's next real click.
+   */
+  swallowClick() {
+    this.justDragged = true;
+    setTimeout(() => {
+      this.justDragged = false;
+    }, 0);
+  }
+
+  /** Add one anchor for `tool`; creates the drawing once enough anchors exist. */
+  addAnchor(tool, point) {
     this.pending.push(point);
     const need = pointsRequired(tool);
     if (this.pending.length < need) {
       this.schedulePaint();
       return { consumed: true, waiting: need - this.pending.length };
     }
-    const points = this.pending;
+    const points = this.pending.slice(0, need);
     this.pending = [];
     const next = this.getStore().create(tool, points);
     this.commit(next, tool);
@@ -534,7 +576,7 @@ export class DrawingOverlay {
   /* ------------------------------------------------------------- painting */
 
   schedulePaint() {
-    if (!this.ctx) return;
+    if (!this.ctx || this.destroyed) return;
     if (this.frame !== null) return;
     const raf = globalThis.requestAnimationFrame ?? ((fn) => setTimeout(fn, 16));
     this.frame = raf(() => {
@@ -545,7 +587,9 @@ export class DrawingOverlay {
 
   paint() {
     const ctx = this.ctx;
-    if (!ctx) return;
+    // A frame scheduled just before the chart was removed (layout shrink) must
+    // not touch the destroyed chart: its paneSize() throws "Value is undefined".
+    if (!ctx || this.destroyed) return;
     const view = this.getView();
     const w = this.slot.clientWidth;
     const h = this.slot.clientHeight;
@@ -853,6 +897,11 @@ export class DrawingOverlay {
   }
 
   destroy() {
+    this.destroyed = true;
+    if (this.frame !== null) {
+      (globalThis.cancelAnimationFrame ?? clearTimeout)(this.frame);
+      this.frame = null;
+    }
     this.closeEditor(false);
     this.canvas.parentNode?.removeChild(this.canvas);
   }

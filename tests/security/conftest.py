@@ -78,6 +78,16 @@ def client() -> TestClient:
     return TestClient(create_app(include_routers=False))
 
 
+RSL_OK = "ENTRY close > sma(close, 20)\n"
+
+
+def validation_report(client, sid: str, who: str = "alice", base: str = "/api/v10/chart") -> dict:
+    """SEC-002: VALIDATED needs a server-issued report; request one as the strategy's author."""
+    r = client.post(f"{base}/lifecycle/{sid}/validation-report", json={"source": RSL_OK}, headers=h(who))
+    assert r.status_code == 201, r.text
+    return {"validation_report": {"id": r.json()["id"]}}
+
+
 BARS = [
     {"time": 1_700_000_000 + i * 86_400, "open": 100 + i, "high": 103 + i, "low": 98 + i, "close": 101 + i, "volume": 1000}
     for i in range(40)

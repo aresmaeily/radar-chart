@@ -35,6 +35,7 @@ import { DrawingStore, DrawingHistory, DrawingType, DrawingError, exportDrawings
 import { LAYOUTS, LINK_GROUPS, createWorkspace, defaultPrefs, parseWorkspace, serializeWorkspace, WorkspaceStore } from '../../../packages/chart-core/src/workspace.js';
 import { parseTimeframe, timeframeSeconds } from '../../../packages/chart-core/src/timeframe.js';
 import { Trust } from '../../../packages/chart-core/src/trust.js';
+import { phaseAt, getMarketCalendar } from '../../../packages/chart-core/src/calendar/sessions.js';
 import { createMtfController, createPackageController, createReplayController, PANEL_SPEEDS } from './panels.js';
 
 /** Every id the wiring expects to find in index.html. */
@@ -44,7 +45,7 @@ export const REQUIRED_IDS = Object.freeze([
   'timeframe-select', 'timeframe-quick', 'tf-custom-input', 'tf-custom-apply',
   'chart-type-select', 'chart-type-button', 'chart-type-label', 'chart-type-menu',
   'layout-buttons', 'layout-button', 'layout-label', 'layout-menu',
-  'layout-1', 'layout-2v', 'layout-2h', 'layout-3', 'layout-4', 'layout-6', 'layout-8',
+  'layout-1', 'layout-2v', 'layout-2h', 'layout-3', 'layout-4', 'layout-6', 'layout-8', 'layout-12', 'layout-16',
   'link-symbol', 'link-timeframe', 'workspace-export', 'workspace-import-input',
   'indicators-button', 'indicators-dialog', 'indicators-close', 'indicator-search', 'indicator-categories', 'indicator-results',
   'indicator-select', 'indicator-add', 'indicator-list',
@@ -101,7 +102,7 @@ const INDICATOR_CATEGORIES = Object.freeze([
 ]);
 const INDICATOR_CATEGORY = Object.freeze({ SMA: 'trend', EMA: 'trend', ADX: 'trend', BOLLINGER: 'volatility', ATR: 'volatility', RSI: 'momentum', CCI: 'momentum', WILLIAMS_R: 'momentum', MACD: 'momentum', STOCHASTIC: 'momentum' });
 
-const LAYOUT_LABELS = Object.freeze({ '1': '1', '2h': '2', '2v': '2', '3': '3', '4': '4', '6': '6', '8': '8' });
+const LAYOUT_LABELS = Object.freeze({ '1': '1', '2h': '2', '2v': '2', '3': '3', '4': '4', '6': '6', '8': '8', '12': '12', '16': '16' });
 const TYPE_LABELS_FA = Object.freeze(Object.fromEntries(TOOLS.map((t) => [t.id, t.fa])));
 
 export function mountApp({
@@ -296,6 +297,13 @@ export function mountApp({
         limit: 1500,
       });
       if (!chartById(state, chartId)) return;
+      // New data under a running replay would desynchronise the session from
+      // what is drawn: end the replay instead of silently mixing series.
+      if (chartId === replayActiveFor && replay.getState().active) {
+        stopReplay();
+        showReplayBar(false);
+        toast(t('بازپخش به‌دلیل تغییر داده متوقف شد', 'Replay stopped: the data changed'));
+      }
       dispatch({ type: 'load/success', chartId, series });
       persist();
     } catch (error) {
@@ -337,21 +345,46 @@ export function mountApp({
     }
   }
 
+  /** The replay clock: the moment the last visible replay bar closes. */
+  function replayNow() {
+    const snapshot = replay.getState();
+    if (!snapshot.active || !replayActiveFor || !snapshot.visibleBars.length) return null;
+    const source = chartById(state, replayActiveFor);
+    return snapshot.visibleBars.at(-1).time + tfMs(source?.timeframe ?? '1D');
+  }
+
   /**
    * Bars a chart may show. The replaying chart shows the session's visible
-   * prefix; a chart linked to it shows only bars that have fully closed by the
-   * replay time, so a coarser timeframe never leaks a bar that is still open.
+   * prefix. With multi-chart sync on (Faraz/TradingView multi-chart replay),
+   * every other chart — whatever its symbol or timeframe — shows only bars
+   * that have fully closed by the replay clock, so a coarser timeframe never
+   * leaks a bar that is still open and no chart ever shows the future.
    */
   function barsForRender(model) {
     const snapshot = replay.getState();
     if (!snapshot.active || !replayActiveFor || !snapshot.visibleBars.length) return model.bars;
     if (model.id === replayActiveFor) return snapshot.visibleBars;
     if (!replaySync) return model.bars;
-    const source = chartById(state, replayActiveFor);
-    if (!source || !source.linkSymbol || source.linkSymbol !== model.linkSymbol || source.symbol !== model.symbol) return model.bars;
-    const now = snapshot.visibleBars.at(-1).time + tfMs(source.timeframe);
+    const now = replayNow();
     const step = tfMs(model.timeframe);
-    return model.bars.filter((b) => b.time + step <= now);
+    let hi = model.bars.length;
+    while (hi > 0 && model.bars[hi - 1].time + step > now) hi -= 1;
+    return hi === model.bars.length ? model.bars : model.bars.slice(0, hi);
+  }
+
+  /**
+   * During replay the newest visible bar must stay on screen: if it fell out
+   * of the visible logical range, scroll (keeping the zoom) so it sits at the
+   * right edge with the usual right margin.
+   */
+  function followReplayCursor(view) {
+    const ts = view.chart.timeScale();
+    const range = ts.getVisibleLogicalRange?.();
+    const last = view.renderedBars.length - 1;
+    if (!range || last < 0) return;
+    if (last >= range.from && last <= range.to - 1) return;
+    const width = range.to - range.from;
+    ts.setVisibleLogicalRange?.({ from: last + 4 - width, to: last + 4 });
   }
 
   /* -------------------------------------------------------------- replay */
@@ -565,8 +598,13 @@ export function mountApp({
     views.set(model.id, entry);
 
     let blockMouse = false;
+    // Controls that live inside the slot (context bar, text editor, legend
+    // buttons) must receive their own clicks: the overlay never sees them, so
+    // pressing "lock" does not first deselect the drawing it should lock.
+    const fromControl = (event) => Boolean(event.target?.closest?.('.drawing-ctx, .text-editor, button, input, select, label'));
     on(slot, 'pointerdown', (event) => {
       if (event.button !== undefined && event.button !== 0) return;
+      if (fromControl(event)) return;
       dispatchActive(model.id);
       if (replayPicking) {
         blockMouse = true;
@@ -600,7 +638,7 @@ export function mountApp({
       }
     }, { capture: true });
     on(slot, 'pointerup', (event) => {
-      overlay.pointerUp();
+      overlay.pointerUp(localPoint(event, slot));
       slot.releasePointerCapture?.(event.pointerId);
       setTimeout(() => {
         blockMouse = false;
@@ -615,8 +653,12 @@ export function mountApp({
       overlay.schedulePaint();
       for (const [id, other] of views) if (id !== model.id) other.view.hideCrosshair();
     });
-    on(slot, 'click', (event) => handleChartClick(model.id, event));
+    on(slot, 'click', (event) => {
+      if (fromControl(event)) return;
+      handleChartClick(model.id, event);
+    });
     on(slot, 'dblclick', (event) => {
+      if (fromControl(event)) return;
       const hit = overlay.hitTest(localPoint(event, slot));
       if (hit?.type === DrawingType.TEXT) overlay.editText(hit.id);
     });
@@ -666,13 +708,18 @@ export function mountApp({
         const changed = !prev || key.some((k, i) => k !== prev[i]);
         if (changed && bars.length > 0) {
           const dataChanged = !prev || prev[3] !== model.bars;
-          const saved = !dataChanged || replaying ? view.chart.timeScale().getVisibleLogicalRange?.() : null;
+          // A chart-type change can replace the bar sequence (renko, kagi, …):
+          // the old logical range means nothing there, so refit instead.
+          const typeChanged = Boolean(prev) && prev[1] !== model.chartType;
+          const refit = (dataChanged || typeChanged) && !replaying;
+          const saved = !refit ? view.chart.timeScale().getVisibleLogicalRange?.() : null;
           try {
-            view.render({ ...model, bars, fit: dataChanged && !replaying });
+            view.render({ ...model, bars, fit: refit });
           } catch (error) {
             toast(error?.message ?? String(error));
           }
-          if (saved && !dataChanged) view.chart.timeScale().setVisibleLogicalRange?.(saved);
+          if (saved) view.chart.timeScale().setVisibleLogicalRange?.(saved);
+          if (replaying && bars !== model.bars) followReplayCursor(view);
           entry.renderKey = key;
           view.renderDrawings(drawingStoreFor(model.id).list());
         }
@@ -1170,7 +1217,44 @@ export function mountApp({
       cross.textContent = '';
     }
     byId('status-tz').textContent = digitsFor('Asia/Tehran (UTC+03:30)', prefs.digits);
+    renderSession();
   }
+
+  /**
+   * Market session of the active symbol from chart-core's declared, versioned
+   * calendars (IR_TSE / IR_IFB, PROVISIONAL holiday dataset). The synthetic
+   * sample symbol is shown on the Tehran calendar. Display only: nothing here
+   * claims the data is live.
+   */
+  const SESSION_CALENDAR = { TSE: 'IR_TSE', IFB: 'IR_IFB', SYN: 'IR_TSE' };
+  const PHASE_FA = { PRE_OPEN: 'پیش‌گشایش', CONTINUOUS: 'معاملات پیوسته', CLOSED: 'بسته' };
+  const REASON_FA = { WEEKEND: 'تعطیل آخر هفته', HOLIDAY: 'تعطیل رسمی', OUTSIDE_SESSION: 'خارج از ساعت معاملات', OPEN_UNVERIFIED_HOLIDAYS: 'تعطیلات این سال تأییدنشده' };
+  function renderSession(now = Date.now()) {
+    const chip = doc.getElementById('status-session');
+    if (!chip) return;
+    const model = activeModel();
+    const symbol = state.symbols.find((s) => s.id === model?.symbol);
+    const calendarId = SESSION_CALENDAR[symbol?.market] ?? null;
+    if (!calendarId) {
+      chip.textContent = '';
+      chip.dataset.phase = '';
+      return;
+    }
+    try {
+      const cal = getMarketCalendar(calendarId);
+      const p = phaseAt(calendarId, now);
+      const name = fa() ? cal.nameFa : cal.nameEn;
+      const phase = fa() ? (PHASE_FA[p.phase] ?? p.phase) : p.phase;
+      const reason = p.phase === 'CLOSED' || p.reason === 'OPEN_UNVERIFIED_HOLIDAYS' ? ` — ${fa() ? (REASON_FA[p.reason] ?? p.reason) : p.reason}` : '';
+      chip.textContent = `${name}: ${phase}${reason}`;
+      chip.dataset.phase = p.phase;
+      chip.setAttribute('title', `${cal.version} · ${cal.status}`);
+    } catch {
+      chip.textContent = '';
+      chip.dataset.phase = '';
+    }
+  }
+  const sessionTimer = typeof setInterval === 'function' && win ? setInterval(() => renderSession(), 60_000) : null;
 
   function ensureCustomOption(tf) {
     const select = byId('timeframe-select');
@@ -1589,14 +1673,29 @@ export function mountApp({
     persist();
   });
 
-  on(byId('link-symbol'), 'change', (event) => {
-    dispatch({ type: 'chart/set-link', channel: 'symbol', group: event.target.value || null });
+  /**
+   * Joining a link group adopts the group's current symbol/timeframe (the
+   * first other member's), so the link takes effect immediately, as in
+   * TradingView. Leaving a group changes nothing on screen.
+   */
+  function setLink(channel, group) {
+    const chartId = state.activeChartId;
+    dispatch({ type: 'chart/set-link', chartId, channel, group });
+    if (group) {
+      const key = channel === 'symbol' ? 'linkSymbol' : 'linkTimeframe';
+      const field = channel === 'symbol' ? 'symbol' : 'timeframe';
+      const peer = state.charts.find((c) => c.id !== chartId && c[key] === group);
+      const me = chartById(state, chartId);
+      if (peer && me && peer[field] !== me[field]) {
+        dispatch({ type: channel === 'symbol' ? 'chart/set-symbol' : 'chart/set-timeframe', chartId, [field]: peer[field] });
+        loadFor(chartId);
+        if (channel === 'symbol') renderSelects();
+      }
+    }
     persist();
-  });
-  on(byId('link-timeframe'), 'change', (event) => {
-    dispatch({ type: 'chart/set-link', channel: 'timeframe', group: event.target.value || null });
-    persist();
-  });
+  }
+  on(byId('link-symbol'), 'change', (event) => setLink('symbol', event.target.value || null));
+  on(byId('link-timeframe'), 'change', (event) => setLink('timeframe', event.target.value || null));
 
   on(byId('locale-toggle'), 'click', () => {
     dispatch({ type: 'locale/set', locale: fa() ? 'en' : 'fa' });
@@ -1699,6 +1798,25 @@ export function mountApp({
     packages.install(byId('package-input').value, { bars });
     render();
   });
+
+  // Skip link: always move focus to the chart area (fragment navigation alone
+  // does nothing when the URL already ends in #chart-grid).
+  const skipLink = doc.querySelector?.('a.skip-link');
+  if (skipLink) on(skipLink, 'click', (event) => {
+    const target = doc.getElementById('chart-grid');
+    if (!target) return;
+    event.preventDefault?.();
+    target.focus?.();
+  });
+
+  // Mobile: the side panel opens as a bottom sheet from the toolbar button.
+  const panelToggle = doc.getElementById('panel-toggle');
+  function setPanelOpen(open) {
+    if (!panelToggle) return;
+    appElement.classList.toggle('panel-open', open);
+    panelToggle.setAttribute('aria-expanded', String(open));
+  }
+  if (panelToggle) on(panelToggle, 'click', () => setPanelOpen(panelToggle.getAttribute('aria-expanded') !== 'true'));
 
   const tabs = ['watchlist', 'objects', 'data', 'tools'];
   function selectTab(name) {
@@ -1814,6 +1932,11 @@ export function mountApp({
     const combo = comboOf(event);
     if (event.key === 'Escape') {
       if (closeIndicators()) return;
+      if (panelToggle?.getAttribute('aria-expanded') === 'true') {
+        setPanelOpen(false);
+        panelToggle.focus?.();
+        return;
+      }
       closeMenus();
       closeSymbolResults();
       if (typing) return;
@@ -1881,8 +2004,10 @@ export function mountApp({
   function start() {
     const listed = adapters.flatMap((a) => (typeof a.listSymbols === 'function' ? a.listSymbols() : []));
     if (listed.length) {
+      // The adapter's records are richer (market, name) than the built-in
+      // placeholder; merge them over it instead of keeping the placeholder.
       const known = new Map(state.symbols.map((s) => [s.id, s]));
-      for (const s of listed) if (!known.has(s.id)) known.set(s.id, s);
+      for (const s of listed) known.set(s.id, { ...(known.get(s.id) ?? {}), ...s });
       state = { ...state, symbols: [...known.values()] };
     }
     hydrate();
@@ -1895,6 +2020,10 @@ export function mountApp({
     } else {
       renderWatchlist();
     }
+    // Wave-2 panel mounts (owned by the panels agent). Keep this block the only
+    // place panels are attached so the core wiring above stays independent.
+    // WAVE2-MOUNT-BEGIN
+    // WAVE2-MOUNT-END
     return api;
   }
 
@@ -1928,6 +2057,7 @@ export function mountApp({
     setTimeframe,
     linkedTargets: (chartId, channel) => linkedTargets(state, chartId, channel),
     destroy() {
+      if (sessionTimer) clearInterval(sessionTimer);
       for (const { el: node, type, handler, options } of listeners) node.removeEventListener(type, handler, options);
       replay.dispose();
       for (const entry of views.values()) {

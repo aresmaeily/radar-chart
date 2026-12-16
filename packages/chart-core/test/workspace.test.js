@@ -19,9 +19,10 @@ import {
 import { DrawingType } from '../src/drawings.js';
 import { MemoryStorage } from './fixtures.js';
 
-test('the seven layouts map to 1, 2, 3, 4, 6 and 8 charts (directive D3)', () => {
-  // Owner directive D3 extends the original 1/2v/2h/4 set with 3, 6 and 8.
-  assert.deepEqual(LAYOUTS, { '1': 1, '2v': 2, '2h': 2, '3': 3, '4': 4, '6': 6, '8': 8 });
+test('the nine layouts map to 1, 2, 3, 4, 6, 8, 12 and 16 charts (directive D3)', () => {
+  // Owner directive D3 extends the original 1/2v/2h/4 set with 3, 6 and 8;
+  // wave 2 adds 12 and 16 (Faraz Pro / TradingView top tier), still exact.
+  assert.deepEqual(LAYOUTS, { '1': 1, '2v': 2, '2h': 2, '3': 3, '4': 4, '6': 6, '8': 8, '12': 12, '16': 16 });
   for (const [layout, count] of Object.entries(LAYOUTS)) {
     const ws = createWorkspace({ layout });
     assert.equal(ws.charts.length, count);
@@ -29,7 +30,8 @@ test('the seven layouts map to 1, 2, 3, 4, 6 and 8 charts (directive D3)', () =>
     assert.equal(ws.activeChartId, ws.charts[0].id);
   }
   assert.throws(() => createWorkspace({ layout: '5' }), WorkspaceError);
-  assert.throws(() => createWorkspace({ layout: '16' }), WorkspaceError);
+  assert.throws(() => createWorkspace({ layout: '9' }), WorkspaceError);
+  assert.throws(() => createWorkspace({ layout: '32' }), WorkspaceError);
 });
 
 test('a layout with the wrong chart count is rejected', () => {

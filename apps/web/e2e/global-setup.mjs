@@ -19,9 +19,12 @@ function ping(url) {
  * server is a dependency-free node script bound to 127.0.0.1.
  */
 export default async function globalSetup() {
-  await build({ quiet: true });
+  // E2E_DIST (optional, absolute) builds and serves from another folder, so a
+  // run never races a parallel run's dist/. Default: apps/web/dist.
+  const dist = process.env.E2E_DIST || undefined;
+  await build({ quiet: true, ...(dist ? { dist } : {}) });
   const port = process.env.E2E_PORT ?? '4733';
-  const server = spawn(process.execPath, [join(HERE, 'serve.mjs')], { env: { ...process.env, E2E_PORT: port }, stdio: 'ignore' });
+  const server = spawn(process.execPath, [join(HERE, 'serve.mjs')], { env: { ...process.env, E2E_PORT: port, ...(dist ? { SERVE_DIR: dist } : {}) }, stdio: 'ignore' });
   const url = `http://127.0.0.1:${port}/index.html`;
   for (let i = 0; i < 100; i += 1) {
     if (await ping(url)) break;

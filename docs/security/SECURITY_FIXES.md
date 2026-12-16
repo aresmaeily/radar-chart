@@ -11,6 +11,7 @@ Findings and their IDs come from `docs/security/THREAT_MODEL.md` (Agent 6). Each
 | `CHART_API_PRINCIPALS` | unset | JSON list `[{"id","roles","key","kind"?}]`; roles ⊆ {author, reviewer, approver, operator}; key ≥ 16 chars; `kind` human (default) or machine |
 | `CHART_API_PRINCIPALS_FILE` | unset | path to the same JSON (used when the env var is unset) |
 | `CHART_API_KEY(S)` | unset | legacy keys → principal `key-<sha256[:8]>`, roles author+operator only (can never review/approve) |
+| (client) `X-API-Key` header | — | per-principal key on every guarded lifecycle and `/v1/ai/*` route (OpenAPI `ApiKeyAuth`) |
 | `CHART_DATA_DIR` | `<repo>/var` | runtime sqlite/cache dir; falls back to `RADAR_DATA_DIR`; refused if inside `upstream/shekar-saham` |
 | `CHART_LIFECYCLE_DB`, `CHART_SECURITY_DB` | in data dir | explicit store paths |
 | `CHART_MAX_BODY_BYTES` | 1048576 | request body cap (413 above) |
@@ -39,14 +40,31 @@ Verified against the exact repro: Agent 4's wave-1 key check already refused the
 
 Tests: 15 in `test_sec001_lifecycle_authz.py`.
 
-## SEC-002 (High) — evidence ids — Implemented + Tested (partial)
+## SEC-002 (High) — evidence ids — Implemented + Tested
 
 - Envelopes built by an authenticated `author` principal are recorded in `issued_evidence` (`issued: true` in the response); anonymous builds still work but are not evidence (`issued: false`).
 - BACKTESTED: envelope id must be issued (`EVIDENCE_UNKNOWN`), for this strategy and with the same dataset hash (`EVIDENCE_MISMATCH`).
 - PAPER_ELIGIBLE: approval id must be the server-minted one for this strategy.
-- **Open**: `validation_report.id` remains client-asserted (chart_api has no validator endpoint that issues report ids). Owner/A4 decision: add a validate route that runs the RSL validator and registers its report id.
+- VALIDATED (remainder, closed 2026-12-16): `POST /v1/lifecycle/{sid}/validation-report` and `POST /api/v10/chart/lifecycle/{sid}/validation-report` (strategy author only) compile the submitted RSL-1 source with the upstream compiler (`app.engines.strategy_dsl` via `validate_rsl`; parse/compile only, never executed) and store the report as issued evidence kind `validation_report`. VALIDATED requires `evidence.validation_report.id` issued for *that* strategy (`EVIDENCE_UNKNOWN` / `EVIDENCE_MISMATCH`), and the transition uses the issued report's `blocking_problems`/`checks`, never the body's (a failing compile → `VALIDATION_FAILED`). Issue attempts are audited (`validation-report`).
+- Fixtures updated (no assertion changed): `tests/product/test_product_routes.py::walk_to`, `tests/product/test_api_v1_contract.py` (VALIDATED step), `tests/security/test_sec001/002` helpers via `tests/security/conftest.py::validation_report`.
 
-Tests: 7 in `test_sec002_evidence_registry.py`.
+Tests: 12 in `test_sec002_evidence_registry.py` (7 + 5 for validation reports incl. the exact repro `{"id":"forged","blocking_problems":[]}`).
+
+## SEC-016 (High, new) — anonymous mutating `/v1/ai/*` routes — Implemented + Tested
+
+Repro (base 0162231, no key configured): anonymous `POST /v1/ai/kill-switch {"engaged":false,"actor":"owner"}` released the AI kill switch naming a human; `POST /v1/ai/strategy/candidates/{cid}/decision {"decision":"approve","actor":"anyone"}` approved a candidate (an author could approve their own); `POST /v1/ai/memory/lessons/{id}/curate {"actor":"owner"}` curated a lesson; orchestrate / research/run / design / predictions / mature wrote into the hash-chained research memory.
+
+Fix — `services/chart_api/ai_authz.py`, wired into `services/ai_brain/api.py`:
+- `APIKeyHeader` (`X-API-Key`, OpenAPI scheme `ApiKeyAuth`) + `require_ai_role(role)` dependency (`guard(role)`, scope `function`) on 12 routes (`ROLE_OF`); open: GETs + analyze/explain/why/strategy/validate (pure computation, AI rate-limit bucket).
+- Refusals in the v1 envelope: unconfigured → 401 `AUTH_INVALID` (`ai_code` `AUTH_NOT_CONFIGURED`); bad/missing key → 401 (`AUTH_INVALID`); role → 403 `FORBIDDEN` (`ROLE_REQUIRED`, `required_role`).
+- Identity binding: principal is the actor. Body `actor` optional; must match on kill-switch/decision/curate (`IDENTITY_MISMATCH`), claim-only on orchestrate/design/research. `actor_kind` can only downgrade to machine; machine principals stay machine, so the governor's human-only rules hold (`HUMAN_ONLY`, `HUMAN_APPROVAL_REQUIRED`).
+- Separation of duties: backtest only by the candidate's author (`NOT_CANDIDATE_AUTHOR`); review not by an originator (`SELF_REVIEW_REFUSED`); decision not by an originator (`SELF_APPROVAL_REFUSED`) nor the reviewer (`DISTINCT_APPROVER_REQUIRED`); curation not by the proposer (`SELF_CURATION_REFUSED`). Originators = authors along the candidate's `parent_id` chain (`originators()`), so research-loop variants count as the runner's work; candidates now store `parent_id` (one-line change in `strategy_designer.py`). Lessons proposed by the research loop are recorded as issued evidence kind `ai_lesson_origin` for the principal who ran it.
+- Audit: every attempt → hash-chained `audit_log` row, action `ai:<route>`, outcome, code (`ai_code`), principal, claimed actor.
+- `tests/ai/conftest.py` supplies test keys only (principals `qa` author+operator, `owner` reviewer+approver+operator, `bot` machine); no tests/ai assertion changed.
+- CORS now also exposes `Retry-After` (429) to browser clients.
+
+Tests: 46 in `tests/security/test_sec016_ai_routes_authz.py` (route inventory, fail-closed per route, 401/403 per route, exact repros, SoD, governor human-only with machine principal, audit rows, OpenAPI scheme).
+Residual: `predictions/{pid}/mature` derives the outcome from caller-supplied bars (any author may mature any prediction); outcome trust stays `SYNTHETIC_OR_PAPER`. Designer candidates remain in-process memory (lost on restart).
 
 ## SEC-003 (High) — client trust labels — Implemented + Tested
 
@@ -97,7 +115,6 @@ The root `conftest.py` raises the ceiling for the general suites (thousands of r
 
 | ID | Reason |
 |---|---|
-| SEC-002 (validation report id) | no server-side issuer of validation report ids in chart_api |
 | SEC-010 (`/openapi.json`) | intentionally public: it is the published v1 contract |
 | SEC-012 CSV import cap | web app ownership (A3a) |
 | SEC-013 package signing | needs an owner decision on the signing/provenance model |
