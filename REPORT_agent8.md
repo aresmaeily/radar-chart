@@ -56,3 +56,43 @@ Minimal edits elsewhere: `services/chart_api/app.py` (data dir + orjson binding 
 - SEC-002 remainder: add a server-side validate route that issues validation-report ids?
 - SEC-013 package/workspace signing model.
 - Rate-limit defaults (120/min burst 60 mutating; 30/min burst 10 AI) and whether a proxy deployment should trust `X-Forwarded-For`.
+
+
+## Wave 2 follow-up (2026-12-16, base 0162231) — SEC-016 + SEC-002 remainder
+
+### Progress log
+- SEC-016 (High, new): mutating `/v1/ai/*` routes were anonymous (kill-switch release naming "owner", candidate self-approval, lesson curation, memory writes). Fixed in `services/chart_api/ai_authz.py` (APIKeyHeader `X-API-Key` → OpenAPI `ApiKeyAuth`; `require_ai_role`/`guard(role)` yield dependency, scope=function; v1 refusal envelope: unconfigured 401 AUTH_INVALID/ai_code AUTH_NOT_CONFIGURED, bad key 401, role 403 FORBIDDEN/ROLE_REQUIRED; identity binding; SoD over the candidate parent chain via `originators()`; no self-curation incl. research-loop lessons via issued `ai_lesson_origin`; audit `ai:<route>`), wired into `services/ai_brain/api.py` (actor optional on kill-switch/curate/decision; claim-only on orchestrate/design/research). One-line change in `services/ai_brain/strategy_designer.py`: candidates store `parent_id`. Implemented, Tested (`tests/security/test_sec016_ai_routes_authz.py` 46/46; was 44 fail/2 pass).
+- tests/ai keys fixture: `tests/ai/conftest.py` (principals qa author+operator, owner reviewer+approver+operator, bot machine reviewer+approver+operator; header injected per route role / body actor). No tests/ai assertion or request body changed; 171/171.
+- SEC-002 remainder: `POST /v1/lifecycle/{sid}/validation-report` + legacy `POST /api/v10/chart/lifecycle/{sid}/validation-report` (strategy author only; upstream RSL-1 compiler via `validate_rsl`, no execution) issue evidence kind `validation_report`; VALIDATED requires an issued id for that strategy and uses the issued findings (body `blocking_problems` ignored). v1 lifecycle POSTs now declare `ApiKeyAuth`. Implemented, Tested (+5 tests; sec002 file 12/12). Fixtures only updated in `tests/product/test_product_routes.py`, `tests/product/test_api_v1_contract.py`, `tests/security/{conftest,test_sec001_lifecycle_authz,test_sec002_evidence_registry}.py`.
+- CORS `expose_headers` += `Retry-After` (so a browser client can read 429 back-off).
+- Docs: contract regenerated (`docs/contracts/chart-api-v1.openapi.json`, 42 /v1 paths), `CHART_API_V1.md` (auth table, validation reports, AI authz), `SECURITY_FIXES.md`, `THREAT_MODEL.md` (SEC-016 row, SEC-002 Fixed).
+
+### Commits
+| SHA | What |
+|---|---|
+| 38bdad9 | SEC-016 ai_authz + api.py wiring + tests/ai keys fixture + test file |
+| 321e77c | SEC-002 remainder: server-issued validation reports; fixtures |
+| 05ca23f | docs + regenerated v1 contract; CORS exposes Retry-After |
+
+### Commands and real output tails (this worktree, separate commands — 120 s sandbox limit)
+- `scripts/verify_import.py` → `entries=258 text=249 binary=9 bytes=3797691 source_rehashed=0 ok=True`
+- `pytest -o addopts=--strict-markers -q tests/ai tests/security tests/governance tests/migration tests/reference` → `406 passed, 1 warning in 42.84s`
+- `pytest … tests/product` → `115 passed, 1 warning in 20.16s`
+- `pytest … upstream/shekar-saham/backend/tests` → `848 passed, 2 skipped, 1 warning in 5.91s`
+- `packages/chart-core npm test` → `# tests 170 # pass 170 # fail 0`; `apps/web npm run build && npm test` → `built 33 files, 555.5 KiB` / `# tests 99 # pass 99 # fail 0`
+- `scripts/check_governance.py .` → `gates closed: scanned 172 source files, no gate opened`; `git status --short upstream` → empty.
+- Known flake, not new: `test_a_hung_engine_times_out_and_recovers` (engine_bridge, A4 ownership) failed in 1 of 3 isolated runs on an untouched archive of 0162231 and intermittently here (3 of 4 isolated runs at one point; passed in the final product run). Not touched.
+
+### What a web client needs (A3b api-client)
+- Header `X-API-Key: <principal key>` on: every guarded `/v1/ai/*` POST (orchestrate, narrate, research/run, strategy/design, candidates/{cid}/backtest|review|decision, memory/lessons, lessons/{id}/curate, predictions, predictions/{pid}/mature, kill-switch POST) and lifecycle POSTs (`/v1/lifecycle`, `/v1/lifecycle/{id}/validation-report`, `/v1/lifecycle/{id}/transition`). No key needed for GETs and analyze/explain/why/strategy/validate.
+- Drop `actor` from bodies (or send the principal id); read `error.code` + `error.detail.ai_code` (401 → prompt for a key; 403 `ROLE_REQUIRED` → show `detail.required_role`; 429 → honour `Retry-After`).
+- Server env: `CHART_API_PRINCIPALS` (or `CHART_API_PRINCIPALS_FILE`) JSON `[{"id","roles":[author|reviewer|approver|operator],"key"(>=16),"kind":"human"|"machine"}]`; `CHART_CORS_ORIGINS` must list the web origin (CORS already allows `X-API-Key`, `X-API-Version`, `Content-Type`, `X-Request-ID`). Web build: `RADAR_CSP_CONNECT_SRC` must include the API origin if it is not `:8000`.
+- The key must be entered by the user at runtime (memory/session storage), never baked into the static build.
+
+### Blockers / notes
+- e2e `security-api.spec.js` SEC-001/SEC-002 (Agent 6) still use anonymous/forged evidence; SEC-002 fails on its precondition as before. Not edited.
+- Residual (documented): `predictions/{pid}/mature` uses caller-supplied bars (any author); designer candidates are in-process only.
+
+### Owner decisions needed
+- Real principal provisioning and key rotation (same as before; now also covers AI operators/reviewers/approvers).
+- Whether `/v1/ai/strategy/validate` and analyze/explain/why should stay open (currently: open by decision, rate limited).
