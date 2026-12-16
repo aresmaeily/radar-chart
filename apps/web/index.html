@@ -6,6 +6,7 @@
 <meta name="color-scheme" content="dark light" />
 <title>رادار چارت — RADAR CHART</title>
 <link rel="stylesheet" href="./styles.css" />
+<link rel="stylesheet" href="./src/panels.css" />
 <script src="./vendor/lightweight-charts.standalone.production.js"></script>
 </head>
 <body>
@@ -94,6 +95,9 @@
     <button id="redo-button" type="button" class="tb-btn icon-only" aria-label="ازنو (Ctrl+Y)" title="ازنو (Ctrl+Y)" disabled>↷</button>
     <button id="screenshot-button" type="button" class="tb-btn icon-only" aria-label="تصویر نمودار" title="تصویر نمودار (PNG)">⎙</button>
 
+    <button id="ai-toggle" type="button" class="tb-btn ai-toggle" aria-pressed="false" aria-controls="ai-dock" title="تحلیل هوشمند، استراتژی، دیده‌بان، هشدار، غربالگر (Alt+A)">
+      <span class="icon" aria-hidden="true">◈</span><span>تحلیل هوشمند</span>
+    </button>
     <button id="panel-toggle" type="button" class="tb-btn icon-only" aria-expanded="false" aria-controls="right-panel" aria-label="پنل کناری (دیده‌بان، اشیا، داده)" title="پنل کناری">☰</button>
     <div class="tb-end">
       <label class="tb-btn file-button" id="import-label" for="import-input">CSV</label>
@@ -114,6 +118,8 @@
         </div>
       </div>
     </main>
+
+    <aside id="ai-dock" class="ai-dock" aria-label="مغز هوشمند و پنل‌های تحلیلی" hidden></aside>
 
     <aside id="right-panel" class="right-panel" aria-label="پنل کناری">
       <div class="tabs" role="tablist" aria-label="پنل کناری">
@@ -196,6 +202,7 @@
     <span id="status-symbol" class="sb-item"></span>
     <div id="status-line" class="status-line sb-item" aria-live="polite">برای شروع نماد را انتخاب کنید</div>
     <span id="status-crosshair" class="sb-item mono" aria-live="off"></span>
+    <span id="data-source-status" class="sb-item data-source" role="status">منبع داده: در حال اتصال…</span>
     <span id="status-session" class="sb-item session-chip" role="status" aria-live="off"></span>
     <span class="sb-spacer"></span>
     <button id="calendar-toggle" type="button" class="sb-btn" title="تقویم">جلالی</button>
@@ -222,13 +229,22 @@
 <script type="module">
   import { mountApp } from './src/app.js';
   import { SyntheticFeedAdapter } from './src/synthetic-feed.js';
+  // WAVE2 (Agent 3b): API data source with labelled synthetic fallback + AI dock
+  import { ApiFeedAdapter, createApiClient, loadApiKey, loadDataSettings } from './src/api-client.js';
+  import { mountAiDock } from './src/ai-panel.js';
+
+  const settings = loadDataSettings(window.localStorage, window.location.search);
+  const client = createApiClient({ baseUrl: settings.baseUrl, timeoutMs: settings.timeoutMs, apiKey: loadApiKey(window.sessionStorage) });
+  const feed = new ApiFeedAdapter({ client, fallback: new SyntheticFeedAdapter(), settings });
+  await feed.prefetch();
 
   window.radarApp = mountApp({
     document,
     createChart: (container, options) => window.LightweightCharts.createChart(container, options),
-    adapters: [new SyntheticFeedAdapter()],
+    adapters: [feed],
     storage: window.localStorage,
   });
+  window.radarWave2 = mountAiDock({ doc: document, app: window.radarApp, client, adapter: feed, settings, storage: window.localStorage, session: window.sessionStorage });
 </script>
 </body>
 </html>
