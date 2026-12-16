@@ -11,8 +11,7 @@
  * Each such allowance is listed per test and counted exactly.
  */
 import { test, expect } from '@playwright/test';
-import { startChartApi } from './wave2-api.mjs';
-import { build } from '../build.mjs';
+import { startChartApi, rebuildServedDist } from './wave2-api.mjs';
 
 let api;
 const WEB_PORT = Number(process.env.E2E_PORT ?? 4733);
@@ -25,10 +24,18 @@ test.beforeAll(async () => {
   // the served dist so the page may reach this test's API (and the dead port used by the
   // fallback test, so that test exercises a refused connection rather than a CSP block).
   process.env.RADAR_CSP_CONNECT_SRC = `${api.base} ${DEAD_API}`;
-  await build({ quiet: true });
+  await rebuildServedDist();
 });
 test.afterAll(async () => {
   await api?.stop();
+});
+
+test('DEF-W3-001: the SERVED build carries this run\'s CSP connect-src (rebuild honours E2E_DIST)', async ({ request }) => {
+  const res = await request.get('/index.html');
+  expect(res.ok()).toBeTruthy();
+  const html = await res.text();
+  const csp = /http-equiv="Content-Security-Policy"\s+content="([^"]+)"/i.exec(html)?.[1] ?? '';
+  expect(csp).toContain(api.base);
 });
 
 function collect(page) {

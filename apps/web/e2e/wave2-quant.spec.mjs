@@ -9,8 +9,7 @@
  */
 import { test, expect } from '@playwright/test';
 import { resolve } from 'node:path';
-import { startChartApi } from './wave2-api.mjs';
-import { build } from '../build.mjs';
+import { startChartApi, rebuildServedDist } from './wave2-api.mjs';
 
 let api;
 let routes = new Set();
@@ -20,7 +19,7 @@ const API_PORT = Number(process.env.E2E_QUANT_API_PORT ?? 8963);
 test.beforeAll(async () => {
   api = await startChartApi({ port: API_PORT, webOrigin: `http://127.0.0.1:${WEB_PORT}`, repo: process.env.E2E_API_REPO ? resolve(process.env.E2E_API_REPO) : undefined });
   process.env.RADAR_CSP_CONNECT_SRC = api.base;
-  await build({ quiet: true });
+  await rebuildServedDist();
   const res = await fetch(`${api.base}/openapi.json`);
   routes = new Set(Object.keys((await res.json()).paths ?? {}));
 });

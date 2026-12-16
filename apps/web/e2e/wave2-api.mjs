@@ -10,9 +10,24 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { get } from 'node:http';
+import { build } from '../build.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO = resolve(HERE, '../../..');
+
+/**
+ * Rebuild the dist the static server is serving. global-setup serves E2E_DIST when it is
+ * set (else apps/web/dist); a spec that rebuilds (to widen the CSP connect-src for its test
+ * API) must write to that same folder, or the page keeps the old CSP and every API call is
+ * blocked (DEF-W3-001).
+ */
+export function servedDist() {
+  return process.env.E2E_DIST || undefined;
+}
+export async function rebuildServedDist() {
+  const dist = servedDist();
+  return build({ quiet: true, ...(dist ? { dist } : {}) });
+}
 
 export const E2E_KEYS = Object.freeze({ author: 'e2e-author-key-0123456789', reviewer: 'e2e-reviewer-key-0123456789', approver: 'e2e-approver-key-0123456789' });
 
