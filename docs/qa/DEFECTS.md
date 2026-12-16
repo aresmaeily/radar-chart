@@ -9,14 +9,14 @@ Build under test (wave 3): exec tip `0e96f27` merged into `agent6/qa-baseline`, 
 |---|---|---|---|---|
 | DEF-W3-001 | P1 | QA harness | apps/web wave-2 E2E rebuilt the default dist while global-setup served `E2E_DIST` | **Fixed** (ba1f8a5) + regression test |
 | DEF-W3-002 | P2 | QA harness | root `e2e/` suite stale vs wave-2 auth model and UI shell | **Fixed** (f5aa968), setup only |
-| DEF-W3-003 | P2 | Timeframes / Jalali | Custom timeframe has no upper bound; synthetic feed fabricates 1500 bars back to negative/BCE timestamps; Jalali formatter throws uncaught for ≥5000D | Open |
-| DEF-W3-004 | P2 | Alerts | Price alert is created and armed with an empty / non-finite level (`value: null`) | Open |
-| DEF-W3-005 | P2 | Watchlists | Watchlist accepts any string as a symbol; some unknown strings get a synthetic "price" row | Open |
-| DEF-W3-006 | P3 | AI dock UI | Every refusal banner says «تلاش دوباره پس از 0 ثانیه» (retry after 0 s), also for 401/403/422 | Open |
-| DEF-W3-007 | P3 | Layouts (API mode) | 16-chart layout: each `/v1/bars` fetched twice; slots blank with no loading cue for ~2.5 s | Open |
-| DEF-W3-008 | P3 | Drawings import | Import is O(n²): 1 000 drawings 333 ms, 5 000 drawings 4.3 s main-thread freeze; no size cap | Open |
-| DEF-W3-009 | P3 | Release metadata | Version strings disagree: `/health` + OpenAPI 1.0.0, CHANGELOG/desktop 0.2.0, apps/web 0.1.0 | Open |
-| DEF-W3-010 | P3 (info) | API limits | Early 413 closes the socket mid-upload; Python `urllib` clients see ECONNRESET instead of the 413 body (curl/Playwright get 413) | Open (informational) |
+| DEF-W3-003 | P2 | Timeframes / Jalali | Custom timeframe has no upper bound; synthetic feed fabricates 1500 bars back to negative/BCE timestamps; Jalali formatter throws uncaught for ≥5000D | Fixed (A3b 22a6d54) — Tested |
+| DEF-W3-004 | P2 | Alerts | Price alert is created and armed with an empty / non-finite level (`value: null`) | Fixed (A3b 22a6d54) — Tested |
+| DEF-W3-005 | P2 | Watchlists | Watchlist accepts any string as a symbol; some unknown strings get a synthetic "price" row | Fixed (A3b 22a6d54) — Tested |
+| DEF-W3-006 | P3 | AI dock UI | Every refusal banner says «تلاش دوباره پس از 0 ثانیه» (retry after 0 s), also for 401/403/422 | Fixed (A3b 22a6d54) — Tested |
+| DEF-W3-007 | P3 | Layouts (API mode) | 16-chart layout: each `/v1/bars` fetched twice; slots blank with no loading cue for ~2.5 s | Fixed (A3b f7d8f7d) — Tested |
+| DEF-W3-008 | P3 | Drawings import | Import is O(n²): 1 000 drawings 333 ms, 5 000 drawings 4.3 s main-thread freeze; no size cap | Fixed (A3b 753c121) — Tested |
+| DEF-W3-009 | P3 | Release metadata | Version strings disagree: `/health` + OpenAPI 1.0.0, CHANGELOG/desktop 0.2.0, apps/web 0.1.0 | Fixed (A3b 34e370e) — Tested |
+| DEF-W3-010 | P3 (info) | API limits | Early 413 closes the socket mid-upload; Python `urllib` clients see ECONNRESET instead of the 413 body (curl/Playwright get 413) | Documented (A3b) — informational, no code change |
 
 No P0 found in wave 3. The only P1 (DEF-W3-001) was small and in QA scope, so it was fixed with a regression test; P2/P3 product defects are outside QA's write scope (owners: A3a/A3b/A4/A7) and are left documented, per the assignment.
 
@@ -76,3 +76,19 @@ No P0 found in wave 3. The only P1 (DEF-W3-001) was small and in QA scope, so it
 | DEF-A6-008 | fixture bars dated into 2028 | **Resolved** for built-in TFs (last bar 1405/09/18 = 2026-12-09 < today); see DEF-W3-003 for custom TFs |
 | DEF-A6-009 | trend line saved but not drawn | **Resolved** — E2E-06 |
 | SEC-001..005 | lifecycle authz, forged evidence, client trust, alert-ops fail-open, body limit | **Resolved** — root e2e SEC-001..008 pass on the wave-2 auth model; browser SoD verified (see FINAL_QA_REPORT §Security) |
+
+## Wave-3 fix pass (Agent 3b, 2026-12-16)
+
+Every fix has a regression test. Verified failing on the pre-fix source by reverting it: the Python tests (W3-004 server, auth alignment), W3-007 (e2e: 15 duplicate fetches, no cue) and W3-008 (e2e/bench timings). The other web unit tests import helpers the fix adds, so they cannot run on the old source.
+
+| ID | Fix | Regression tests | Evidence |
+|---|---|---|---|
+| DEF-W3-003 | Every timeframe (picker or typed) is checked with chart-core `parseCustomTimeframe` (`CUSTOM_INTERVAL_BOUNDS`: D ≤ 365, W ≤ 52, M ≤ 12, h ≤ 24, m ≤ 1440, s ≤ 3600); refusal = Persian toast «خارج از بازه مجاز… بین 1 و 365» + `aria-invalid`. Synthetic feed never dates a bar before 1990-01-01 (`SYNTHETIC_HISTORY_FLOOR_MS`); an interval where not one closed bar fits is refused with typed `PARAM_OUT_OF_BOUNDS`. `formatDate` / `chartFormatters` catch out-of-range Jalali years and fall back to ISO (`+040000-01-01`). | `apps/web/test/qa-wave3.test.js` (3 tests); `apps/web/e2e/qa-wave3.spec.mjs` "DEF-W3-003" (no `pageerror`, first bar ≥ 1990 at 365D and 30D) | e2e run below |
+| DEF-W3-004 | `finiteLevel()`: null / '' / NaN / ±Infinity / booleans are not a level (`Number(null)===0` was the hole). Inline `#alert-error` + `aria-invalid`; old null-level alerts dropped on load. Server `validate_rule`: level must be a finite number → `422 INVALID_INPUT` (also for JSON `NaN`/`Infinity` tokens and indicator levels). | `qa-wave3.test.js` (2); e2e "DEF-W3-004"; `tests/product/test_api_v1_signals.py::test_def_w3_004_price_alert_without_a_finite_level_is_refused_422` | — |
+| DEF-W3-005 | `resolveSymbol()` accepts only catalogue instruments (`app.getState().symbols` = `/v1/instruments` + local list): exact id/name, or the top search hit when the typed text is part of its id/name. Unknown → `#wl-error` «…در فهرست نمادها نیست» + `aria-invalid`, nothing persisted. Rows saved by older builds for non-instruments show «ناشناخته» and are never sent to the adapter (no demo price). | `qa-wave3.test.js` (2); e2e "DEF-W3-005" (incl. markup payload, `window.__xss` undefined) | — |
+| DEF-W3-006 | `parseRetryAfter()`: absent/blank/garbage → `null`; delta-seconds or HTTP-date → `ceil`, min 1 s. `refusalBox` / `describeApiError` show the hint only when a value exists (Persian digits). 401/403/422 carry no hint. | `qa-wave3.test.js` (2) | — |
+| DEF-W3-007 | App-level shared series requests: identical concurrent (adapter source, symbol, timeframe, limit) loads share one promise (+5 s memo, key includes the adapter's source mode/API state; cleared on data-source apply). Slot without data shows «در حال بارگذاری داده…» (`role=status`, `aria-busy=true`, spinner, reduced-motion safe). | `qa-wave3.test.js` "DEF-W3-007"; `apps/web/e2e/qa-wave3-api.spec.mjs` (real chart_api) | `docs/qa/evidence/w3-fixes/def-w3-007.txt`: boot+layout-16 33 → 18 `/v1/bars`, dupes 15 → 0, all 16 painted 5.4 s → 1.2 s (n=1) |
+| DEF-W3-008 | `importDrawings` builds one store in one pass (was 2 store copies per drawing). Caps: `MAX_IMPORT_DRAWINGS`=5 000 per symbol (typed `TOO_MANY_DRAWINGS`, Persian toast naming the cap), files > 5 MB refused before reading. Object tree lists the newest 300 (+ selected) with a «و N ترسیم قدیمی‌تر» note. | `packages/chart-core/test/drawings-import-scale.test.js` (3); e2e "DEF-W3-008" (longest main-thread task < 1.5 s, cap message) | `docs/qa/evidence/w3-fixes/def-w3-008.txt`: core 5 000: 4 499 → 21 ms; app longest task 2 468 → 169 ms (n=1) |
+| DEF-W3-009 | Repo-root `VERSION` (0.2.0) is the single source: `scripts/release/version.mjs --write/--check` (web/desktop/android packages + locks, android `versionName`, CHANGELOG heading); API `/health.version`, OpenAPI `info.version`, new `/v1/meta.product_version` read it (`services/chart_api/version.py`). Contract (`chart-api-v1.0.0`) and engine (`@radar/chart-core@0.1.0`) stay component versions (docs/release/VERSIONING.md). `make release-artifacts` refuses on drift. | `tests/product/test_version_single_source.py` (5) | contract snapshot re-exported (adds `product_version`) |
+| DEF-W3-010 | Documented in `docs/contracts/CHART_API_V1.md` (body limit / early 413 / client advice). No code change. | — | — |
+| (alignment) | Quant mutating routes with no principal configured: `503 AUTH_NOT_CONFIGURED` → `401 AUTH_INVALID`, `detail.ai_code=AUTH_NOT_CONFIGURED` (same as `/v1/ai/*`); role refusals carry `ai_code=ROLE_REQUIRED`, `required_role`. Lifecycle routes unchanged (503). | `tests/product/test_api_v1_quant.py` (2 new); `qa-wave3.test.js` (client treats it as an auth refusal) | `docs/contracts/CHART_API_V1.md` auth table |

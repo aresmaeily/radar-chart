@@ -61,3 +61,21 @@ Status vocabulary per charter: Implemented / Tested / CI verified / Browser-devi
 
 ## Side effects outside my worktree (disclosed)
 - Ran a read-only uvicorn from `team/agent4` (port 8941, later via `E2E_API_REPO`) to capture real response shapes; the first manual run left `agent4/var/chart_lifecycle.sqlite-{wal,shm}` (gitignored, removed when the server stopped). Later runs used temp data dirs and `PYTHONDONTWRITEBYTECODE=1`. All servers I started on 8941/8942/4797 are stopped.
+
+## Wave 3 — QA defect fixes (2026-12-16)
+Merged `exec/master-directive-2026-12-11` @ 1c4d0b5. Commits: 22a6d54 (W3-003/004/005/006 + quant auth 401), f7d8f7d (W3-007), 753c121 (W3-008), 34e370e (W3-009), 529268c (DEFECTS.md, W3-010 doc), plus this report commit.
+
+| Defect | Status | Tests |
+|---|---|---|
+| DEF-W3-003 TF bounds / synthetic history floor / Jalali no-throw | Fixed — Tested (unit + browser) | apps/web/test/qa-wave3.test.js; apps/web/e2e/qa-wave3.spec.mjs |
+| DEF-W3-004 finite alert level (client + server 422) | Fixed — Tested | qa-wave3.test.js; qa-wave3.spec.mjs; tests/product/test_api_v1_signals.py |
+| DEF-W3-005 watchlist only catalogue instruments, never priced if unknown | Fixed — Tested | qa-wave3.test.js; qa-wave3.spec.mjs |
+| DEF-W3-006 Retry-After (absent → none, ceil ≥ 1 s) | Fixed — Tested (unit) | qa-wave3.test.js |
+| DEF-W3-007 16-chart: shared requests + loading cue | Fixed — Tested (unit + real-API browser) | qa-wave3.test.js; apps/web/e2e/qa-wave3-api.spec.mjs; evidence def-w3-007.txt (33→18 /v1/bars, 0 dupes) |
+| DEF-W3-008 linear import + caps + 300-row object tree | Fixed — Tested | packages/chart-core/test/drawings-import-scale.test.js; qa-wave3.spec.mjs; evidence def-w3-008.txt |
+| DEF-W3-009 single product version (VERSION) | Fixed — Tested | tests/product/test_version_single_source.py |
+| DEF-W3-010 early 413 vs ECONNRESET | Documented (docs/contracts/CHART_API_V1.md), no code change | — |
+| Auth-unconfigured alignment (quant 503 → 401 AUTH_INVALID / ai_code AUTH_NOT_CONFIGURED) | Fixed — Tested | tests/product/test_api_v1_quant.py; qa-wave3.test.js; contract snapshot re-exported |
+
+Suites (this worktree, after 529268c): verify_import ok=True (258); pytest tests+upstream 1998 passed / 2 skipped; chart-core 181/181; apps/web build 50 files + 167/167; governance gates closed (273 files); apps/web E2E (E2E_PORT=4797, run per spec file because of the 120 s tool limit) 97 passed / 1 skipped / 0 failed; root e2e 36/36 (58.4 s). Evidence: docs/qa/evidence/w3-fixes/{web-e2e,root-e2e,def-w3-007,def-w3-008}.txt.
+Notes: (1) the root e2e ran with a temporary symlink e2e/node_modules → apps/web/node_modules (@playwright/test 1.66.0), removed after. (2) Pre-existing, not caused here: `tests/migration/test_runtime_data_isolation.py::test_the_imported_backend_agrees_with_the_harness` fails when run AFTER tests/product (create_app writes os.environ["RADAR_DATA_DIR"] = CHART_DATA_DIR without restore); the charter order (tests/ alphabetical: migration before product) passes. Owner: A8/A4 (data_dir.py) — not changed by me. (3) Lifecycle routes still answer 503 AUTH_NOT_CONFIGURED (not in scope).

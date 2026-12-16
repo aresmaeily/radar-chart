@@ -26,6 +26,7 @@ from fastapi.responses import JSONResponse
 from .data_dir import ensure_runtime_data_dir
 from .governance import Gates, assert_safe
 from .json_export import install_orjson_shim
+from .version import PRODUCT_VERSION
 
 # SEC-009: runtime files (sqlite, market cache) go to the chart data dir
 # (CHART_DATA_DIR > RADAR_DATA_DIR > <repo>/var), never into the checksummed
@@ -91,7 +92,7 @@ def create_app(include_routers: bool = True) -> FastAPI:
 
     app = FastAPI(
         title="RADAR CHART API",
-        version="1.0.0",
+        version=PRODUCT_VERSION,
         description="Independent chart API — migrated engines, synthetic/paper data only",
         docs_url="/docs" if docs_enabled else None,
         redoc_url=None,
@@ -170,7 +171,7 @@ def create_app(include_routers: bool = True) -> FastAPI:
         return {
             "status": "ok",
             "product": "radar-chart",
-            "version": "1.0.0",
+            "version": PRODUCT_VERSION,
             "uptime_seconds": round(time.time() - started, 3),
             "gates": gates.as_dict(),
             "data_class": "SYNTHETIC_OR_PAPER",

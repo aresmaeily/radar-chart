@@ -31,9 +31,9 @@ import { DrawingOverlay, TOOLS, TOOL_BY_SHORTCUT } from './drawing-overlay.js';
 import { chartFormatters, formatDate } from './jalali.js';
 import { searchSymbols, formatNumber, formatPercent, digitsFor, toLatinDigits } from './persian.js';
 import { loadSeries } from '../../../packages/chart-core/src/data/adapter.js';
-import { DrawingStore, DrawingHistory, DrawingType, DrawingError, exportDrawings, importDrawings } from '../../../packages/chart-core/src/drawings.js';
+import { DrawingStore, DrawingHistory, DrawingType, DrawingError, exportDrawings, importDrawings, MAX_IMPORT_DRAWINGS } from '../../../packages/chart-core/src/drawings.js';
 import { LAYOUTS, LINK_GROUPS, createWorkspace, defaultPrefs, parseWorkspace, serializeWorkspace, WorkspaceStore } from '../../../packages/chart-core/src/workspace.js';
-import { parseTimeframe, timeframeSeconds } from '../../../packages/chart-core/src/timeframe.js';
+import { parseTimeframe, parseCustomTimeframe, timeframeSeconds, CUSTOM_INTERVAL_BOUNDS } from '../../../packages/chart-core/src/timeframe.js';
 import { Trust } from '../../../packages/chart-core/src/trust.js';
 import { phaseAt, getMarketCalendar } from '../../../packages/chart-core/src/calendar/sessions.js';
 import { createMtfController, createPackageController, createReplayController, PANEL_SPEEDS } from './panels.js';
@@ -92,6 +92,10 @@ export const CHART_TYPE_LABELS = Object.freeze({
   'point-and-figure': { fa: 'نقطه و شکل', en: 'Point & Figure', icon: '✕' },
 });
 
+/** DEF-W3-008: largest drawings file the import reads (a 5 000-drawing export is ~1.5 MB). */
+const DRAWINGS_IMPORT_MAX_BYTES = 5 * 1048576;
+/** DEF-W3-008: object-tree rows rendered at most (newest first). */
+const OBJECT_TREE_MAX_ROWS = 300;
 const QUICK_TIMEFRAMES = Object.freeze(['1m', '5m', '15m', '1h', '4h', '1D', '1W']);
 
 const INDICATOR_CATEGORIES = Object.freeze([
@@ -286,16 +290,54 @@ export function mountApp({
     return state;
   }
 
+  /*
+   * DEF-W3-007: one series request per (adapter source, symbol, timeframe,
+   * limit). Concurrent identical requests share one promise (16 charts + the
+   * side watchlist used to fetch every /v1/bars twice), and a finished result
+   * is reused for a few seconds. The key carries the adapter's source mode and
+   * API state, so switching the data source never serves the old source.
+   */
+  const SERIES_MEMO_MS = 5000;
+  const seriesShared = new Map(); // key -> { promise, at }
+  const adapterIds = new WeakMap();
+  let adapterSeq = 0;
+  function sharedSeries(adapter, request) {
+    if (!adapterIds.has(adapter)) adapterIds.set(adapter, (adapterSeq += 1));
+    const key = [adapterIds.get(adapter), adapter?.mode ?? '', adapter?.apiDown ? 'down' : '', request.symbol, request.timeframe, request.limit].join('|');
+    const now = Date.now();
+    const hit = seriesShared.get(key);
+    if (hit && (hit.pending || now - hit.at < SERIES_MEMO_MS)) return hit.promise;
+    const entry = { pending: true, at: now, promise: null };
+    entry.promise = loadSeries(adapter, request).then(
+      (series) => { entry.pending = false; entry.at = Date.now(); return series; },
+      (error) => { seriesShared.delete(key); throw error; },
+    );
+    seriesShared.set(key, entry);
+    if (seriesShared.size > 200) for (const [k, v] of seriesShared) if (!v.pending && Date.now() - v.at >= SERIES_MEMO_MS) seriesShared.delete(k);
+    return entry.promise;
+  }
+  function clearSeriesCache() {
+    seriesShared.clear();
+  }
+
+  // DEF-W3-007: charts whose series is on its way (their slot shows a loading cue)
+  const loadingCharts = new Map(); // chartId -> request token
+  let loadSeq = 0;
+
   async function loadFor(chartId) {
     const model = chartById(state, chartId);
     if (!model) return;
+    const token = (loadSeq += 1);
+    loadingCharts.set(chartId, token);
+    const done = () => { if (loadingCharts.get(chartId) === token) loadingCharts.delete(chartId); };
     dispatch({ type: 'load/start' });
     try {
-      const series = await loadSeries(pickAdapter(model), {
+      const series = await sharedSeries(pickAdapter(model), {
         symbol: model.symbol,
         timeframe: model.timeframe,
         limit: 1500,
       });
+      done();
       if (!chartById(state, chartId)) return;
       // New data under a running replay would desynchronise the session from
       // what is drawn: end the replay instead of silently mixing series.
@@ -307,7 +349,22 @@ export function mountApp({
       dispatch({ type: 'load/success', chartId, series });
       persist();
     } catch (error) {
+      done();
       dispatch({ type: 'load/error', message: error?.message ?? String(error) });
+    }
+  }
+
+  /** DEF-W3-007: a slot waiting for its first series says so (text + aria-busy), never a blank box. */
+  function syncSlotLoading(entry, model) {
+    const busy = loadingCharts.has(model.id) && !(model.bars?.length > 0);
+    entry.slot.setAttribute('aria-busy', busy ? 'true' : 'false');
+    entry.slot.classList.toggle('loading', busy);
+    if (busy && !entry.loadingEl) {
+      entry.loadingEl = el('div', { className: 'slot-loading', attrs: { role: 'status' }, text: t('در حال بارگذاری داده…', 'Loading data…') });
+      entry.slot.appendChild(entry.loadingEl);
+    } else if (!busy && entry.loadingEl) {
+      entry.loadingEl.parentNode?.removeChild(entry.loadingEl);
+      entry.loadingEl = null;
     }
   }
 
@@ -692,6 +749,7 @@ export function mountApp({
       slot.dataset.index = String(index + 1);
       slot.setAttribute('aria-label', `${t('نمودار', 'Chart')} ${index + 1}: ${model.symbol} ${model.timeframe}`);
       view.model = model;
+      syncSlotLoading(entry, model);
 
       const appearance = appearanceFor(model);
       const appearanceKey = `${prefs.theme}|${prefs.calendar}|${prefs.digits}|${model.timeframe}`;
@@ -1064,7 +1122,12 @@ export function mountApp({
       tree.appendChild(el('li', { className: 'empty', text: t('ترسیمی برای این نماد نیست', 'No drawings for this symbol') }));
       return;
     }
-    for (const d of [...list].reverse()) {
+    // DEF-W3-008: the tree lists the newest OBJECT_TREE_MAX_ROWS (plus any selected
+    // drawing); thousands of DOM rows would block the main thread after an import.
+    const newestFirst = [...list].reverse();
+    const shown = newestFirst.slice(0, OBJECT_TREE_MAX_ROWS);
+    if (selection.chartId === chartId) for (const d of newestFirst.slice(OBJECT_TREE_MAX_ROWS)) if (selection.ids.includes(d.id)) shown.push(d);
+    for (const d of shown) {
       const selected = selection.chartId === chartId && selection.ids.includes(d.id);
       const li = el('li', { className: `obj${selected ? ' selected' : ''}${d.hidden ? ' hidden-obj' : ''}`, dataset: { drawingId: d.id, type: d.type } });
       const name = el('button', { className: 'obj-name', text: `${TYPE_LABELS_FA[d.type] ?? d.type}${d.text ? ` «${d.text}»` : ''}${d.groupId ? ` · ${t('گروه', 'group')}` : ''}`, attrs: { type: 'button', 'aria-pressed': String(selected) } });
@@ -1089,6 +1152,10 @@ export function mountApp({
       li.appendChild(lock);
       li.appendChild(del);
       tree.appendChild(li);
+    }
+    const more = list.length - shown.length;
+    if (more > 0) {
+      tree.appendChild(el('li', { className: 'empty obj-more', text: t(`و ${digitsFor(more, prefs.digits)} ترسیم قدیمی‌تر (برای کارایی فهرست نمی‌شوند؛ همه روی نمودار رسم می‌شوند)`, `and ${more} older drawings (not listed for performance; all are drawn on the chart)`) }));
     }
   }
 
@@ -1122,7 +1189,7 @@ export function mountApp({
     await Promise.all(symbols.map(async (s) => {
       if (watchCache.has(s.id)) return;
       try {
-        const series = await loadSeries(pickAdapter({ symbol: s.id }), { symbol: s.id, timeframe: '1D', limit: 1500 });
+        const series = await sharedSeries(pickAdapter({ symbol: s.id }), { symbol: s.id, timeframe: '1D', limit: 1500 });
         const bars = series.bars;
         const last = bars.at(-1);
         const prev = bars.at(-2);
@@ -1353,11 +1420,31 @@ export function mountApp({
     renderObjectTree();
   }
 
-  function setTimeframe(tf) {
+  /**
+   * DEF-W3-003: every timeframe (picker or typed) is bound-checked against
+   * chart-core's CUSTOM_INTERVAL_BOUNDS, so "400D" or "99999D" is refused with
+   * a Persian validation message instead of fabricating centuries of history.
+   */
+  function timeframeProblem(tf) {
     try {
-      parseTimeframe(tf);
+      parseCustomTimeframe(tf);
+      return null;
     } catch (error) {
-      toast(error.message);
+      if (error?.code === 'PARAM_OUT_OF_BOUNDS') {
+        const unit = parseTimeframe(tf).unit;
+        const [lo, hi] = CUSTOM_INTERVAL_BOUNDS[unit];
+        return t(`تایم‌فریم «${tf}» خارج از بازه مجاز است: مقدار واحد ${unit} باید بین ${lo} و ${hi} باشد`, `timeframe "${tf}" is out of range: ${unit} must be ${lo}..${hi}`);
+      }
+      return t(`تایم‌فریم «${tf}» نامعتبر است (نمونه: 7m، 2h، 3D)`, `invalid timeframe "${tf}" (e.g. 7m, 2h, 3D)`);
+    }
+  }
+
+  function setTimeframe(tf) {
+    const problem = timeframeProblem(tf);
+    if (problem) {
+      toast(problem);
+      const input = byId('tf-custom-input');
+      input?.setAttribute?.('title', problem);
       return false;
     }
     const before = state.charts.map((c) => c.timeframe);
@@ -1847,6 +1934,13 @@ export function mountApp({
     download(`radar-chart-drawings-${symbol}.json`, exportDrawings(symbol, libraryStore(symbol)), 'application/json');
   });
   on(byId('drawings-import-input'), 'change', async (event) => {
+    // DEF-W3-008: refuse oversized files before reading them, and cap the count
+    const file = event.target.files?.[0];
+    if (file && Number(file.size) > DRAWINGS_IMPORT_MAX_BYTES) {
+      toast(t(`فایل ترسیم‌ها بیش از حد بزرگ است (${digitsFor(Math.round(file.size / 1048576), prefs.digits)} مگابایت؛ سقف ${digitsFor(DRAWINGS_IMPORT_MAX_BYTES / 1048576, prefs.digits)} مگابایت)`, `drawings file too large (limit ${DRAWINGS_IMPORT_MAX_BYTES / 1048576} MB)`));
+      event.target.value = '';
+      return;
+    }
     const read = await readFileInput(event);
     if (!read) return;
     const symbol = symbolOf(state.activeChartId);
@@ -1855,7 +1949,11 @@ export function mountApp({
       commitDrawings(symbol, result.store, 'import');
       toast(`${digitsFor(result.added, prefs.digits)} ${t('ترسیم وارد شد', 'drawings imported')}`);
     } catch (error) {
-      toast(error.message);
+      if (error?.code === 'TOO_MANY_DRAWINGS') {
+        toast(t(`ورود انجام نشد: تعداد ترسیم‌ها از سقف ${digitsFor(MAX_IMPORT_DRAWINGS, prefs.digits)} ترسیم برای هر نماد بیشتر است`, `import refused: more than ${MAX_IMPORT_DRAWINGS} drawings per symbol`));
+      } else {
+        toast(error.message);
+      }
     }
     event.target.value = '';
   });
@@ -2030,6 +2128,7 @@ export function mountApp({
     render,
     renderSelects,
     loadFor,
+    clearSeriesCache,
     persist,
     hydrate,
     getView: (chartId) => views.get(chartId)?.view,

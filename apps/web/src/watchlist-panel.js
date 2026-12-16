@@ -5,7 +5,7 @@
  * Lists persist in localStorage. Prices are SYNTHETIC_OR_PAPER either way.
  */
 
-import { comparePersian, searchSymbols } from './persian.js';
+import { comparePersian, normalizePersian, searchSymbols } from './persian.js';
 import { clear, faNumber, faPercent, h } from './panel-dom.js';
 
 export const WATCHLIST_KEY = 'radar.wave2.watchlists';
@@ -69,6 +69,26 @@ export function sortRows(rows, key = 'name', dir = 1) {
   });
 }
 
+/**
+ * DEF-W3-005: resolve typed text to a KNOWN instrument of the catalogue
+ * (`app.getState().symbols`: the API's /v1/instruments when connected, the
+ * in-page list otherwise). An exact id/name match wins; otherwise the best
+ * search hit is accepted only when the typed text is part of its id or name
+ * (so "فول" → فولاد). Anything else → null (refused). Pure.
+ */
+export function resolveSymbol(symbols, raw) {
+  const q = normalizePersian(String(raw ?? '').trim());
+  if (!q || !Array.isArray(symbols) || !symbols.length) return null;
+  const norm = (v) => normalizePersian(String(v ?? ''));
+  const exact = symbols.find((s) => norm(s.id) === q || norm(s.name) === q);
+  if (exact) return exact.id;
+  const hit = searchSymbols(symbols, raw, 1)[0];
+  if (hit && (norm(hit.id).includes(q) || norm(hit.name).includes(q))) return hit.id;
+  return null;
+}
+
+export const isKnownSymbol = (symbols, id) => Array.isArray(symbols) && symbols.some((s) => s.id === id);
+
 export function quoteFromBars(bars) {
   const last = bars?.[bars.length - 1];
   const prev = bars?.[bars.length - 2];
@@ -88,6 +108,7 @@ export function mountWatchlistPanel({ root, doc, app, adapter, storage }) {
   const datalist = h(doc, 'datalist', { id: 'wl-symbols' });
   const tbody = h(doc, 'tbody', { id: 'wl-rows' });
   const note = h(doc, 'p', { class: 'w2-hint', id: 'wl-note' });
+  const err = h(doc, 'p', { class: 'w2-status', id: 'wl-error', role: 'alert', 'aria-live': 'polite' });
   const sortBtn = (key, label) => h(doc, 'button', { type: 'button', class: 'th-sort', dataset: { sort: key }, text: label, onclick: () => { sort = { key, dir: sort.key === key ? -sort.dir : 1 }; renderRows(); } });
 
   root.appendChild(h(doc, 'div', { class: 'watchlist-panel' },
@@ -98,6 +119,7 @@ export function mountWatchlistPanel({ root, doc, app, adapter, storage }) {
       h(doc, 'button', { type: 'button', class: 'button', id: 'wl-create', text: 'فهرست جدید', onclick: () => { data = ops.addList(data, newName.value); newName.value = ''; commit(); } })),
     h(doc, 'form', { class: 'w2-row', id: 'wl-add-form', onsubmit: (e) => { e.preventDefault(); addSymbol(addSym.value); } }, addSym, datalist,
       h(doc, 'button', { type: 'submit', class: 'button', id: 'wl-add', text: 'افزودن' })),
+    err,
     h(doc, 'table', { class: 'w2-table watchlist-table', id: 'wl-table' },
       h(doc, 'thead', {}, h(doc, 'tr', {}, h(doc, 'th', {}, sortBtn('name', 'نماد')), h(doc, 'th', {}, sortBtn('last', 'آخرین')), h(doc, 'th', {}, sortBtn('change', 'تغییر')), h(doc, 'th', { text: '' }))),
       tbody),
@@ -105,13 +127,22 @@ export function mountWatchlistPanel({ root, doc, app, adapter, storage }) {
   select.addEventListener('change', () => { data = ops.switchTo(data, select.value); commit(); });
 
   function addSymbol(raw) {
-    const symbols = app.getState().symbols ?? [];
-    const hit = searchSymbols(symbols, raw, 1)[0];
-    const symbol = hit?.id ?? String(raw).trim();
-    if (!symbol) return;
+    const text = String(raw ?? '').trim();
+    err.textContent = '';
+    addSym.setAttribute?.('aria-invalid', 'false');
+    if (!text) return null;
+    const symbol = resolveSymbol(app.getState().symbols ?? [], text);
+    if (!symbol) {
+      // DEF-W3-005: refuse instead of persisting a non-instrument row
+      err.textContent = `نماد «${text.slice(0, 40)}» در فهرست نمادها نیست و افزوده نشد.`;
+      err.className = 'w2-status warn';
+      addSym.setAttribute?.('aria-invalid', 'true');
+      return null;
+    }
     data = ops.addSymbol(data, symbol);
     addSym.value = '';
     commit();
+    return symbol;
   }
 
   function commit() {
@@ -133,10 +164,10 @@ export function mountWatchlistPanel({ root, doc, app, adapter, storage }) {
     const rows = (data.lists[data.active] ?? []).map((symbol) => ({ symbol, ...(quotes.get(symbol) ?? {}) }));
     for (const r of sortRows(rows, sort.key, sort.dir)) {
       const tone = r.change > 0 ? 'up' : r.change < 0 ? 'down' : '';
-      tbody.appendChild(h(doc, 'tr', { dataset: { symbol: r.symbol, source: r.source ?? '' }, tabindex: '0', class: 'wl-row', onclick: () => app.chooseSymbol(r.symbol), onkeydown: (e) => { if (e.key === 'Enter') app.chooseSymbol(r.symbol); } },
+      tbody.appendChild(h(doc, 'tr', { dataset: { symbol: r.symbol, source: r.source ?? '', unknown: r.unknown ? '1' : '' }, tabindex: '0', class: 'wl-row', onclick: () => app.chooseSymbol(r.symbol), onkeydown: (e) => { if (e.key === 'Enter') app.chooseSymbol(r.symbol); } },
         h(doc, 'td', { class: 'wl-sym', text: r.symbol, title: r.error ?? r.source ?? '' }),
         h(doc, 'td', { class: 'wl-last mono', text: r.error ? '—' : faNumber(r.last, 2) }),
-        h(doc, 'td', { class: `wl-change mono ${tone}`, text: r.error ? 'خطا' : faPercent(r.change) }),
+        h(doc, 'td', { class: `wl-change mono ${tone}`, text: r.unknown ? 'ناشناخته' : r.error ? 'خطا' : faPercent(r.change) }),
         h(doc, 'td', {}, h(doc, 'button', { type: 'button', class: 'icon-btn wl-remove', 'aria-label': `حذف ${r.symbol}`, text: '✕', onclick: (e) => { e.stopPropagation(); data = ops.removeSymbol(data, r.symbol); commit(); } }))));
     }
     const sources = new Set([...quotes.values()].map((q) => q.source).filter(Boolean));
@@ -146,7 +177,17 @@ export function mountWatchlistPanel({ root, doc, app, adapter, storage }) {
   async function loadQuotes() {
     const token = ++loadToken;
     const symbols = [...(data.lists[data.active] ?? [])];
+    const known = app.getState().symbols ?? [];
     await Promise.all(symbols.map(async (symbol) => {
+      if (!known.length) {
+        quotes.set(symbol, { last: null, change: null, source: null, error: 'فهرست نمادها هنوز بارگذاری نشده است' });
+        return;
+      }
+      if (!isKnownSymbol(known, symbol)) {
+        // DEF-W3-005: a row saved by an older build for a non-instrument never gets a (demo) price
+        quotes.set(symbol, { last: null, change: null, source: null, error: 'نماد ناشناخته', unknown: true });
+        return;
+      }
       try {
         const series = await adapter.getSeries({ symbol, timeframe: '1D', limit: 30 });
         quotes.set(symbol, { ...quoteFromBars(series.bars), source: series.dataSource === 'api' ? 'api' : 'synthetic', error: null });

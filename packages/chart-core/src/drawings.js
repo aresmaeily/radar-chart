@@ -75,9 +75,10 @@ export const DEFAULT_STYLE = Object.freeze({
 });
 
 export class DrawingError extends Error {
-  constructor(message) {
+  constructor(message, code = 'DRAWING_INVALID') {
     super(message);
     this.name = 'DrawingError';
+    this.code = code;
   }
 }
 
@@ -91,6 +92,20 @@ function assertPoint(point) {
   if (!point || !Number.isFinite(point.time) || !Number.isFinite(point.price)) {
     throw new DrawingError('point must carry a finite time and price');
   }
+}
+
+function buildDrawing(type, points, { style = {}, text = '', id, groupId = null, locked = false, hidden = false }) {
+  return Object.freeze({
+    id,
+    type,
+    points: points.map((p) => ({ time: p.time, price: p.price })),
+    style: { ...DEFAULT_STYLE, ...style },
+    text,
+    locked,
+    hidden,
+    groupId,
+    createdAt: new Date().toISOString(),
+  });
 }
 
 /**
@@ -120,17 +135,7 @@ export class DrawingStore {
     }
     points.forEach(assertPoint);
     if (id !== null && this.get(id)) throw new DrawingError(`a drawing with id ${id} already exists`);
-    const drawing = Object.freeze({
-      id: id ?? nextId(),
-      type,
-      points: points.map((p) => ({ time: p.time, price: p.price })),
-      style: { ...DEFAULT_STYLE, ...style },
-      text,
-      locked: false,
-      hidden: false,
-      groupId,
-      createdAt: new Date().toISOString(),
-    });
+    const drawing = buildDrawing(type, points, { style, text, id: id ?? nextId(), groupId });
     return new DrawingStore([...this.drawings, drawing]);
   }
 
@@ -425,11 +430,14 @@ export function exportDrawings(symbol, store) {
   return JSON.stringify({ kind: DRAWINGS_EXPORT_KIND, version: 1, symbol, ...store.toJSON() }, null, 2);
 }
 
+/** DEF-W3-008: hard cap per symbol so an import cannot freeze the UI or the overlay. */
+export const MAX_IMPORT_DRAWINGS = 5000;
+
 /**
  * Parse an exported drawings document. Imported drawings get fresh ids when
  * they collide with existing ones, so an import never overwrites a drawing.
  */
-export function importDrawings(text, existing = new DrawingStore()) {
+export function importDrawings(text, existing = new DrawingStore(), { maxDrawings = MAX_IMPORT_DRAWINGS } = {}) {
   let doc;
   try {
     doc = JSON.parse(text);
@@ -437,17 +445,24 @@ export function importDrawings(text, existing = new DrawingStore()) {
     throw new DrawingError(`drawings file is not valid JSON: ${error.message}`);
   }
   if (!doc || doc.kind !== DRAWINGS_EXPORT_KIND) throw new DrawingError('not a RADAR CHART drawings document');
-  const incoming = DrawingStore.fromJSON({ version: doc.version, drawings: doc.drawings });
-  let store = existing;
-  let added = 0;
-  for (const d of incoming.list()) {
-    const id = store.get(d.id) ? null : d.id;
-    store = store.create(d.type, d.points, { style: d.style, text: d.text, id });
-    const last = store.get(store.lastId());
-    store = store.replace({ ...last, locked: d.locked, hidden: d.hidden, groupId: d.groupId ?? null });
-    added += 1;
+  if (!Array.isArray(doc.drawings)) throw new DrawingError('drawing document has no drawings array');
+  const before = existing.drawings.length;
+  if (doc.drawings.length > maxDrawings || before + doc.drawings.length > maxDrawings) {
+    throw new DrawingError(`too many drawings: ${doc.drawings.length} in the file + ${before} already on this symbol exceeds the limit of ${maxDrawings}`, 'TOO_MANY_DRAWINGS');
   }
-  return { store, added, symbol: doc.symbol ?? null };
+  const incoming = DrawingStore.fromJSON({ version: doc.version, drawings: doc.drawings });
+  // DEF-W3-008: one pass, one new store. The old loop re-created the immutable
+  // store twice per drawing (O(n^2)); ids already taken get a fresh id, exactly
+  // as create() would, and locked/hidden/group survive.
+  const taken = new Set(existing.drawings.map((d) => d.id));
+  const built = [];
+  for (const d of incoming.drawings) {
+    const id = taken.has(d.id) ? nextId() : d.id;
+    taken.add(id);
+    built.push(buildDrawing(d.type, d.points, { style: d.style, text: d.text, id, groupId: d.groupId ?? null, locked: d.locked, hidden: d.hidden }));
+  }
+  const store = new DrawingStore([...existing.drawings, ...built]);
+  return { store, added: built.length, symbol: doc.symbol ?? null };
 }
 
 /**

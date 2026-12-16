@@ -31,7 +31,14 @@ if (desktopVersion !== android.versionName) {
   console.error(`version mismatch: apps/desktop/package.json ${desktopVersion} != apps/android/radar.android.json ${android.versionName} (see docs/release/VERSIONING.md)`);
   process.exit(2);
 }
-const version = desktopVersion;
+// DEF-W3-009: the repo-root VERSION file is the single source; every copy must agree.
+const { check: checkVersions } = await import('./version.mjs');
+const versions = checkVersions(ROOT);
+if (versions.bad.length) {
+  for (const b of versions.bad) console.error(`version mismatch: ${b.file} has ${b.found}, VERSION is ${versions.version} (node scripts/release/version.mjs --write)`);
+  process.exit(2);
+}
+const version = versions.version;
 const git = (...a) => spawnSync('git', a, { cwd: ROOT, encoding: 'utf8' }).stdout.trim();
 const commit = git('rev-parse', 'HEAD');
 const dirty = git('status', '--porcelain', '--untracked-files=no') !== '';

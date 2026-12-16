@@ -23,6 +23,7 @@ State: in-memory, optionally persisted as JSON under the runtime data dir.
 from __future__ import annotations
 
 import hashlib
+import math
 import json
 import threading
 from pathlib import Path
@@ -58,7 +59,12 @@ def validate_rule(spec: dict) -> dict:
     d = p.get("direction", "any")
     if d not in DIRECTIONS:
         raise AlertError("INVALID_INPUT", f"direction must be one of {DIRECTIONS}")
-    num = lambda v, name: v if isinstance(v, (int, float)) and not isinstance(v, bool) else (_ for _ in ()).throw(AlertError("INVALID_INPUT", f"{name} must be a number"))  # noqa: E731
+    def num(v: Any, name: str) -> float:
+        # DEF-W3-004: a level must be a real, finite number (None, bools, NaN and +-Infinity are refused -> 422)
+        if isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v):
+            return v
+        raise AlertError("INVALID_INPUT", f"{name} must be a finite number")
+
     if kind == "price":
         p = {"level": num(p.get("level"), "level"), "direction": d}
     elif kind == "indicator":
@@ -76,11 +82,11 @@ def validate_rule(spec: dict) -> dict:
         ev = p.get("event", "any")
         if ev not in ("break_up", "break_down", "enter", "any"):
             raise AlertError("INVALID_INPUT", "event must be break_up|break_down|enter|any")
-        bound = lambda v, n: v if isinstance(v, (int, float)) and not isinstance(v, bool) else _ind_ref(v, n)  # noqa: E731
+        bound = lambda v, n: num(v, n) if isinstance(v, (int, float)) and not isinstance(v, bool) else _ind_ref(v, n)  # noqa: E731
         p = {"upper": bound(p.get("upper"), "upper"), "lower": bound(p.get("lower"), "lower"), "event": ev}
     else:
         pct, lb = p.get("pct"), p.get("lookback", 1)
-        if not isinstance(pct, (int, float)) or pct <= 0 or not isinstance(lb, int) or not 1 <= lb <= 500:
+        if not isinstance(pct, (int, float)) or isinstance(pct, bool) or not math.isfinite(pct) or pct <= 0 or not isinstance(lb, int) or not 1 <= lb <= 500:
             raise AlertError("PARAM_OUT_OF_BOUNDS", "pct_move needs pct > 0 and integer lookback 1..500")
         p = {"pct": float(pct), "lookback": lb, "direction": d}
     trig = spec.get("trigger", "once")
