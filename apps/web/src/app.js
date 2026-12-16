@@ -1799,6 +1799,25 @@ export function mountApp({
     render();
   });
 
+  // Skip link: always move focus to the chart area (fragment navigation alone
+  // does nothing when the URL already ends in #chart-grid).
+  const skipLink = doc.querySelector?.('a.skip-link');
+  if (skipLink) on(skipLink, 'click', (event) => {
+    const target = doc.getElementById('chart-grid');
+    if (!target) return;
+    event.preventDefault?.();
+    target.focus?.();
+  });
+
+  // Mobile: the side panel opens as a bottom sheet from the toolbar button.
+  const panelToggle = doc.getElementById('panel-toggle');
+  function setPanelOpen(open) {
+    if (!panelToggle) return;
+    appElement.classList.toggle('panel-open', open);
+    panelToggle.setAttribute('aria-expanded', String(open));
+  }
+  if (panelToggle) on(panelToggle, 'click', () => setPanelOpen(panelToggle.getAttribute('aria-expanded') !== 'true'));
+
   const tabs = ['watchlist', 'objects', 'data', 'tools'];
   function selectTab(name) {
     for (const tab of tabs) {
@@ -1913,6 +1932,11 @@ export function mountApp({
     const combo = comboOf(event);
     if (event.key === 'Escape') {
       if (closeIndicators()) return;
+      if (panelToggle?.getAttribute('aria-expanded') === 'true') {
+        setPanelOpen(false);
+        panelToggle.focus?.();
+        return;
+      }
       closeMenus();
       closeSymbolResults();
       if (typing) return;

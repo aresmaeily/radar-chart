@@ -14,8 +14,10 @@
   --muted: #9598a1;
   --accent: #2962ff;
   --accent-text: #8fb0ff;
+  /* text-safe up/down tokens (UI text only; candle colours live in
+     chart-view.js): >= 4.5:1 on --bg, --panel, --panel-2 and --hover */
   --up: #22ab94;
-  --down: #f23645;
+  --down: #ff5c6a;
   --warn: #f0b90b;
   --focus: #5b8cff;
   --hover: #2a2e39;
@@ -30,8 +32,8 @@
   --muted: #5d606b;
   --accent: #2962ff;
   --accent-text: #1e4fd6;
-  --up: #089981;
-  --down: #d1273a;
+  --up: #047360;
+  --down: #c0192e;
   --warn: #8a6100;
   --focus: #2962ff;
   --hover: #e8eaf1;
@@ -51,7 +53,16 @@ body { background: #131722; }
   font-family: Vazirmatn, Tahoma, "Segoe UI", system-ui, sans-serif;
   font-size: 13px;
   overflow: hidden;
+  /* one column that may shrink below its content's min-content width, so a
+     long toolbar scrolls inside itself instead of widening the page */
+  grid-template-columns: minmax(0, 1fr);
+  width: 100%;
 }
+.app > * { min-width: 0; }
+/* Scroll containers must contain their absolutely positioned descendants
+   (sr-only labels, popups): otherwise those escape to the initial containing
+   block and widen the page on narrow (390 px) screens. */
+.app, .topbar, .drawing-toolbar, .statusbar, .replay-bar, .tab-pane { position: relative; }
 .app.replay-on { grid-template-rows: auto 1fr auto auto; }
 
 .sr-only {
@@ -330,10 +341,22 @@ button, select, input, textarea { font: inherit; color: inherit; }
   .chart-grid.layout-2h, .chart-grid.layout-3, .chart-grid.layout-4, .chart-grid.layout-6, .chart-grid.layout-8, .chart-grid.layout-12, .chart-grid.layout-16 { grid-template-columns: 1fr; grid-auto-rows: minmax(220px, 1fr); grid-template-rows: none; overflow-y: auto; }
   .chart-grid.layout-3 > .chart-slot:nth-of-type(1) { grid-row: auto; }
   .statusbar { gap: 8px; }
-  #status-tz, #status-crosshair { display: none; }
+  #status-tz, #status-crosshair, #status-symbol { display: none; }
+  /* the side panel (watchlist, objects, data, tools) opens as a bottom sheet */
+  #panel-toggle { display: inline-flex; }
+  .app.panel-open .right-panel {
+    display: flex; position: fixed; inset-inline: 0; bottom: 0; height: 62dvh; z-index: 60;
+    border-top: 1px solid var(--border); box-shadow: var(--shadow); border-radius: 10px 10px 0 0;
+  }
+  .replay-bar { flex-wrap: wrap; }
+  #replay-seek { flex-basis: 100%; }
+  .tb-btn, .tool { min-height: 40px; }
+  .tool { width: 40px; height: 40px; }
   .dialog-body { grid-template-columns: 1fr; }
   .categories { flex-direction: row; overflow-x: auto; border-inline-end: 0; border-bottom: 1px solid var(--border); }
 }
+
+#panel-toggle { display: none; }
 
 /* market session chip (status bar) */
 .session-chip[data-phase="CONTINUOUS"] { color: var(--up); }

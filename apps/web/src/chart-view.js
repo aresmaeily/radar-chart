@@ -456,8 +456,12 @@ export class ChartView {
    */
   showRecent(count) {
     const ts = this.chart.timeScale();
-    if (count > DEFAULT_VISIBLE_BARS && typeof ts.setVisibleLogicalRange === 'function') {
-      ts.setVisibleLogicalRange({ from: count - DEFAULT_VISIBLE_BARS, to: count + 4 });
+    // Readable candles at any width: about 6.5 px per bar, never more than
+    // DEFAULT_VISIBLE_BARS (a 390 px phone shows ~50 bars, a desktop 160).
+    const width = typeof ts.width === 'function' ? ts.width() : 0;
+    const visible = width > 0 ? Math.max(30, Math.min(DEFAULT_VISIBLE_BARS, Math.floor(width / 6.5))) : DEFAULT_VISIBLE_BARS;
+    if (count > visible && typeof ts.setVisibleLogicalRange === 'function') {
+      ts.setVisibleLogicalRange({ from: count - visible, to: count + 4 });
     } else {
       ts.fitContent?.();
     }

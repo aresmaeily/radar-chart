@@ -94,6 +94,7 @@
     <button id="redo-button" type="button" class="tb-btn icon-only" aria-label="ازنو (Ctrl+Y)" title="ازنو (Ctrl+Y)" disabled>↷</button>
     <button id="screenshot-button" type="button" class="tb-btn icon-only" aria-label="تصویر نمودار" title="تصویر نمودار (PNG)">⎙</button>
 
+    <button id="panel-toggle" type="button" class="tb-btn icon-only" aria-expanded="false" aria-controls="right-panel" aria-label="پنل کناری (دیده‌بان، اشیا، داده)" title="پنل کناری">☰</button>
     <div class="tb-end">
       <label class="tb-btn file-button" id="import-label" for="import-input">CSV</label>
       <input id="import-input" type="file" accept=".csv,text/csv" hidden />
@@ -106,7 +107,7 @@
   <div class="workspace-body">
     <nav id="drawing-toolbar" class="drawing-toolbar" role="toolbar" aria-orientation="vertical" aria-label="ابزارهای ترسیم"></nav>
 
-    <main id="chart-grid" class="chart-grid layout-1" aria-label="نمودارها">
+    <main id="chart-grid" class="chart-grid layout-1" aria-label="نمودارها" tabindex="-1">
       <div id="state-overlay" class="state-overlay empty" aria-hidden="false">
         <div class="state-box">
           <p id="state-message">برای شروع نماد را انتخاب کنید</p>
