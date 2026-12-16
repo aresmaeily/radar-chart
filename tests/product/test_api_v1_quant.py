@@ -1,0 +1,82 @@
+"""/v1/backtest, /v1/walkforward, /v1/strategies over the real engine."""
+
+from __future__ import annotations
+
+import pytest
+from fastapi.testclient import TestClient
+
+from services.chart_api.app import create_app
+
+SRC = {"instrument": "IR_TSE:FOLD", "timeframe": "1D", "from": "2022-01-01", "to": "2026-06-30", "start_price": 10000}
+RSL = "INPUT f = 10\nINPUT s = 30\nRISK stop_loss_pct = 6\nENTRY crossover(sma(close, f), sma(close, s))\nEXIT crossunder(sma(close, f), sma(close, s))\n"
+
+
+KEY = "quant-author-key-0123456789"
+HDR = {"X-API-Key": KEY}
+
+
+@pytest.fixture()
+def client(monkeypatch) -> TestClient:
+    for name in ("CHART_API_KEY", "CHART_API_KEYS", "CHART_API_PRINCIPALS", "CHART_API_PRINCIPALS_FILE"):
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setenv("CHART_API_PRINCIPALS", '[{"id": "qa", "roles": ["author"], "key": "%s"}, {"id": "rev", "roles": ["reviewer"], "key": "reviewer-only-key-012345"}]' % KEY)
+    monkeypatch.setenv("CHART_RATE_LIMIT_PER_MINUTE", "100000")
+    monkeypatch.setenv("CHART_RATE_LIMIT_BURST", "100000")
+    return TestClient(create_app(include_routers=False), headers=HDR)
+
+
+def test_mutating_quant_routes_need_an_author_key(client):
+    body = {"source": SRC, "strategy": {"template": "buy_and_hold"}}
+    assert client.post("/v1/backtest", json=body, headers={"X-API-Key": ""}).json()["error"]["code"] == "AUTH_INVALID"
+    r = client.post("/v1/backtest", json=body, headers={"X-API-Key": "reviewer-only-key-012345"})
+    assert r.status_code == 403 and r.json()["error"]["code"] == "FORBIDDEN"
+    assert client.post("/v1/walkforward", json={"source": SRC, "template": "ma_cross"}, headers={"X-API-Key": "wrong-key-wrong-key"}).status_code == 401
+
+
+def test_backtest_template_tse_costs_and_get_by_id(client):
+    body = {"source": SRC, "strategy": {"template": "ma_cross", "params": {"fast": 10, "slow": 40}}, "config": {"costs": {"preset": "tse"}}, "monte_carlo": {"iterations": 200}}
+    r = client.post("/v1/backtest", json=body)
+    assert r.status_code == 200, r.text
+    res = r.json()
+    assert res["trust"] == "SYNTHETIC_OR_PAPER" and res["costs"]["buy_commission_pct"] == 0.3712 and res["costs"]["sell_commission_pct"] == 0.88
+    for k in ("cagr", "sharpe", "sortino", "max_drawdown", "win_rate", "profit_factor", "exposure", "trades"):
+        assert k in res["metrics"]
+    assert len(res["equity"]) == res["bars"] and res["trades"]
+    assert res["monte_carlo"].get("refused") or res["monte_carlo"]["iterations"] == 200
+    again = client.post("/v1/backtest", json=body).json()
+    assert again["result_digest"] == res["result_digest"] and again["run_id"] == res["run_id"]
+    got = client.get(f"/v1/backtest/{res['run_id']}")
+    assert got.status_code == 200 and got.json()["result_digest"] == res["result_digest"]
+    assert client.get("/v1/backtest/bt-nope").json()["error"]["code"] == "NOT_FOUND"
+
+
+def test_backtest_rsl_program_and_typed_refusals(client):
+    ok = client.post("/v1/backtest", json={"source": SRC, "strategy": {"rsl": RSL}})
+    assert ok.status_code == 200, ok.text
+    assert ok.json()["strategy"]["kind"] == "rsl" and ok.json()["strategy"]["risk"] == {"stop_loss_pct": 6.0}
+    bad = client.post("/v1/backtest", json={"source": SRC, "strategy": {"rsl": "ENTRY os.system(close)\n"}})
+    assert bad.status_code == 422 and bad.json()["error"]["detail"]["quant_code"] == "RSL_INVALID"
+    unk = client.post("/v1/backtest", json={"source": SRC, "strategy": {"template": "martingale"}})
+    assert unk.status_code == 404 and unk.json()["error"]["code"] == "NOT_FOUND"
+    oob = client.post("/v1/backtest", json={"source": SRC, "strategy": {"template": "ma_cross", "params": {"fast": 50, "slow": 10}}})
+    assert oob.status_code == 422 and oob.json()["error"]["code"] == "PARAM_OUT_OF_BOUNDS"
+    cfg = client.post("/v1/backtest", json={"source": SRC, "strategy": {"template": "buy_and_hold"}, "config": {"position_pct": 0}})
+    assert cfg.status_code == 422 and cfg.json()["error"]["code"] == "INVALID_INPUT"
+
+
+def test_walkforward_endpoint(client):
+    r = client.post("/v1/walkforward", json={"source": SRC, "template": "ma_cross", "grid": {"fast": [5, 10], "slow": [30, 60]}, "n_splits": 3,
+                                             "train_bars": 300, "test_bars": 100, "holdout_pct": 10, "config": {"costs": {"preset": "tse"}}})
+    assert r.status_code == 200, r.text
+    wf = r.json()
+    assert len(wf["folds"]) == 3 and all(f["oos_eval_count"] == 1 for f in wf["folds"]) and wf["holdout"]["eval_count"] == 1
+    assert wf["trust"] == "SYNTHETIC_OR_PAPER" and "multiple_testing_note" in wf["summary"]
+    assert client.get(f"/v1/walkforward/{wf['run_id']}").status_code == 200
+    unfit = client.post("/v1/walkforward", json={"source": SRC, "template": "ma_cross", "n_splits": 20, "train_bars": 5000, "test_bars": 500})
+    assert unfit.status_code == 422 and unfit.json()["error"]["code"] == "RANGE_TOO_LARGE"
+
+
+def test_strategy_catalog(client):
+    cat = client.get("/v1/strategies").json()
+    assert {"ma_cross", "rsi_reversion", "donchian_breakout", "supertrend_follow", "buy_and_hold"} <= set(cat["templates"])
+    assert cat["tse_fee_source"]["status"] == "PROVISIONAL"
