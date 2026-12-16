@@ -1,0 +1,7 @@
+ai: 171 passed, 1 warning in 14.17s
+governance: 12 passed in 3.60s
+migration: 9 passed in 0.74s
+product: 140 passed, 1 warning in 45.84s
+quant: 38 passed in 7.85s
+security: 112 passed, 1 warning in 17.34s
+reference: reference: 668 passed in 11.57s (separate run, see pytest-reference.txt)

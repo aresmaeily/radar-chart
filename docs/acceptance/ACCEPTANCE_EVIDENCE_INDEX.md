@@ -1,5 +1,7 @@
 # RADAR CHART — Acceptance Evidence Index (T-100)
 
+> **Reconciliation 2026-12-17 (Agent 2).** `1c4d0b5` is now published as an ancestor of `exec/master-directive-2026-12-11` @ `717abe684185a107eae2ef4289b0a4f203d47e80` (draft PR #3 <https://github.com/aresmaeily/radar-chart/pull/3>; CI push `49900976172`, pull_request `49901006442`, 5/5 success). Statements below that "nothing is CI verified / not pushed" are superseded for the suites CI runs (pytest, chart-core and web unit tests, governance, root `e2e/`); `apps/web/e2e` browser specs are not a CI job and stay local evidence on a published SHA. Status words here are evidence qualifiers; canonical statuses = `docs/benchmark/STATUS.md` §1, mapping §1a. Feature counts: `docs/benchmark/FEATURE_INVENTORY.md` (note: 64 implemented indicators exist in chart-core/`/v1/indicators`; the web indicator dialog offers 10).
+
 | Field | Value |
 | --- | --- |
 | Date | 2026-12-16 (Asia/Tehran) |

@@ -2,12 +2,41 @@
 
 | Field | Value |
 | --- | --- |
-| Version | 2.0.0 — 2026-12-12 (supersedes the 2026-12-09 edition, preserved verbatim in the History section at the end) |
+| Version | 2.1.0 — 2026-12-17 (refresh of v2.0.0 of 2026-12-12; the 2026-12-09 edition is preserved verbatim in the History section at the end) |
 | Author | Agent 2 |
-| Access date of every source | **2026-12-12** (fetched with a plain HTTP fetch, no login; pages rendered by JavaScript only are marked as such) |
-| RADAR CHART tree | `2ca488f` (product code = `main` `f4728c6`) |
+| Access date | §0 claims re-fetched **2026-12-17** (curl, no login; fetch log with HTTP status, size and SHA-256 prefix in `docs/benchmark/evidence/competitive-2026-12-17/fetch-log.txt`, phrase checks in `quotes.txt`). Sources not listed in §0 keep their **2026-12-12** access date. |
+| RADAR CHART tree | RADAR counts in §0 and the corrected OD-01/03/04/05/07 lines: `717abe6` (published, draft PR #3; `FEATURE_INVENTORY.md`). Other "RADAR today" lines describe `2ca488f` and are superseded by `STATUS.md` (canonical statuses, §1/§1a). |
 | Rules (directive Part F) | Public, lawful sources only; no proprietary code examined. Exact claims quoted or closely paraphrased with URL and tier. **No superiority or parity claim is made anywhere in this document.** A RADAR CHART "differentiator" below is a design property with code evidence, not a measured advantage. |
 | Evidence symbols | ✔ stated on an official page read 2026-12-12 · ✗ stated as not available · ~ partial/plan-gated/inconsistent · ? not found on the pages read (Unverified) |
+
+## 0. Refresh of 2026-12-17 (access date 2026-12-17)
+
+Every row below was fetched live on 2026-12-17 and the quoted phrase was found in the page text (`quotes.txt`). Status words: a claim found verbatim is recorded as **checked 2026-12-17**; one not found stays `UNVERIFIED` (`STATUS.md` §1). No superiority or parity claim is made.
+
+| ID | Claim | URL | Quoted evidence (2026-12-17) | Result |
+| --- | --- | --- | --- | --- |
+| C-TV-LAYOUT | TV charts per tab by plan | https://www.tradingview.com/pricing/ | compare table "Charts per tab \| 1 \| 2 \| 4 \| 8 \| 16" (Basic…Ultimate); plan cards "2 charts per tab" … "16 charts per tab" | checked 2026-12-17 (unchanged vs 2026-12-12) |
+| C-TV-16 | TV up to 16 charts per screen with sync | https://www.tradingview.com/features/ | "Up to 16 charts per screen — Plus synchronized symbols, timeframes, and even drawings." | checked 2026-12-17 |
+| C-TV-TYPES | TV chart types | https://www.tradingview.com/features/ | 21-item carousel ("1 / 21") from Volume footprint to Hollow candles, incl. HLC area, Baseline, Step line, Line with markers, High-low, Columns | checked 2026-12-17 (21, unchanged) |
+| C-04 | TV Bar Replay: 9 speeds, autoplay/step, synchronised multi-chart replay | https://www.tradingview.com/features/ | "9 replay speeds", "Autoplay and step-by-step mode", "Synchronized multi-chart replay" | checked 2026-12-17 |
+| C-TV-REPLAY-TYPES | TV replay does not work on Renko/Kagi/PnF/Range/Line Break | https://www.tradingview.com/support/solutions/43000712747-bar-replay-how-and-why-to-test-a-strategy-in-the-past/ | "The following chart types don't work …" present; start modes incl. "Select date" and random | checked 2026-12-17 |
+| C-06 | TV indicator and drawing counts | https://www.tradingview.com/pricing/ ; https://www.tradingview.com/features/ | "400+ pre-built most popular indicators", "150K+ community-powered indicators", "90+ drawing tools" (pricing); "400+ built-in indicators and strategies", "100,000+ public indicators", "90+ smart drawing tools" (features) — the 150K/100K inconsistency persists | checked 2026-12-17 |
+| **C-08** | "Strategy backtesting" is a listed plan feature (and what each plan includes) | https://www.tradingview.com/pricing/ | compare-table section "Strategy backtesting": "Basic report metrics" Included on all five plans; "Advanced report metrics", "Export trades in CSV", "Export report in XLSX" Not included on Basic, Included Essential+; "Deep backtesting", "High detalization of historical bars", "Each history tick execution" Included Premium and Ultimate only | **checked 2026-12-17 — exact claim found; no longer `UNVERIFIED`** for the plan-row claim. Depth/quality of the backtester is **not** assessed and remains `UNVERIFIED`. |
+| **C-09** | TV mobile and desktop applications exist | https://www.tradingview.com/pricing/ ; https://www.tradingview.com/desktop/ | pricing: plan cards "Web, desktop and mobile apps"; compare table "Mobile apps" (Always at your fingertips / Fully synced / Native push alerts notifications / Android and iOS widgets — Included all plans) and "Desktop app" (Desktop experience, Native multi-monitor support, Tab linking by symbol between windows — Not included on Basic, Included Essential+); desktop page mentions Windows, macOS, Linux and multi-monitor | **checked 2026-12-17 — exact claim found; no longer `UNVERIFIED`** for existence and plan availability. App quality/behaviour not assessed. |
+| C-TV-WATCH | TV watchlist custom columns | https://www.tradingview.com/pricing/ | "Custom columns and sorting \| Included" (all plans) | checked 2026-12-17 |
+| C-FZ-16 | Faraz up to 16 charts; multi-chart replay | https://faraz.io/features | «نمایش و مقایسه هم‌زمان تا ۱۶ نمودار بدون کاهش سرعت»، «امکان اجرای بار ریپلی به‌صورت هم‌زمان روی همه چارت‌ها» | checked 2026-12-17 |
+| C-FZ-PLANS | Faraz Classic 8 / Pro 16 charts | https://faraz.io/plans | «مولتی چارت (تعداد نماد همزمان)» row text `۸۱۶` (Classic / Pro), plans «کلاسیک — تک دستگاهه» and «پرو — چند دستگاهه»; per-feature tier ticks still images (not machine-readable) | checked 2026-12-17 (unchanged) |
+| C-FZ-REPLAY | Faraz replay: 9 speeds, adjustable interval, 4 start modes | https://faraz.io/features | «پشتیبانی از ۹ سرعت پخش متفاوت و قابل تنظیم»، «انتخاب نقطه شروع در ۴ حالت روی نمودار، تقویم، اولین کندل و تصادفی» | checked 2026-12-17 |
+| C-FZ-TF | Faraz seconds timeframes 1–45 s + custom | https://faraz.io/features | «ارائه تایم‌ فریم‌های ثانیه‌ای استاندارد (۱ تا ۴۵ ثانیه)»، «امکان ساخت تایم‌ فریم سفارشی» | checked 2026-12-17 |
+| C-FZ-ALERTS | Faraz 1,000 price + 10 indicator alerts, 4 delivery channels | https://faraz.io/features | «قابلیت فعال‌سازی هم‌زمان ۱۰۰۰ هشدار قیمت و ۱۰ هشدار اندیکاتور»؛ «پیامک، ربات تلگرام، پوش نوتیفیکیشن و پیام درون‌برنامه‌ای» | checked 2026-12-17 |
+| C-FZ-IND | Faraz 200+ indicators | https://faraz.io/features | «دسترسی به بیش از ۲۰۰ اندیکاتور کاربردی» | checked 2026-12-17 |
+| C-FZ-TYPES | Faraz chart types | https://faraz.io/features | 17 listed: Bars, Candles, Hollow Candles, Volume Candles, Line, Line with Markers, Step Line, Area, HLC Area, Baseline, Columns, High–Low, Heikin Ashi, Renko, Line Break, Kagi, Point & Figure | checked 2026-12-17 (17, unchanged) |
+| C-FZ-EXPORT | Faraz data export up to 100,000 candles | https://faraz.io/features | «دسترسی به ۱۰۰۰۰۰ کندل از بازه زمانی دلخواه» | checked 2026-12-17 |
+| C-FZ-APP | Faraz delivered as an installable web app | https://faraz.io/features | «بدون استور و بدون فایل نصبی» (iPhone/iPad, Android, Windows, Mac) | checked 2026-12-17 |
+
+RADAR CHART counts for the same rows (code truth at `717abe6`, `FEATURE_INVENTORY.md`): 13 UI chart types; 9 layouts up to 16 charts, no plan tier; 9 replay speeds incl. multi-chart replay; 17 drawing tools; 26 timeframe presets (1/5/15/30 s presets; tick/range/volume refused without tick data); 65 indicator specs (64 implemented + 1 owner-gated) of which the web dialog offers 10. These are counts, not quality comparisons.
+
+Not re-checked on 2026-12-17 (keep 2026-12-12 access date): S-FZ-4…S-FZ-8, S-TV-5…S-TV-9 and the shortcut page.
 
 ## 1. Sources
 
@@ -47,7 +76,7 @@ Each block: **Competitors** (with source IDs) · **RADAR CHART today** (code pat
 
 ### OD-01 Chart Types
 - **Competitors:** TV 21 types incl. footprint/TPO/session VP, baseline, HLC area, step line, line+markers, high-low, columns (S-TV-2); volume candles Premium+ (S-TV-1, inconsistent). Faraz lists 17 types incl. volume candles, baseline, HLC area, columns, high-low, Renko, Line Break, Kagi, P&F (S-FZ-3). Range bars: TV ✔ (S-TV-2); Faraz ? (not listed).
-- **RADAR today:** 7 render styles + Renko, Kagi, P&F, Line Break, range, volume bars, tick bars (`packages/chart-core/src/constructions.js`) — Implemented + Tested; **not rendering in a real browser** (DEF-A6-001).
+- **RADAR today (`717abe6`):** 13 UI chart types — 8 styles (candles, hollow, volume candles, OHLC bars, line, area, baseline, Heikin-Ashi) + 5 derived (Renko, range, line break, Kagi, P&F) (`apps/web/src/ui-state.js:30-45`); volume/tick/second bars in chart-core only. Renders in headless Chromium (`apps/web/e2e/chart-types.spec.mjs`); DEF-A6-001 fixed. ~~7 render styles … not rendering in a real browser~~ (2ca488f).
 - **Gap:** baseline, HLC area, step line, line+markers, columns, high-low, footprint/TPO; exact 10R semantics (DEF-A2-008). Tasks T-010, T-020, T-021, T-022.
 - **Differentiation basis:** constructions declare `backtrackable` (`constructions.js build()`); 10R/100R/1000R as named constructions inherited from upstream `forex_provider.py` (neither competitor page names them).
 
@@ -59,19 +88,19 @@ Each block: **Competitors** (with source IDs) · **RADAR CHART today** (code pat
 
 ### OD-03 Multi-Chart Layouts
 - **Competitors:** TV 1/2/4/8/16 charts per tab by plan, named saved layouts 1/5/10/∞, sync symbol/interval/crosshair, native multi-monitor in desktop app (S-TV-1, S-TV-6). Faraz 8 (Classic) / 16 (Pro), layouts with sync of symbol, interval, crosshair, time, date range; drawings/indicators sync (S-FZ-2, S-FZ-3).
-- **RADAR today:** 1, 2v, 2h, 4 (`workspace.js LAYOUTS`) with boolean sync channels — Implemented + Tested (stub DOM).
+- **RADAR today (`717abe6`):** 9 layouts 1, 2v, 2h, 3, 4, 6, 8, 12, 16 (`workspace.js:13-25`), sync channels and link groups A–D; browser-tested (`layouts.spec.mjs`). ~~1, 2v, 2h, 4~~ (2ca488f).
 - **Gap:** >4 charts, link groups, named layouts, detach/multi-monitor. Tasks T-036..T-039, T-063.
 - **Differentiation basis:** versioned workspace document with explicit migration and typed corrupt-document error (`workspace.js SCHEMA_VERSION = 2`, `parseWorkspace`).
 
 ### OD-04 Drawing Tools
 - **Competitors:** TV "90+" tools, full catalogue, lock, magnets, undo, nested groups (Essential+), drawing sync (S-TV-1, S-TV-3, S-TV-6). Faraz: "مجموعه کامل ابزارهای ترسیمی، تحلیلی، و هندسی", risk-management calculators, autosave to account (S-FZ-3) — individual tools not enumerated on the pages read (?).
-- **RADAR today:** 7 types (`drawings.js DrawingType`), lock, hit-test, data-space anchors — Implemented + Tested (model); horizontal line bug DEF-A2-002; `window.prompt` text DEF-A2-003.
+- **RADAR today (`717abe6`):** 17 drawing types (`drawings.js:15-33`) with lock, groups, undo/redo, JSON import/export; real-mouse browser specs for all 17 (`drawings-tools.spec.mjs`). ~~7 types; DEF-A2-002; DEF-A2-003~~ (2ca488f).
 - **Gap:** most of the catalogue, undo/redo, groups, import/export. Tasks T-030..T-035.
 - **Differentiation basis:** anchors stored in data space with explicit dangling-anchor projection (`drawings.js projectDrawing`), versioned export with checksum (planned T-034).
 
 ### OD-05 Indicators
 - **Competitors:** TV 400+ built-in, 150K+ community, indicators-on-indicators, volume profile, auto chart patterns (plan-gated) (S-TV-1, S-TV-2). Faraz 200+ incl. proprietary (S-FZ-3).
-- **RADAR today:** 10 (`indicators.js INDICATOR_CATALOG`) with independent references for SMA/EMA/ATR/ADX/CCI/W%R (`reference.js`) — Implemented + Tested.
+- **RADAR today (`717abe6`):** 65 specs = 64 implemented + 1 owner-gated (`indicators/specs.js`), each implemented spec with an independent Python reference (`tests/reference`); the web indicator dialog offers 10 (`indicators.js INDICATOR_CATALOG`). ~~10~~ (2ca488f).
 - **Gap:** count (order of magnitude), volume profile, patterns, market structure, OBV/VWAP/NHR/A-D regression. Tasks T-026..T-029, T-061, T-062.
 - **Differentiation basis:** per-indicator mathematical contract + independent reference test (planned T-027/T-028; reference comparison already found a real DI warm-up defect per `STATUS.md` D07). Neither competitor page read publishes formula/warm-up/repaint contracts (owner matrix ✗/✗; not re-verified beyond absence on pages read).
 
@@ -83,7 +112,7 @@ Each block: **Competitors** (with source IDs) · **RADAR CHART today** (code pat
 
 ### OD-07 Bar Replay
 - **Competitors:** TV 9 speeds, autoplay/step, drawings + indicators in replay, synchronised multi-chart replay, start modes incl. random, session auto-save; **not** on Renko/Kagi/PnF/Range/Line Break/tick charts; forward step only (S-TV-2, S-TV-4). Faraz 9 speeds, multi-chart replay, adjustable step, 4 start modes (S-FZ-1, S-FZ-3).
-- **RADAR today:** 4 speeds (`panels.js SPEEDS`), seek, forward, backward with typed `NOT_BACKTRACKABLE` refusal, audit events (`replay.js`) — Implemented + Tested (stub DOM).
+- **RADAR today (`717abe6`):** 9 speeds 0.25x–10x (`replay.js:30`), seek, forward, backward with typed `NOT_BACKTRACKABLE` refusal, audit events, multi-chart replay; browser specs pass except the keyboard-step spec (DEF-W4-001). ~~4 speeds (stub DOM)~~ (2ca488f).
 - **Gap:** 9 speeds, multi-chart sync, random/calendar start, session save. Tasks T-050..T-053.
 - **Differentiation basis:** documented backward stepping with typed refusal and an audit record per replay event (`replay.js #record`); replay on derived constructions is a plausible area because S-TV-4 excludes them — **only after** T-052 proves no-lookahead on those constructions.
 
@@ -174,6 +203,8 @@ Each block: **Competitors** (with source IDs) · **RADAR CHART today** (code pat
 
 
 ## History — 2026-12-09 edition (preserved verbatim; superseded)
+
+2026-12-17 note: C-08 and C-09 below were re-checked in §0 and the exact claims were found on the live pricing page; their `UNVERIFIED` verdicts in this preserved history are superseded for the plan-row/existence claims only. RADAR's own replay speed count at `717abe6` is nine ("four" below was true at `f4728c6`).
 
 Corrections found by this review: C-04 "five speeds" is wrong (code has four, `apps/web/src/panels.js:31`); C-08 and C-09 are now answerable from the S-TV-1 compare table (strategy-backtesting rows; mobile and desktop app rows); C-03's "Expert" plan name does not appear on the 2026-12-12 pricing page (plans are Basic/Essential/Plus/Premium/Ultimate).
 

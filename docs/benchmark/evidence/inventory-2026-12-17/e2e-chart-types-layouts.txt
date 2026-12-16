@@ -1,0 +1,16 @@
+
+Running 10 tests using 1 worker
+
+  ✓   1 [chromium] › e2e/chart-types.spec.mjs:21:1 › standard types: candles, hollow, volume candles, OHLC, line, area, baseline, Heikin-Ashi (3.2s)
+  ✓   2 [chromium] › e2e/chart-types.spec.mjs:62:1 › derived constructions render from chart-core and say they are display-only (2.1s)
+  ✓   3 [chromium] › e2e/chart-types.spec.mjs:82:1 › volume and oscillator panes occupy separate vertical bands (1.2s)
+LAYOUT_TIMINGS {"1":334,"3":264,"4":175,"6":274,"8":278,"12":321,"16":395,"2h":247,"2v":185} HEAP_MB 87
+  ✓   4 [chromium] › e2e/layouts.spec.mjs:36:1 › every layout (1, 2h, 2v, 3, 4, 6, 8, 12, 16) paints every chart with its own symbol data (4.8s)
+  ✓   5 [chromium] › e2e/layouts.spec.mjs:87:1 › shrinking and growing the layout keeps existing charts and their symbols (1.8s)
+  ✓   6 [chromium] › e2e/layouts.spec.mjs:101:1 › crosshair sync: hovering one chart draws the crosshair on the others (pixels), and stops when disabled (1.9s)
+  ✓   7 [chromium] › e2e/layouts.spec.mjs:154:1 › time sync: panning one chart scrolls the others to the same time range (2.7s)
+  ✓   8 [chromium] › e2e/layouts.spec.mjs:178:1 › link groups: joining a group adopts its symbol; a symbol or timeframe change follows the group only (2.4s)
+  ✓   9 [chromium] › e2e/layouts.spec.mjs:216:1 › workspace: restored on reload, exported as JSON, imported after a reset (2.8s)
+  ✓  10 [chromium] › e2e/layouts.spec.mjs:256:1 › multi-chart drawings: a drawing on one chart appears on every chart showing that symbol (1.8s)
+
+  10 passed (27.0s)

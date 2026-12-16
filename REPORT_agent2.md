@@ -85,3 +85,19 @@ OD-Q1 canonical status vocabulary · OD-Q2 re-supply full matrix v1.0.0 · OD-Q3
 
 ## Wave 3 (2026-12-16, merged exec 1c4d0b5) — acceptance/docs
 - Item W3-A: docs/acceptance/ACCEPTANCE_DASHBOARD.md (Part K 1–21, status + evidence paths), docs/acceptance/ACCEPTANCE_EVIDENCE_INDEX.md (T-100; register still names docs/benchmark/ path), docs/acceptance/FEATURE_CHECKLIST.md (vs TradingView/Faraz from COMPETITIVE.md v2.0.0 facts only), docs/FINAL_REPORT.fa.md (Part L, Persian). Docs only; suites not re-run (counts quoted from FINAL_QA_REPORT/agent reports). DEF-W3-003..009 listed open, fix pass in progress in parallel.
+
+## Wave 4 (2026-12-17) — docs/reconciliation (documentation only, no code)
+
+Base: merged `exec/master-directive-2026-12-11` @ `717abe684185a107eae2ef4289b0a4f203d47e80` (fast-forward). Branch published 2026-12-17, draft PR #3; CI push `49900976172` / PR `49901006442` 5/5 success.
+
+| Item | Result | Files |
+| --- | --- | --- |
+| 1 Reconciliation | exec vs main: merge-base `f4728c6`, 118 ahead / 0 behind, 420 files (382 A / 38 M), new work; clean tree; published + PR #3 + CI IDs | `docs/execution/RECONCILIATION_2026-12-17.md`, `docs/execution/evidence/changed-files-vs-main.txt`, `docs/execution/evidence/ci-pr3-runs-2026-12-17.txt` |
+| 2 Feature inventory | from code with file:line + feature tests, run 2026-12-17: 13 UI chart types, 17 drawing tools, 9 layouts, 9 replay speeds, 26 TF presets, 65 indicator specs (64 + 1 gated; web dialog 10) | `docs/benchmark/FEATURE_INVENTORY.md`, `docs/benchmark/evidence/inventory-2026-12-17/*` |
+| 3 Docs | README, README.fa, HANDOFF (route = PR #3, fork route obsolete), STATUS (header 717abe6, §1a vocabulary mapping, §3a/§3b; no label changed), RESULTS R-18..R-20, TEST_PROTOCOL §9, acceptance dashboard/checklist/index + FINAL_REPORT.fa notices, stale-count banners on 2ca488f baselines | listed paths |
+| 4 Competitive | v2.1.0, access 2026-12-17 (curl log + phrase checks); C-08/C-09 exact claims found on tradingview.com/pricing → out of UNVERIFIED for those claims only | `docs/benchmark/COMPETITIVE.md`, `docs/benchmark/evidence/competitive-2026-12-17/` |
+
+Suites at `717abe6` (local): verify_import ok=True; pytest 1998 passed / 2 skipped; chart-core 181/181; web 167/167; governance clean (273); root e2e 36/36; apps/web feature e2e 34 pass / 1 fail.
+Finding: **DEF-W4-001** `apps/web/e2e/replay.spec.mjs:61` fails 3/3 (cursor −1 after Shift+ArrowRight) — not fixed (docs-only role); needs apps/web owner.
+Corrected numbers: replay speeds 4→9; layouts 4→9; drawing tools 7→17; UI chart types 7→13; indicators 10→65 specs/64 implemented (web dialog 10); STATUS D08 drawings tests 16→21, D04 timeframe tests 12→11; C-08/C-09 UNVERIFIED→checked (exact claim).
+Owner decisions: merge PR #3; H-01/H-02, H-03, H-04, OD-Q2, OD-Q6 unchanged.

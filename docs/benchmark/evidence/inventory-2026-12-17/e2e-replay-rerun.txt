@@ -1,0 +1,8 @@
+  ✘  1 [chromium] › e2e/replay.spec.mjs:61:1 › pick the start bar with the mouse, step ±1 with buttons and Shift+arrows, play/pause, seek (1.8s)
+    Expected: 1408
+    Received: -1
+  1 failed
+  ✘  1 [chromium] › e2e/replay.spec.mjs:61:1 › pick the start bar with the mouse, step ±1 with buttons and Shift+arrows, play/pause, seek (2.6s)
+    Expected: 1408
+    Received: -1
+  1 failed

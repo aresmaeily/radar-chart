@@ -1,0 +1,7 @@
+
+Running 2 tests using 1 worker
+
+  ✓  1 [chromium] › e2e/shell.spec.mjs:52:1 › timeframe buttons, the full list and a custom interval reload with the right bar spacing (1.1s)
+  ✓  2 [chromium] › e2e/shell.spec.mjs:96:1 › indicators dialog: search, categories, add to its own pane, Escape returns focus (1.0s)
+
+  2 passed (3.3s)

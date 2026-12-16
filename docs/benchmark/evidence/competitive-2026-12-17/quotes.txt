@@ -1,0 +1,54 @@
+tv-pricing	'Strategy backtesting'	FOUND
+tv-pricing	'Basic report metrics'	FOUND
+tv-pricing	'Deep backtesting'	FOUND
+tv-pricing	'Desktop experience'	FOUND
+tv-pricing	'Native multi-monitor support'	FOUND
+tv-pricing	'Mobile apps'	FOUND
+tv-pricing	'Web, desktop and mobile apps'	FOUND
+tv-pricing	'16 charts per tab'	FOUND
+tv-pricing	'Charts per tab'	FOUND
+tv-pricing	'400+ pre-built most popular indicators'	FOUND
+tv-pricing	'90+ drawing tools'	FOUND
+tv-pricing	'Bar replay'	FOUND
+tv-features	'Up to 16 charts per screen'	absent
+tv-features	'9 replay speeds'	absent
+tv-features	'Synchronized multi-chart replay'	absent
+tv-features	'400+ built-in indicators and strategies'	absent
+tv-features	'90+ smart drawing tools'	absent
+tv-features	'Hollow candles'	FOUND
+tv-features	'Columns'	FOUND
+tv-features	'Step line'	FOUND
+tv-desktop	'multi-monitor'	FOUND
+tv-desktop	'Windows'	FOUND
+tv-desktop	'macOS'	FOUND
+tv-desktop	'Linux'	FOUND
+tv-mobile	'iOS'	absent
+tv-mobile	'Android'	absent
+tv-replay	"don't work"	FOUND
+tv-replay	'random'	FOUND
+tv-replay	'Select date'	FOUND
+tv-drawings	'Fib'	FOUND
+tv-drawings	'Pitchfork'	FOUND
+tv-drawings	'Gann'	FOUND
+fz-features	'تا ۱۶ نمودار'	FOUND
+fz-features	'۹ سرعت'	FOUND
+fz-features	'۱ تا ۴۵ ثانیه'	FOUND
+fz-features	'۱۰۰۰ هشدار قیمت'	FOUND
+fz-features	'۲۰۰ اندیکاتور'	FOUND
+fz-features	'۱۰۰۰۰۰ کندل'	FOUND
+fz-features	'Point & Figure'	absent
+fz-features	'Point &amp; Figure'	FOUND
+fz-plans	'کلاسیک'	FOUND
+fz-plans	'پرو'	FOUND
+fz-plans	'مولتی چارت'	FOUND
+fz-plans	'۸'	FOUND
+fz-plans	'۱۶'	FOUND
+fz-plans	'Bar Replay'	FOUND
+tv-features	'Up to 16 charts per screen'	FOUND(text)
+tv-features	'9 replay speeds'	FOUND(text)
+tv-features	'Synchronized multi-chart replay'	FOUND(text)
+tv-features	'400+ built-in indicators and strategies'	FOUND(text)
+tv-features	'90+ smart drawing tools'	FOUND(text)
+tv-mobile	'iOS'	absent(text)
+tv-mobile	'Android'	absent(text)
+tv-mobile	'iPhone'	absent(text)

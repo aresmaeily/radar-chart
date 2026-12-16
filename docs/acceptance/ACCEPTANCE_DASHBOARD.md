@@ -1,5 +1,7 @@
 # RADAR CHART — Acceptance Dashboard (directive Part K, items 1–21)
 
+> **Reconciliation 2026-12-17 (Agent 2, wave 4).** (1) `exec/master-directive-2026-12-11` is **published** at `717abe684185a107eae2ef4289b0a4f203d47e80` (draft PR #3 <https://github.com/aresmaeily/radar-chart/pull/3>, not merged); `1c4d0b5` is its ancestor. CI on `717abe6`: push `49900976172`, pull_request `49901006442`, 5/5 jobs success each — so the rule below "CI verified: none" is **superseded** for what CI runs (pytest, chart-core/web unit tests, governance, root `e2e/`); `apps/web/e2e` browser specs remain local evidence. (2) The words in this dashboard are Part J evidence words; the **canonical statuses** are the nine in `docs/benchmark/STATUS.md` §1, mapped per §1a — see the table "Canonical status per Part K item" at the end. (3) DEF-W3-003…009 are fixed and tested (`6bbbcba`); DEF-W3-010 documented. New: DEF-W4-001 (replay keyboard-step spec fails 3/3 at `717abe6`). (4) Canonical benchmark files: `docs/benchmark/STATUS.md`, `HANDOFF.md`, `RESULTS.md` (R-19/R-20), `TEST_PROTOCOL.md`, `FEATURE_INVENTORY.md`, `COMPETITIVE.md`; reconciliation `docs/execution/RECONCILIATION_2026-12-17.md`.
+
 | Field | Value |
 | --- | --- |
 | Date | 2026-12-16 (Asia/Tehran) |
@@ -56,18 +58,44 @@
 
 ## Open defects at `1c4d0b5` (from `docs/qa/DEFECTS.md`)
 
-Fix pass for DEF-W3-003…009 is **in progress in parallel**; until merged and re-tested they stay open here.
+Updated 2026-12-17: the DEF-W3-003…009 fix pass is merged (`6bbbcba`) and tested; see `docs/qa/DEFECTS.md`.
 
 | ID | Sev | Area | Status here |
 | --- | --- | --- | --- |
-| DEF-W3-003 | P2 | Custom timeframe unbounded → impossible synthetic dates; uncaught Jalali error ≥5000D | Open (fix in progress) |
-| DEF-W3-004 | P2 | Alert armed with empty / non-finite level | Open (fix in progress) |
-| DEF-W3-005 | P2 | Watchlist accepts unknown symbols (one shown with a synthetic price) | Open (fix in progress) |
-| DEF-W3-006 | P3 | "Retry after 0 s" on non-429 refusals | Open (fix in progress) |
-| DEF-W3-007 | P3 | API-mode 16-layout: duplicate `/v1/bars`, no loading cue | Open (fix in progress) |
-| DEF-W3-008 | P3 | Drawings import O(n²), no size cap | Open (fix in progress) |
-| DEF-W3-009 | P3 | Version strings disagree (1.0.0 / 0.2.0 / 0.1.0) | Open (fix in progress) |
+| DEF-W3-003 | P2 | Custom timeframe unbounded → impossible synthetic dates; uncaught Jalali error ≥5000D | Fixed (22a6d54, merged 6bbbcba) — Tested |
+| DEF-W3-004 | P2 | Alert armed with empty / non-finite level | Fixed (22a6d54, merged 6bbbcba) — Tested |
+| DEF-W3-005 | P2 | Watchlist accepts unknown symbols (one shown with a synthetic price) | Fixed (22a6d54, merged 6bbbcba) — Tested |
+| DEF-W3-006 | P3 | "Retry after 0 s" on non-429 refusals | Fixed (22a6d54, merged 6bbbcba) — Tested |
+| DEF-W3-007 | P3 | API-mode 16-layout: duplicate `/v1/bars`, no loading cue | Fixed (f7d8f7d, merged 6bbbcba) — Tested |
+| DEF-W3-008 | P3 | Drawings import O(n²), no size cap | Fixed (753c121, merged 6bbbcba) — Tested |
+| DEF-W3-009 | P3 | Version strings disagree (1.0.0 / 0.2.0 / 0.1.0) | Fixed (34e370e, merged 6bbbcba) — Tested |
 | DEF-W3-010 | P3 info | Early 413 resets socket for urllib clients | Open (informational; not in the fix pass) |
 | SEC-012 / SEC-013 / SEC-014 | Low / Medium / Info | CSV cap; package signing; vendored-lib audit | Open (`docs/security/THREAT_MODEL.md`) |
 
 P0: none. P1: none open (DEF-W3-001 fixed `ba1f8a5` with regression test).
+
+## Canonical status per Part K item (added 2026-12-17; `STATUS.md` §1 / §1a)
+
+| # | Canonical | Why (evidence words above → nine statuses) |
+| --- | --- | --- |
+| 1 | `IMPLEMENTED_TESTED` | independence tests in CI on `717abe6` |
+| 2 | `BLOCKED` | owner matrix truncated after OD-15 (OD-Q2); mapping not re-audited |
+| 3 | `IMPLEMENTED_TESTED` | reference parity tests in CI; 10R semantics owner-gated (OD-Q3) noted, constructions refuse without tick data |
+| 4 | `IMPLEMENTED_TESTED` | rendering specs pass (headless Chromium, local evidence on published SHA); device/GPU `UNVERIFIED` |
+| 5 | `IMPLEMENTED_PARTIALLY_TESTED` | MTF panel has no browser test; DEF-W4-001 open |
+| 6 | `IMPLEMENTED_TESTED` | indicator specs + references in CI; package signing open (SEC-013) |
+| 7 | `IMPLEMENTED_TESTED` | quant parity/no-lookahead tests in CI; TSE/IFB cost presets `PROVISIONAL` |
+| 8 | `IMPLEMENTED_TESTED` | DEF-W3-004/005/008 fixed and tested; external delivery `BLOCKED` by gate; SEC-012 open |
+| 9 | `BLOCKED` | installer, signing and Windows target machine (H-04) |
+| 10 | `BLOCKED` | no JDK/SDK; no device (H-04) |
+| 11 | `IMPLEMENTED_TESTED` | Persian/Jalali/session tests; holiday dataset `PROVISIONAL`; real TSE data owner-gated |
+| 12 | `IMPLEMENTED_TESTED` | deterministic evidence-grounded analysis tested; LLM narration `BLOCKED` by gate |
+| 13 | `IMPLEMENTED_TESTED` | designer + SoD tests in CI |
+| 14 | `IMPLEMENTED_TESTED` | memory/research-loop tests; real-data research `BLOCKED` by gate |
+| 15 | `IMPLEMENTED_TESTED` | orchestrator tests; no load test |
+| 16 | `PARTIAL` | seams only; capability gated |
+| 17 | `PARTIAL` | schema only |
+| 18 | `PARTIAL` | performance thresholds `PROVISIONAL` (H-03); SEC-012/013/014 open |
+| 19 | `PARTIAL` | branch published 2026-12-17 and benchmark docs reconciled to `717abe6`; `main` still `f4728c6` until PR #3 is merged; this dashboard's body is dated `1c4d0b5` |
+| 20 | `PROVISIONAL` | QA sign-off per area only |
+| 21 | `IMPLEMENTED_TESTED` | gate scanner + governance tests in CI on `717abe6` |

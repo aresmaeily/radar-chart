@@ -1,5 +1,7 @@
 # OWNER MATRIX MAPPING — owner's 24 dimensions ↔ repository D01–D24
 
+> **Stale-count notice (2026-12-17, Agent 2).** The RADAR figures in this file describe tree `2ca488f` and are kept as that baseline. They are **not** current. Code truth at the published checkpoint `717abe6` (`docs/benchmark/FEATURE_INVENTORY.md`): replay speeds 4 → **9**; layouts 4 (1/2v/2h/4) → **9** (1, 2v, 2h, 3, 4, 6, 8, 12, 16); drawing types 7 → **17**; UI chart types 7 render styles → **13** (8 styles + 5 derived); indicators 10 → **65 specs** (64 implemented + 1 owner-gated) in chart-core and `/v1/indicators`, of which the web indicator dialog offers **10**; DEF-A6-001 (no browser rendering) is fixed. Statuses: canonical labels are in `STATUS.md` §1; "Part J" words used here map per `STATUS.md` §1a.
+
 | Field | Value |
 | --- | --- |
 | Document version | 1.0.0 |

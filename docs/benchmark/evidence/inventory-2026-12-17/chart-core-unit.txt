@@ -1,0 +1,683 @@
+TAP version 13
+# Subtest: every construction declares inputs, rules, params, warm-up and backward-step behaviour
+ok 1 - every construction declares inputs, rules, params, warm-up and backward-step behaviour
+  ---
+  duration_ms: 1.946351
+  type: 'test'
+  ...
+# Subtest: prefix stability: completed elements never change when later data arrives (no look-ahead)
+ok 2 - prefix stability: completed elements never change when later data arrives (no look-ahead)
+  ---
+  duration_ms: 36.021006
+  type: 'test'
+  ...
+# Subtest: determinism: identical input and params give byte-identical output
+ok 3 - determinism: identical input and params give byte-identical output
+  ---
+  duration_ms: 28.282771
+  type: 'test'
+  ...
+# Subtest: typed refusals: missing ticks, bad params, unknown params
+ok 4 - typed refusals: missing ticks, bad params, unknown params
+  ---
+  duration_ms: 2.839953
+  type: 'test'
+  ...
+# Subtest: Renko: traditional 2-brick reversal opens at the prior brick open; ATR warm-up is declared
+ok 5 - Renko: traditional 2-brick reversal opens at the prior brick open; ATR warm-up is declared
+  ---
+  duration_ms: 3.210859
+  type: 'test'
+  ...
+# Subtest: Range bars: 10R/100R/1000R map to range size, spans equal r, last bar flagged partial, times strictly increase
+ok 6 - Range bars: 10R/100R/1000R map to range size, spans equal r, last bar flagged partial, times strictly increase
+  ---
+  duration_ms: 2.205844
+  type: 'test'
+  ...
+# Subtest: validateBars accepts a clean series and reports each defect type
+ok 7 - validateBars accepts a clean series and reports each defect type
+  ---
+  duration_ms: 2.348857
+  type: 'test'
+  ...
+# Subtest: every construction rejects an invalid series before doing any work
+ok 8 - every construction rejects an invalid series before doing any work
+  ---
+  duration_ms: 0.855201
+  type: 'test'
+  ...
+# Subtest: render styles that only change appearance do not alter the data
+ok 9 - render styles that only change appearance do not alter the data
+  ---
+  duration_ms: 1.249386
+  type: 'test'
+  ...
+# Subtest: Heikin-Ashi has a closed-form first bar and smoothed continuity after
+ok 10 - Heikin-Ashi has a closed-form first bar and smoothed continuity after
+  ---
+  duration_ms: 0.191747
+  type: 'test'
+  ...
+# Subtest: Renko prints whole bricks and never overshoots the threshold silently
+ok 11 - Renko prints whole bricks and never overshoots the threshold silently
+  ---
+  duration_ms: 3.924619
+  type: 'test'
+  ...
+# Subtest: Renko reverses when price falls a full brick from the anchor
+ok 12 - Renko reverses when price falls a full brick from the anchor
+  ---
+  duration_ms: 0.326112
+  type: 'test'
+  ...
+# Subtest: Renko requires a positive brick size
+ok 13 - Renko requires a positive brick size
+  ---
+  duration_ms: 0.314104
+  type: 'test'
+  ...
+# Subtest: Range bars produce bars whose span equals the requested range
+ok 14 - Range bars produce bars whose span equals the requested range
+  ---
+  duration_ms: 0.92125
+  type: 'test'
+  ...
+# Subtest: Kagi emits a polyline that only turns after a full reversal
+ok 15 - Kagi emits a polyline that only turns after a full reversal
+  ---
+  duration_ms: 0.640116
+  type: 'test'
+  ...
+# Subtest: Point and Figure returns columns of boxes with a reversal threshold
+ok 16 - Point and Figure returns columns of boxes with a reversal threshold
+  ---
+  duration_ms: 0.661185
+  type: 'test'
+  ...
+# Subtest: Line break prints a new line only on a break of the prior extreme
+ok 17 - Line break prints a new line only on a break of the prior extreme
+  ---
+  duration_ms: 0.560785
+  type: 'test'
+  ...
+# Subtest: Volume bars split a tick stream at the volume threshold
+ok 18 - Volume bars split a tick stream at the volume threshold
+  ---
+  duration_ms: 0.465453
+  type: 'test'
+  ...
+# Subtest: Tick bars group exactly N ticks per bar
+ok 19 - Tick bars group exactly N ticks per bar
+  ---
+  duration_ms: 0.323736
+  type: 'test'
+  ...
+# Subtest: aggregateToTimeframe builds a real OHLC from the base bars
+ok 20 - aggregateToTimeframe builds a real OHLC from the base bars
+  ---
+  duration_ms: 0.952918
+  type: 'test'
+  ...
+# Subtest: aggregateToTimeframe is idempotent and never mutates its input
+ok 21 - aggregateToTimeframe is idempotent and never mutates its input
+  ---
+  duration_ms: 0.393554
+  type: 'test'
+  ...
+# Subtest: build dispatches by id and reports backtrackability honestly
+ok 22 - build dispatches by id and reports backtrackability honestly
+  ---
+  duration_ms: 2.002981
+  type: 'test'
+  ...
+# Subtest: constructions are pure: same input, same output, input untouched
+ok 23 - constructions are pure: same input, same output, input untouched
+  ---
+  duration_ms: 0.320183
+  type: 'test'
+  ...
+# [DEF-W3-008] import 1000: 3.3 ms, 5000: 29.1 ms
+# Subtest: DEF-W3-008: importing 5 000 drawings is linear (well under the old 4.3 s) and keeps flags
+ok 24 - DEF-W3-008: importing 5 000 drawings is linear (well under the old 4.3 s) and keeps flags
+  ---
+  duration_ms: 56.501436
+  type: 'test'
+  ...
+# Subtest: DEF-W3-008: ids already present get fresh ids; the merged order is existing then imported
+ok 25 - DEF-W3-008: ids already present get fresh ids; the merged order is existing then imported
+  ---
+  duration_ms: 1.501088
+  type: 'test'
+  ...
+# Subtest: DEF-W3-008: files over the cap are refused with a typed error naming the limit
+ok 26 - DEF-W3-008: files over the cap are refused with a typed error naming the limit
+  ---
+  duration_ms: 40.741643
+  type: 'test'
+  ...
+# Subtest: create validates the point count for each drawing type
+ok 27 - create validates the point count for each drawing type
+  ---
+  duration_ms: 1.507161
+  type: 'test'
+  ...
+# Subtest: create is immutable: the old store is untouched
+ok 28 - create is immutable: the old store is untouched
+  ---
+  duration_ms: 0.723821
+  type: 'test'
+  ...
+# Subtest: style defaults merge with per-drawing overrides
+ok 29 - style defaults merge with per-drawing overrides
+  ---
+  duration_ms: 0.252761
+  type: 'test'
+  ...
+# Subtest: movePoint changes one anchor and leaves identity, style and other points intact
+ok 30 - movePoint changes one anchor and leaves identity, style and other points intact
+  ---
+  duration_ms: 0.547158
+  type: 'test'
+  ...
+# Subtest: translate moves every anchor by the same data-space delta
+ok 31 - translate moves every anchor by the same data-space delta
+  ---
+  duration_ms: 0.866816
+  type: 'test'
+  ...
+# Subtest: locked drawings refuse geometry edits but accept style edits
+ok 32 - locked drawings refuse geometry edits but accept style edits
+  ---
+  duration_ms: 0.325861
+  type: 'test'
+  ...
+# Subtest: hitTest finds a horizontal line by price within tolerance
+ok 33 - hitTest finds a horizontal line by price within tolerance
+  ---
+  duration_ms: 0.410528
+  type: 'test'
+  ...
+# Subtest: hitTest returns the topmost drawing when several overlap
+ok 34 - hitTest returns the topmost drawing when several overlap
+  ---
+  duration_ms: 0.126676
+  type: 'test'
+  ...
+# Subtest: hitTest follows the trend line between its anchors, not just the endpoints
+ok 35 - hitTest follows the trend line between its anchors, not just the endpoints
+  ---
+  duration_ms: 0.442135
+  type: 'test'
+  ...
+# Subtest: hitTest treats a rectangle as an area
+ok 36 - hitTest treats a rectangle as an area
+  ---
+  duration_ms: 0.859799
+  type: 'test'
+  ...
+# Subtest: serialisation round-trips, including Persian text and styles
+ok 37 - serialisation round-trips, including Persian text and styles
+  ---
+  duration_ms: 1.349889
+  type: 'test'
+  ...
+# Subtest: fromJSON rejects unknown versions, types and wrong point counts
+ok 38 - fromJSON rejects unknown versions, types and wrong point counts
+  ---
+  duration_ms: 1.43561
+  type: 'test'
+  ...
+# Subtest: remove and clear keep the store immutable
+ok 39 - remove and clear keep the store immutable
+  ---
+  duration_ms: 0.356669
+  type: 'test'
+  ...
+# Subtest: projectPoint delegates coordinates to the renderer
+ok 40 - projectPoint delegates coordinates to the renderer
+  ---
+  duration_ms: 0.144033
+  type: 'test'
+  ...
+# Subtest: projectDrawing flags anchors whose bar no longer exists instead of moving them
+ok 41 - projectDrawing flags anchors whose bar no longer exists instead of moving them
+  ---
+  duration_ms: 0.247832
+  type: 'test'
+  ...
+# Subtest: Fibonacci levels include the two anchors and the standard ratios
+ok 42 - Fibonacci levels include the two anchors and the standard ratios
+  ---
+  duration_ms: 0.333547
+  type: 'test'
+  ...
+# Subtest: every new professional drawing type validates its anchor count
+ok 43 - every new professional drawing type validates its anchor count
+  ---
+  duration_ms: 0.995251
+  type: 'test'
+  ...
+# Subtest: hide, group, move-as-group, clone and removeMany behave and stay immutable
+ok 44 - hide, group, move-as-group, clone and removeMany behave and stay immutable
+  ---
+  duration_ms: 0.55764
+  type: 'test'
+  ...
+# Subtest: fib extension, parallel channel and measure are computed in data space
+ok 45 - fib extension, parallel channel and measure are computed in data space
+  ---
+  duration_ms: 0.319286
+  type: 'test'
+  ...
+# Subtest: drawings export/import round-trips and never overwrites an existing id
+ok 46 - drawings export/import round-trips and never overwrites an existing id
+  ---
+  duration_ms: 0.611146
+  type: 'test'
+  ...
+# Subtest: DrawingHistory undoes and redoes store transitions per key
+ok 47 - DrawingHistory undoes and redoes store transitions per key
+  ---
+  duration_ms: 0.285102
+  type: 'test'
+  ...
+# Subtest: catalog has >= 60 implemented specs, legacy ten preserved, ids unique
+ok 48 - catalog has >= 60 implemented specs, legacy ten preserved, ids unique
+  ---
+  duration_ms: 2.331841
+  type: 'test'
+  ...
+# Subtest: legacy specs return exactly the legacy kernels (no behaviour drift)
+ok 49 - legacy specs return exactly the legacy kernels (no behaviour drift)
+  ---
+  duration_ms: 13.670969
+  type: 'test'
+  ...
+# Subtest: no look-ahead: every causal output at i is unchanged when bars after i are removed
+ok 50 - no look-ahead: every causal output at i is unchanged when bars after i are removed
+  ---
+  duration_ms: 140.656351
+  type: 'test'
+  ...
+# Subtest: ZigZag display output really does repaint (declaration is honest)
+ok 51 - ZigZag display output really does repaint (declaration is honest)
+  ---
+  duration_ms: 1.669702
+  type: 'test'
+  ...
+# Subtest: parameter schema: unknown, wrong type and out-of-bounds are typed refusals
+ok 52 - parameter schema: unknown, wrong type and out-of-bounds are typed refusals
+  ---
+  duration_ms: 0.682521
+  type: 'test'
+  ...
+# Subtest: missing data: non-finite OHLC refused, missing volume refused only where volume is an input
+ok 53 - missing data: non-finite OHLC refused, missing volume refused only where volume is an input
+  ---
+  duration_ms: 0.829839
+  type: 'test'
+  ...
+# Subtest: declared warm-up equals the first non-null index of the primary output at defaults
+ok 54 - declared warm-up equals the first non-null index of the primary output at defaults
+  ---
+  duration_ms: 41.356003
+  type: 'test'
+  ...
+# Subtest: inputs are not mutated
+ok 55 - inputs are not mutated
+  ---
+  duration_ms: 47.267292
+  type: 'test'
+  ...
+# Subtest: SMA matches the literal definition and warms up with nulls
+ok 56 - SMA matches the literal definition and warms up with nulls
+  ---
+  duration_ms: 2.71966
+  type: 'test'
+  ...
+# Subtest: EMA seeds from the SMA and then applies 2/(n+1)
+ok 57 - EMA seeds from the SMA and then applies 2/(n+1)
+  ---
+  duration_ms: 1.148297
+  type: 'test'
+  ...
+# Subtest: true range uses the previous close, and the first bar has no previous close
+ok 58 - true range uses the previous close, and the first bar has no previous close
+  ---
+  duration_ms: 0.198902
+  type: 'test'
+  ...
+# Subtest: RSI matches Wilder on the classic reference series
+ok 59 - RSI matches Wilder on the classic reference series
+  ---
+  duration_ms: 0.579357
+  type: 'test'
+  ...
+# Subtest: RSI is 100 on a pure up-ramp and 50 on a flat series
+ok 60 - RSI is 100 on a pure up-ramp and 50 on a flat series
+  ---
+  duration_ms: 1.235144
+  type: 'test'
+  ...
+# Subtest: ATR, ADX, CCI, Williams %R agree with the independent reference implementations
+ok 61 - ATR, ADX, CCI, Williams %R agree with the independent reference implementations
+  ---
+  duration_ms: 19.874694
+  type: 'test'
+  ...
+# Subtest: CCI and Williams %R stay inside their defined bounds
+ok 62 - CCI and Williams %R stay inside their defined bounds
+  ---
+  duration_ms: 2.871609
+  type: 'test'
+  ...
+# Subtest: Williams %R is 0 at a new high close and near -100 at a new low close
+ok 63 - Williams %R is 0 at a new high close and near -100 at a new low close
+  ---
+  duration_ms: 1.963872
+  type: 'test'
+  ...
+# Subtest: Bollinger bands straddle the SMA and widen with volatility
+ok 64 - Bollinger bands straddle the SMA and widen with volatility
+  ---
+  duration_ms: 2.948095
+  type: 'test'
+  ...
+# Subtest: stdev uses the population definition, matching the band construction
+ok 65 - stdev uses the population definition, matching the band construction
+  ---
+  duration_ms: 1.222178
+  type: 'test'
+  ...
+# Subtest: MACD histogram is the line minus the signal, and fast must be shorter than slow
+ok 66 - MACD histogram is the line minus the signal, and fast must be shorter than slow
+  ---
+  duration_ms: 0.777413
+  type: 'test'
+  ...
+# Subtest: Stochastic stays in [0, 100] and %D is the smoothed %K
+ok 67 - Stochastic stays in [0, 100] and %D is the smoothed %K
+  ---
+  duration_ms: 0.75073
+  type: 'test'
+  ...
+# Subtest: every indicator honours the length, null-warm-up and no-mutation contracts
+ok 68 - every indicator honours the length, null-warm-up and no-mutation contracts
+  ---
+  duration_ms: 1.566929
+  type: 'test'
+  ...
+# Subtest: compute rejects unknown ids and describe returns catalog metadata
+ok 69 - compute rejects unknown ids and describe returns catalog metadata
+  ---
+  duration_ms: 0.236604
+  type: 'test'
+  ...
+# Subtest: typical price is the mean of high, low and close
+ok 70 - typical price is the mean of high, low and close
+  ---
+  duration_ms: 0.089873
+  type: 'test'
+  ...
+# Subtest: a session starts paused with exactly startIndex + 1 visible bars
+ok 71 - a session starts paused with exactly startIndex + 1 visible bars
+  ---
+  duration_ms: 2.914809
+  type: 'test'
+  ...
+# Subtest: the session never hands out a future bar
+ok 72 - the session never hands out a future bar
+  ---
+  duration_ms: 0.518228
+  type: 'test'
+  ...
+# Subtest: stepping forward reveals exactly one new bar each time
+ok 73 - stepping forward reveals exactly one new bar each time
+  ---
+  duration_ms: 0.277139
+  type: 'test'
+  ...
+# Subtest: play and pause track state, and play refuses at the last bar
+ok 74 - play and pause track state, and play refuses at the last bar
+  ---
+  duration_ms: 0.630865
+  type: 'test'
+  ...
+# Subtest: time series rewind exactly
+ok 75 - time series rewind exactly
+  ---
+  duration_ms: 0.420464
+  type: 'test'
+  ...
+# Subtest: tick, volume and derived constructions refuse to rewind without a checkpoint
+ok 76 - tick, volume and derived constructions refuse to rewind without a checkpoint
+  ---
+  duration_ms: 0.725259
+  type: 'test'
+  ...
+# Subtest: a stored checkpoint makes a non-backtrackable rewind legal
+ok 77 - a stored checkpoint makes a non-backtrackable rewind legal
+  ---
+  duration_ms: 0.332669
+  type: 'test'
+  ...
+# Subtest: seek forward is always allowed, backward is policed the same way
+ok 78 - seek forward is always allowed, backward is policed the same way
+  ---
+  duration_ms: 0.217612
+  type: 'test'
+  ...
+# Subtest: speed is validated and recorded
+ok 79 - speed is validated and recorded
+  ---
+  duration_ms: 2.115652
+  type: 'test'
+  ...
+# Subtest: the audit trail is ordered, complete and free of wall-clock dependence in content
+ok 80 - the audit trail is ordered, complete and free of wall-clock dependence in content
+  ---
+  duration_ms: 1.264431
+  type: 'test'
+  ...
+# Subtest: the same script produces the same fingerprint every run
+ok 81 - the same script produces the same fingerprint every run
+  ---
+  duration_ms: 1.31216
+  type: 'test'
+  ...
+# Subtest: replay reproduces indicator values computed on the full series at each step
+ok 82 - replay reproduces indicator values computed on the full series at each step
+  ---
+  duration_ms: 3.276142
+  type: 'test'
+  ...
+# Subtest: invalid construction and empty series are refused at construction time
+ok 83 - invalid construction and empty series are refused at construction time
+  ---
+  duration_ms: 0.23416
+  type: 'test'
+  ...
+# Subtest: the session holds a copy, so mutating the caller's array cannot rewrite history
+ok 84 - the session holds a copy, so mutating the caller's array cannot rewrite history
+  ---
+  duration_ms: 0.157781
+  type: 'test'
+  ...
+# Subtest: nine replay speeds from 0.25x to 10x, each with a proportional cadence
+ok 85 - nine replay speeds from 0.25x to 10x, each with a proportional cadence
+  ---
+  duration_ms: 0.507509
+  type: 'test'
+  ...
+# Subtest: parses every time family with the right kind and seconds
+ok 86 - parses every time family with the right kind and seconds
+  ---
+  duration_ms: 3.172159
+  type: 'test'
+  ...
+# Subtest: keeps tick, range and volume apart from time
+ok 87 - keeps tick, range and volume apart from time
+  ---
+  duration_ms: 0.477297
+  type: 'test'
+  ...
+# Subtest: treats a bare number as minutes, the terminal convention
+ok 88 - treats a bare number as minutes, the terminal convention
+  ---
+  duration_ms: 0.159246
+  type: 'test'
+  ...
+# Subtest: rejects malformed and zero-or-negative tokens with a typed error
+ok 89 - rejects malformed and zero-or-negative tokens with a typed error
+  ---
+  duration_ms: 0.537585
+  type: 'test'
+  ...
+# Subtest: bucketStart floors to the timeframe clock in UTC
+ok 90 - bucketStart floors to the timeframe clock in UTC
+  ---
+  duration_ms: 0.284203
+  type: 'test'
+  ...
+# Subtest: weekly buckets start on Monday
+ok 91 - weekly buckets start on Monday
+  ---
+  duration_ms: 0.11574
+  type: 'test'
+  ...
+# Subtest: bucketStart refuses non-time frames and non-finite input
+ok 92 - bucketStart refuses non-time frames and non-finite input
+  ---
+  duration_ms: 0.214571
+  type: 'test'
+  ...
+# Subtest: bucketBar rewrites only the time field
+ok 93 - bucketBar rewrites only the time field
+  ---
+  duration_ms: 0.131899
+  type: 'test'
+  ...
+# Subtest: isFiner orders timeframes and refuses cross-family comparisons
+ok 94 - isFiner orders timeframes and refuses cross-family comparisons
+  ---
+  duration_ms: 0.512256
+  type: 'test'
+  ...
+# Subtest: the shipped catalog is self-consistent
+ok 95 - the shipped catalog is self-consistent
+  ---
+  duration_ms: 0.777201
+  type: 'test'
+  ...
+# Subtest: validateCatalog reports a mis-grouped entry instead of throwing
+ok 96 - validateCatalog reports a mis-grouped entry instead of throwing
+  ---
+  duration_ms: 0.270417
+  type: 'test'
+  ...
+# Subtest: the nine layouts map to 1, 2, 3, 4, 6, 8, 12 and 16 charts (directive D3)
+ok 97 - the nine layouts map to 1, 2, 3, 4, 6, 8, 12 and 16 charts (directive D3)
+  ---
+  duration_ms: 3.799645
+  type: 'test'
+  ...
+# Subtest: a layout with the wrong chart count is rejected
+ok 98 - a layout with the wrong chart count is rejected
+  ---
+  duration_ms: 0.161544
+  type: 'test'
+  ...
+# Subtest: sync policy syncs the crosshair and time range but not symbol or timeframe by default
+ok 99 - sync policy syncs the crosshair and time range but not symbol or timeframe by default
+  ---
+  duration_ms: 0.274279
+  type: 'test'
+  ...
+# Subtest: opt-in sync channels take effect
+ok 100 - opt-in sync channels take effect
+  ---
+  duration_ms: 0.143255
+  type: 'test'
+  ...
+# Subtest: setLayout preserves existing charts and pads deterministically
+ok 101 - setLayout preserves existing charts and pads deterministically
+  ---
+  duration_ms: 0.323237
+  type: 'test'
+  ...
+# Subtest: shrinking then growing a layout does not duplicate ids
+ok 102 - shrinking then growing a layout does not duplicate ids
+  ---
+  duration_ms: 0.170678
+  type: 'test'
+  ...
+# Subtest: updateChart refuses an unknown id and keeps the id stable
+ok 103 - updateChart refuses an unknown id and keeps the id stable
+  ---
+  duration_ms: 0.134572
+  type: 'test'
+  ...
+# Subtest: assertWorkspace rejects a bad timeframe before it reaches the renderer
+ok 104 - assertWorkspace rejects a bad timeframe before it reaches the renderer
+  ---
+  duration_ms: 1.67475
+  type: 'test'
+  ...
+# Subtest: assertWorkspace rejects schema drift and chart/layout mismatch
+ok 105 - assertWorkspace rejects schema drift and chart/layout mismatch
+  ---
+  duration_ms: 0.989965
+  type: 'test'
+  ...
+# Subtest: serialise/parse round-trips the whole workspace, drawings included
+ok 106 - serialise/parse round-trips the whole workspace, drawings included
+  ---
+  duration_ms: 1.658616
+  type: 'test'
+  ...
+# Subtest: parseWorkspace migrates a v1 document explicitly
+ok 107 - parseWorkspace migrates a v1 document explicitly
+  ---
+  duration_ms: 0.37404
+  type: 'test'
+  ...
+# Subtest: parseWorkspace refuses malformed JSON with a typed error
+ok 108 - parseWorkspace refuses malformed JSON with a typed error
+  ---
+  duration_ms: 0.20864
+  type: 'test'
+  ...
+# Subtest: WorkspaceStore persists, reloads and clears through injected storage
+ok 109 - WorkspaceStore persists, reloads and clears through injected storage
+  ---
+  duration_ms: 0.473067
+  type: 'test'
+  ...
+# Subtest: a corrupt stored workspace surfaces as a typed error, not a crash
+ok 110 - a corrupt stored workspace surfaces as a typed error, not a crash
+  ---
+  duration_ms: 0.12657
+  type: 'test'
+  ...
+# Subtest: a v2 document migrates to v3: per-symbol drawing library, link groups, prefs
+ok 111 - a v2 document migrates to v3: per-symbol drawing library, link groups, prefs
+  ---
+  duration_ms: 0.605439
+  type: 'test'
+  ...
+# Subtest: v3 validation rejects a bad link group or a malformed drawing library
+ok 112 - v3 validation rejects a bad link group or a malformed drawing library
+  ---
+  duration_ms: 0.523302
+  type: 'test'
+  ...
+1..112
+# tests 112
+# suites 0
+# pass 112
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 1449.706195
