@@ -1,0 +1,10 @@
+tv-pricing https://www.tradingview.com/pricing/ http=200 bytes=1110381 sha256_16=28e7f026db05d845
+tv-features https://www.tradingview.com/features/ http=200 bytes=472975 sha256_16=375bf1f88f781086
+tv-desktop https://www.tradingview.com/desktop/ http=200 bytes=197102 sha256_16=b909583f9bf88caf
+tv-mobile https://www.tradingview.com/mobile/ http=200 bytes=192152 sha256_16=c51d04fcf8c0e760
+tv-replay https://www.tradingview.com/support/solutions/43000712747-bar-replay-how-and-why-to-test-a-strategy-in-the-past/ http=200 bytes=605790 sha256_16=4f7d70da60d24f76
+tv-drawings https://www.tradingview.com/support/solutions/43000703396-drawing-tools-available-on-tradingview/ http=200 bytes=614196 sha256_16=8a102a1cf92a451d
+fz-features https://faraz.io/features http=200 bytes=674054 sha256_16=3062ded29e8bdfc4
+fz-plans https://faraz.io/plans http=200 bytes=320681 sha256_16=c5c7259b0fbd166e
+fz-home https://faraz.io http=200 bytes=372191 sha256_16=1a046bb8be5951d1
+fetched_utc=2026-12-16T21:00:15Z

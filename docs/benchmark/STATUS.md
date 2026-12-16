@@ -83,7 +83,7 @@ Status column reflects Phase 3 (advanced analysis, replay/MTF UX, lifecycle gove
 | D21 | AI chart analysis, Golden Set evaluation, bounded research memory | تحلیل نمودار با هوش مصنوعی، ارزیابی Golden Set، حافظه پژوهشی کرانمند | `IMPLEMENTED_PARTIALLY_TESTED` | `services/chart_api/ai_analysis.py` + `tests/product/test_ai_analysis.py` (10 tests): the advisory-only seam refuses with `AI2_DISABLED` while the gate is closed and with `AI2_NO_PROVIDER` even if the gate were opened, produces an audit record either way, and contains no network or execution surface. No provider is implemented, by decision. |
 | D22 | Windows application — packaging, installer, multi-window, monitor behaviour | برنامه ویندوز — بسته‌بندی، نصب‌کننده، چند-پنجره، رفتار مانیتور | `BLOCKED` | No Windows host, installer toolchain or signing key in this environment; the order forbids inventing platform builds. Recorded as `H-04` for the owner. Only the migrated `electron/` shell exists. |
 | D23 | Android application — real app, gestures, lifecycle, APK/AAB | برنامه اندروید — اپ واقعی، اشاره‌ها، چرخه عمر، APK/AAB | `BLOCKED` | No Android SDK, device or keystore in this environment. The source repository holds a Capacitor config and a README only. Recorded as `H-04`. |
-| D24 | Security, performance and competitive benchmark | امنیت، کارایی و بنچمارک رقابتی | `PARTIAL` | Governance gates enforced and tested; five benchmark families measured with p50/p95 over 120 samples (still `PROVISIONAL`); competitor claims are now dated and cited in `docs/benchmark/COMPETITIVE.md`, with two claims still `UNVERIFIED` there. No platform binaries, so the dimension cannot close. |
+| D24 | Security, performance and competitive benchmark | امنیت، کارایی و بنچمارک رقابتی | `PARTIAL` | Governance gates enforced and tested; five benchmark families measured with p50/p95 over 120 samples (still `PROVISIONAL`); competitor claims are dated and cited in `docs/benchmark/COMPETITIVE.md`; ~~two claims still `UNVERIFIED`~~ C-08 and C-09 were re-checked 2026-12-17 and the exact plan-row/existence claims were found on the live TradingView pricing page (COMPETITIVE §0); depth/quality of competitor backtesting and apps stays `UNVERIFIED`. No platform binaries, so the dimension cannot close. |
 
 
 ## 3a. Owner-dimension cross-reference (added 2026-12-12; browser column and annotations re-checked 2026-12-17 at `717abe6`)
@@ -116,7 +116,7 @@ Status column reflects Phase 3 (advanced analysis, replay/MTF UX, lifecycle gove
 | D21 | OD-15, OD-17 | Yes (refusal + evidence-grounded deterministic analysis) — `wave2-ai.spec.mjs` | LLM/AI-2 gated closed |
 | D22 | OD-19 | — | Electron shell tested on Linux; installer/target machine blocked (H-04) |
 | D23 | OD-18 | — | Capacitor project; APK/AAB blocked (no JDK/SDK, H-04) |
-| D24 | OD-20, OD-21 | n/a | Should be split; perf thresholds `PROVISIONAL` (H-03); C-08/C-09 `UNVERIFIED` |
+| D24 | OD-20, OD-21 | n/a | Should be split; perf thresholds `PROVISIONAL` (H-03); C-08/C-09 exact claims found 2026-12-17 (COMPETITIVE §0); competitor quality claims `UNVERIFIED` |
 | — | **OD-22 Persian and Iran-Market Support** | Yes — `apps/web/e2e/persian.spec.mjs` | **No repository row exists.** Jalali axis, TSE/IFB sessions, price band (دامنه نوسان) in the engine now exist; holiday dataset `PROVISIONAL`; real TSE data owner-gated; adjusted series not implemented |
 | — | OD-14, OD-16, OD-17 | — | No dedicated row (fragments under D18/D19/D20/D21). |
 
@@ -133,7 +133,7 @@ Each row was re-checked against evidence that now sits on the published SHA. A l
 | D16 | `IMPLEMENTED_PARTIALLY_TESTED` (kept) | Watchlist/screener UI tested; custom columns absent. |
 | D19 | `IMPLEMENTED_PARTIALLY_TESTED` (kept) | WFE is computed but unasserted; robustness analysis incomplete. |
 | D22, D23 | `BLOCKED` (kept) | Build hosts/signing (H-04). |
-| D24 | `PARTIAL` (kept) | Perf `PROVISIONAL`, two competitor claims `UNVERIFIED`, no platform binaries. |
+| D24 | `PARTIAL` (kept) | Perf `PROVISIONAL`, no platform binaries, D24 not split. C-08/C-09 moved out of `UNVERIFIED` for their exact claims (COMPETITIVE §0, access 2026-12-17) — this does not lift D24, which is capped by the other two. |
 | all `IMPLEMENTED_TESTED` rows | kept | Their feature tests run in CI on `717abe6` (runs `49900976172`, `49901006442`). D14 carries open DEF-W4-001 (keyboard step spec fails 3/3 locally); its unit and controller tests pass. |
 
 ## 4. Status distribution — unchanged from the Phase 3 checkpoint (`f4728c6`) to the published checkpoint `717abe6`
@@ -149,7 +149,7 @@ Each row was re-checked against evidence that now sits on the published SHA. A l
 | `NOT_IMPLEMENTED` | 1 | D10 |
 | `BLOCKED` | 2 | D22, D23 |
 | `NOT_APPLICABLE` | 0 | — |
-| `UNVERIFIED` | 0 rows | Competitor claims moved into `docs/benchmark/COMPETITIVE.md`; C-08 and C-09 stay `UNVERIFIED` there |
+| `UNVERIFIED` | 0 rows | Competitor claims moved into `docs/benchmark/COMPETITIVE.md`; C-08 and C-09 were `UNVERIFIED` until 2026-12-17; their exact claims were found then (COMPETITIVE §0); competitor-quality claims remain `UNVERIFIED` |
 | `PROVISIONAL` | 0 rows | The provisional thresholds are carried inside D24 |
 
 D21 moved from `PARTIAL` to `IMPLEMENTED_PARTIALLY_TESTED`; D16 and D13 stayed where Phase 2 left them because no Phase 3 work touched them.
