@@ -255,15 +255,35 @@ test('strategy designer: Persian NL → clarification → RSL preview → valida
   await expect(page.locator('#strategy-validation [data-ok="false"]')).toBeVisible();
   await expect(page.locator('#strategy-validation [data-ok="false"]')).toContainText('سطر');
 
-  // backtest hook is not connected → candidate stays a candidate
+  // The designer's backtest hook as the server reports it (Agent 4's quant hook once merged).
+  const hook = await page.evaluate(async (base) => (await (await fetch(`${base}/v1/ai/research/hook`)).json()).hook, api.base);
+  await page.fill('#strategy-actor', 'علیرضا');
+  await page.fill('#strategy-rationale', 'آزمایش');
+  if (hook.hook === 'not_connected') {
+    // not connected → candidate stays a candidate; approval refused without a backtest envelope (409)
+    await page.click('#strategy-backtest');
+    await expect(page.locator('#strategy-backtest-status')).toHaveAttribute('data-status', 'not_connected');
+    await page.click('#strategy-approve');
+    await expect(page.locator('#strategy-action-result .w2-refusal')).toHaveAttribute('data-code', 'BACKTEST_EVIDENCE_REQUIRED');
+    await expect(page.locator('#strategy-states [data-state="approved_for_lifecycle_entry"]')).not.toHaveAttribute('aria-current', 'step');
+    expectOnlyAllowed(errors, { 409: 1 });
+    return;
+  }
+  // connected → the deterministic backtest envelope is attached; approval still needs human review first
   await page.click('#strategy-backtest');
-  await expect(page.locator('#strategy-backtest-status')).toHaveAttribute('data-status', 'not_connected');
-  // human approval refused without a backtest envelope (409 BACKTEST_EVIDENCE_REQUIRED)
+  await expect(page.locator('#strategy-backtest-status')).toHaveAttribute('data-status', 'completed', { timeout: 30_000 });
+  await expect(page.locator('#strategy-states [data-state="backtest_attached"]')).toHaveAttribute('aria-current', 'step');
   await page.fill('#strategy-actor', 'علیرضا');
   await page.fill('#strategy-rationale', 'آزمایش');
   await page.click('#strategy-approve');
-  await expect(page.locator('#strategy-action-result .w2-refusal')).toHaveAttribute('data-code', 'BACKTEST_EVIDENCE_REQUIRED');
+  await expect(page.locator('#strategy-action-result .w2-refusal')).toHaveAttribute('data-code', 'ILLEGAL_TRANSITION');
   await expect(page.locator('#strategy-states [data-state="approved_for_lifecycle_entry"]')).not.toHaveAttribute('aria-current', 'step');
+  await page.click('#strategy-review');
+  await expect(page.locator('#strategy-states [data-state="awaiting_human_review"]')).toHaveAttribute('aria-current', 'step');
+  await page.fill('#strategy-actor', 'علیرضا');
+  await page.fill('#strategy-rationale', 'آزمایش');
+  await page.click('#strategy-approve');
+  await expect(page.locator('#strategy-states [data-state="approved_for_lifecycle_entry"]')).toHaveAttribute('aria-current', 'step');
   expectOnlyAllowed(errors, { 409: 1 });
 });
 
@@ -369,6 +389,19 @@ test('screener filters API instruments by indicator conditions and says how valu
   await page.click('#w2-tab-screener');
   await page.click('#screener-run');
   await expect(page.locator('#screener-status')).toHaveText(/منطبق/, { timeout: 30_000 });
+  const serverScreener = await page.evaluate(async (base) => Boolean((await (await fetch(`${base}/openapi.json`)).json()).paths['/v1/screener']), api.base);
+  if (serverScreener) {
+    // Agent 4's /v1/screener is published → the panel screens on the server and says so.
+    await expect(page.locator('#screener-path')).toHaveAttribute('data-path', 'server');
+    const st = await page.evaluate(() => { const s = window.radarWave2.controllers.screener.state; return { rows: s.results, server: s.server }; });
+    expect(st.server.expression).toBe('rsi(14) < 50');
+    expect(st.server.trust).toBe('SYNTHETIC_OR_PAPER');
+    expect(st.rows.length).toBe(st.server.rows.length);
+    for (const r of st.rows) expect(r.evidence.rsi_14).toBeLessThan(50);
+    await expect(page.locator('#screener-rows tr')).toHaveCount(st.rows.length);
+    expectOnlyAllowed(errors);
+    return;
+  }
   await expect(page.locator('#screener-path')).toHaveAttribute('data-api', 'false');
   await expect(page.locator('#screener-path')).toContainText('/v1/indicators');
   const res = await page.evaluate(() => window.radarWave2.controllers.screener.state.results);
