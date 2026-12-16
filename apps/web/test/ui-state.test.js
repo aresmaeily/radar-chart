@@ -80,15 +80,32 @@ test('an error keeps the previous chart data but reports the failure', () => {
   assert.match(statusMessage({ ...state, locale: 'en' }), /Error: network down/);
 });
 
-test('growing the layout pads with charts carrying the current symbol', () => {
-  let state = initialState();
+test('growing the layout pads with unlinked charts on different watchlist symbols', () => {
+  // Spec change (wave 2, QA defect "every chart shows the same series"): new
+  // charts no longer copy the active symbol through a default link group.
+  const symbols = [{ id: 'TEST' }, { id: 'فولاد' }, { id: 'خودرو' }, { id: 'شپنا' }];
+  let state = initialState({ symbols });
   state = reducer(state, { type: 'chart/set-symbol', symbol: 'فولاد' });
   state = reducer(state, { type: 'layout/set', layout: '4' });
   assert.equal(state.charts.length, 4);
-  assert.deepEqual(state.charts.map((c) => c.symbol), ['فولاد', 'فولاد', 'فولاد', 'فولاد']);
+  assert.equal(state.charts[0].symbol, 'فولاد');
+  assert.equal(new Set(state.charts.map((c) => c.symbol)).size, 4, 'four different symbols');
+  assert.ok(state.charts.every((c) => c.linkSymbol === null && c.linkTimeframe === null));
   state = reducer(state, { type: 'layout/set', layout: '2v' });
   assert.equal(state.charts.length, 2);
   assert.equal(new Set(state.charts.map((c) => c.id)).size, 2);
+  // more charts than symbols: ids stay unique, symbols repeat
+  state = reducer(state, { type: 'layout/set', layout: '8' });
+  assert.equal(new Set(state.charts.map((c) => c.id)).size, 8);
+});
+
+test('a symbol change follows the link group; unlinked charts keep their symbol', () => {
+  let state = initialState({ layout: '4', symbols: [{ id: 'TEST' }, { id: 'فولاد' }] });
+  state = reducer(state, { type: 'chart/set-symbol', chartId: 'chart-1', symbol: 'فولاد' });
+  assert.deepEqual(state.charts.map((c) => c.symbol), ['فولاد', 'TEST', 'TEST', 'TEST']);
+  for (const id of ['chart-1', 'chart-2', 'chart-3']) state = reducer(state, { type: 'chart/set-link', chartId: id, channel: 'symbol', group: 'A' });
+  state = reducer(state, { type: 'chart/set-symbol', chartId: 'chart-2', symbol: 'خودرو' });
+  assert.deepEqual(state.charts.map((c) => c.symbol), ['خودرو', 'خودرو', 'خودرو', 'TEST']);
 });
 
 test('an invalid timeframe is rejected by the reducer before rendering', () => {
@@ -96,11 +113,16 @@ test('an invalid timeframe is rejected by the reducer before rendering', () => {
   assert.throws(() => reducer(state, { type: 'chart/set-timeframe', timeframe: '7q' }), /invalid timeframe/);
 });
 
-test('changing a timeframe applies to every chart, as the chart product promises', () => {
+test('changing a timeframe applies to every chart in the timeframe link group', () => {
   let state = initialState({ layout: '4' });
+  for (const c of state.charts) state = reducer(state, { type: 'chart/set-link', chartId: c.id, channel: 'timeframe', group: 'A' });
   state = reducer(state, { type: 'chart/set-timeframe', timeframe: '1h' });
   assert.deepEqual(state.charts.map((c) => c.timeframe), ['1h', '1h', '1h', '1h']);
   assert.equal(state.timeframe, '1h');
+  // an unlinked chart changes alone
+  state = reducer(state, { type: 'chart/set-link', chartId: 'chart-4', channel: 'timeframe', group: null });
+  state = reducer(state, { type: 'chart/set-timeframe', chartId: 'chart-4', timeframe: '1W' });
+  assert.deepEqual(state.charts.map((c) => c.timeframe), ['1h', '1h', '1h', '1W']);
 });
 
 test('indicators are added once, with catalog defaults, and can be removed', () => {
@@ -188,7 +210,9 @@ test('the timeframe picker exposes groups that all parse', () => {
 });
 
 test('the workspace summary reflects the state without hiding anything', () => {
-  const state = reducer(ready('4'), { type: 'chart/set-timeframe', timeframe: '4h' });
+  let state = ready('4');
+  for (const c of state.charts) state = reducer(state, { type: 'chart/set-link', chartId: c.id, channel: 'timeframe', group: 'B' });
+  state = reducer(state, { type: 'chart/set-timeframe', timeframe: '4h' });
   const summary = describeWorkspace(state);
   assert.equal(summary.layout, '4');
   assert.equal(summary.charts, 4);

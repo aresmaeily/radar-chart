@@ -18,6 +18,10 @@ export const LAYOUTS = Object.freeze({
   '4': 4,
   '6': 6,
   '8': 8,
+  // 12 and 16 match the top tiers of Faraz Pro (16) and TradingView (16 per
+  // tab); kept because the 16-chart E2E measures acceptable load/paint times.
+  '12': 12,
+  '16': 16,
 });
 
 /**

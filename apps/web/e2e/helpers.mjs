@@ -98,10 +98,17 @@ export async function countColor(page, chartId, rgb, { tol = 30, rect = null, ov
       if (!c || !c.width) continue;
       const cr = c.getBoundingClientRect();
       const ratio = c.width / cr.width;
-      const x0 = rect ? Math.max(0, Math.round((sr.left + rect.x - cr.left) * ratio)) : 0;
-      const y0 = rect ? Math.max(0, Math.round((sr.top + rect.y - cr.top) * ratio)) : 0;
-      const w = rect ? Math.min(c.width - x0, Math.round(rect.w * ratio)) : c.width;
-      const h = rect ? Math.min(c.height - y0, Math.round(rect.h * ratio)) : c.height;
+      // Intersect the slot-local rect with this canvas (a canvas that starts
+      // inside the rect, e.g. the price axis, must not be read from its own
+      // origin as if the rect began there).
+      const rx0 = rect ? Math.round((sr.left + rect.x - cr.left) * ratio) : 0;
+      const ry0 = rect ? Math.round((sr.top + rect.y - cr.top) * ratio) : 0;
+      const rx1 = rect ? rx0 + Math.round(rect.w * ratio) : c.width;
+      const ry1 = rect ? ry0 + Math.round(rect.h * ratio) : c.height;
+      const x0 = Math.max(0, rx0);
+      const y0 = Math.max(0, ry0);
+      const w = Math.min(c.width, rx1) - x0;
+      const h = Math.min(c.height, ry1) - y0;
       if (w <= 0 || h <= 0) continue;
       const d = c.getContext('2d').getImageData(x0, y0, w, h).data;
       for (let i = 0; i < d.length; i += 4) {

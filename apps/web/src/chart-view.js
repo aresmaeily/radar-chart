@@ -112,23 +112,28 @@ function pnfToBars(bars) {
 }
 
 /**
- * The library requires strictly ascending times. A derived construction can
- * emit several bricks from one source bar; those are spread one second apart
- * for display only (the construction itself is untouched) and the number of
- * shifted points is reported so the UI can say so.
+ * The library requires strictly ascending times at one-second resolution (it
+ * takes UTCTimestamp seconds). A derived construction can emit several bricks
+ * from one source bar, sometimes nudged by a millisecond; those are spread one
+ * second apart for display only (the construction itself is untouched, the
+ * source time is kept as `sourceTime`) and the number of shifted points is
+ * reported so the UI can say so. Without this, two bricks landing in the same
+ * second crash the library with "Value is null".
  */
 export function ascendingForDisplay(bars) {
   const out = [];
   let shifted = 0;
-  let last = -Infinity;
+  let lastSec = -Infinity;
   for (const bar of bars) {
+    let sec = Math.floor(bar.time / 1000);
     let time = bar.time;
-    if (time <= last) {
-      time = last + 1000;
+    if (sec <= lastSec) {
+      sec = lastSec + 1;
+      time = sec * 1000;
       shifted += 1;
     }
-    out.push(time === bar.time ? bar : { ...bar, time, sourceTime: bar.time });
-    last = time;
+    out.push(time === bar.time ? bar : { ...bar, time, sourceTime: bar.sourceTime ?? bar.time });
+    lastSec = sec;
   }
   return { bars: out, shifted };
 }
@@ -286,7 +291,8 @@ export class ChartView {
     this.model = model;
     this.theme = theme;
     this.formatters = formatters;
-    this.chart = createChart(container, chartOptions(theme, formatters));
+    this.priceBandBottom = 1; // fraction of pane height where the price series' area ends
+    this.chart = createChart(container, chartOptions(theme, this.#bandFormatters(formatters)));
     this.series = [];
     this.drawings = [];
     this.priceLines = [];
@@ -303,7 +309,44 @@ export class ChartView {
   setAppearance({ theme = this.theme, formatters = this.formatters } = {}) {
     this.theme = theme;
     this.formatters = formatters;
-    this.chart.applyOptions?.(chartOptions(theme, formatters));
+    this.chart.applyOptions?.(chartOptions(theme, this.#bandFormatters(formatters)));
+  }
+
+  /** The price formatter every series uses unless it has its own. */
+  #basePriceFormatter() {
+    return this.formatters?.priceFormatter ?? ((p) => {
+      const abs = Math.abs(p);
+      return abs >= 1000 ? p.toFixed(0) : abs >= 1 ? p.toFixed(2) : p.toFixed(4);
+    });
+  }
+
+  /**
+   * One chart instance holds the price, volume and oscillator bands (LWC v4
+   * has no panes), so the right price axis would print price ticks beside the
+   * volume bars and the RSI/MACD bands too. Series on the right scale format
+   * with `#bandedPrice`, which blanks any price whose coordinate falls below
+   * the price band; oscillator series format plainly, so their last-value
+   * labels still read. (localization.priceFormatter would override every
+   * series' own format, so it is not set.)
+   */
+  #bandFormatters(formatters = {}) {
+    const { priceFormatter, ...rest } = formatters ?? {};
+    return rest;
+  }
+
+  #bandedPrice(price) {
+    const base = this.#basePriceFormatter();
+    const series = this.priceSeries;
+    const pane = this.priceBandBottom < 1 ? this.chart?.paneSize?.() : null;
+    if (series && pane && typeof series.priceToCoordinate === 'function') {
+      const y = series.priceToCoordinate(price);
+      if (Number.isFinite(y) && y > pane.height * this.priceBandBottom + 2) return '';
+    }
+    return base(price);
+  }
+
+  #priceFormat(banded) {
+    return { type: 'custom', minMove: 0.01, formatter: banded ? (p) => this.#bandedPrice(p) : (p) => this.#basePriceFormatter()(p) };
   }
 
   /** Replace the data and indicator overlays for the current model. */
@@ -334,7 +377,10 @@ export class ChartView {
     const priceBand = this.paneLayout[0];
 
     this.priceSeries = this.#createPriceSeries(renderStyle, bars);
-    this.chart.priceScale('right').applyOptions({ scaleMargins: margins(priceBand, 0.06, showVolume ? 0.08 : 0.04) });
+    const priceMargins = margins(priceBand, 0.06, showVolume ? 0.08 : 0.04);
+    this.chart.priceScale('right').applyOptions({ scaleMargins: priceMargins });
+    // below this the right axis belongs to the volume / oscillator bands
+    this.priceBandBottom = 1 - priceMargins.bottom;
     if (showVolume) this.#createVolumeSeries(bars);
 
     overlays.forEach((overlay, i) => this.#addLine(overlay, 'right', COLORS.palette[(i + 1) % COLORS.palette.length], bars));
@@ -367,6 +413,10 @@ export class ChartView {
 
   #add(kind, options, data, meta) {
     const method = this.#factory(kind);
+    if (meta.role !== 'volume') {
+      const target = kind === 'Custom' ? (options.options ??= {}) : options;
+      target.priceFormat ??= this.#priceFormat(meta.scaleId === 'right');
+    }
     const series = kind === 'Custom' ? this.chart[method](options.view, options.options) : this.chart[method](options);
     series.setData(data);
     this.series.push({ series, kind, ...meta });
@@ -451,8 +501,12 @@ export class ChartView {
    */
   showRecent(count) {
     const ts = this.chart.timeScale();
-    if (count > DEFAULT_VISIBLE_BARS && typeof ts.setVisibleLogicalRange === 'function') {
-      ts.setVisibleLogicalRange({ from: count - DEFAULT_VISIBLE_BARS, to: count + 4 });
+    // Readable candles at any width: about 6.5 px per bar, never more than
+    // DEFAULT_VISIBLE_BARS (a 390 px phone shows ~50 bars, a desktop 160).
+    const width = typeof ts.width === 'function' ? ts.width() : 0;
+    const visible = width > 0 ? Math.max(30, Math.min(DEFAULT_VISIBLE_BARS, Math.floor(width / 6.5))) : DEFAULT_VISIBLE_BARS;
+    if (count > visible && typeof ts.setVisibleLogicalRange === 'function') {
+      ts.setVisibleLogicalRange({ from: count - visible, to: count + 4 });
     } else {
       ts.fitContent?.();
     }
@@ -506,12 +560,45 @@ export class ChartView {
   timeToX(time) {
     const logical = this.timeToLogical(time);
     if (logical === null) return null;
-    return this.chart.timeScale().logicalToCoordinate(logical);
+    return this.logicalToX(logical);
+  }
+
+  /**
+   * Logical index → x. The v4 library maps integer logicals reliably but can
+   * return 0 for some fractional ones (seen on weekly data), so fractional
+   * positions are interpolated between the two neighbouring integer indices.
+   */
+  logicalToX(logical) {
+    const ts = this.chart.timeScale();
+    const lo = Math.floor(logical);
+    const frac = logical - lo;
+    const x0 = ts.logicalToCoordinate(lo);
+    if (x0 === null || x0 === undefined) return null;
+    if (frac === 0) return x0;
+    const x1 = ts.logicalToCoordinate(lo + 1);
+    if (x1 === null || x1 === undefined) return x0;
+    return x0 + (x1 - x0) * frac;
   }
 
   xToTime(x) {
-    const logical = this.chart.timeScale().coordinateToLogical(x);
+    const logical = this.xToLogical(x);
     return logical === null ? null : this.logicalToTime(logical);
+  }
+
+  /**
+   * x → fractional logical index. The v4 library's coordinateToLogical rounds
+   * to the nearest bar, which would quantise every drawing anchor to bar
+   * centres (up to half a bar of error); refine it with the bar spacing.
+   */
+  xToLogical(x) {
+    const ts = this.chart.timeScale();
+    const base = ts.coordinateToLogical(x);
+    if (base === null || base === undefined) return null;
+    const lo = Math.round(base);
+    const x0 = ts.logicalToCoordinate(lo);
+    const x1 = ts.logicalToCoordinate(lo + 1);
+    if (x0 === null || x1 === null || x0 === undefined || x1 === undefined || x1 === x0) return base;
+    return lo + (x - x0) / (x1 - x0);
   }
 
   priceToY(price) {

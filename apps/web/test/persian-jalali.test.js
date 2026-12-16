@@ -68,3 +68,54 @@ test('the synthetic feed spaces bars by timeframe, differs per symbol and refuse
   assert.throws(() => feed.getSeries({ symbol: 'فولاد', timeframe: '100T' }), (e) => e.code === 'TICK_DATA_REQUIRED');
   assert.throws(() => feed.getSeries({ symbol: 'فولاد', timeframe: '10R' }), (e) => e.code === 'TICK_DATA_REQUIRED');
 });
+
+test('the synthetic feed seeds per symbol AND timeframe, aligns buckets and never dates a bar in the future', () => {
+  const now = Date.UTC(2026, 11, 15, 10, 17, 3);
+  const feed = new SyntheticFeedAdapter({ end: Date.UTC(2030, 0, 1), now: () => now });
+  for (const timeframe of ['1m', '5m', '15m', '1h', '4h', '1D', '1W', '1M']) {
+    const { bars } = feed.getSeries({ symbol: 'فولاد', timeframe, limit: 300 });
+    assert.equal(bars.length, 300, timeframe);
+    const step = bars[1].time - bars[0].time;
+    for (let i = 1; i < bars.length; i += 1) assert.equal(bars[i].time - bars[i - 1].time, step, `${timeframe} spacing`);
+    // the last bar has opened AND closed by now: nothing in the future
+    assert.ok(bars.at(-1).time + step <= now, `${timeframe} last bar closed by now`);
+    assert.ok(now - (bars.at(-1).time + step) < step, `${timeframe} last bar is the most recent closed bucket`);
+  }
+  const w = feed.getSeries({ symbol: 'فولاد', timeframe: '1W', limit: 10 }).bars;
+  for (const bar of w) assert.equal(new Date(bar.time).getUTCDay(), 6, 'weekly bars open on Saturday');
+  const d = feed.getSeries({ symbol: 'فولاد', timeframe: '1D', limit: 200 }).bars;
+  const d2 = feed.getSeries({ symbol: 'فولاد', timeframe: '1D', limit: 200 }).bars;
+  assert.deepEqual(d, d2, 'deterministic');
+  const closes = (s, tf) => feed.getSeries({ symbol: s, timeframe: tf, limit: 200 }).bars.map((b) => b.close);
+  // different timeframes of one symbol are different walks…
+  assert.notDeepEqual(closes('فولاد', '1D').slice(-50).map((x) => x / closes('فولاد', '1D')[0]), closes('فولاد', '4h').slice(-50).map((x) => x / closes('فولاد', '4h')[0]));
+  // …and every sample symbol differs from every other
+  const lasts = SAMPLE_SYMBOLS.map((s) => closes(s.id, '1D').join(','));
+  assert.equal(new Set(lasts).size, SAMPLE_SYMBOLS.length);
+});
+
+test('the app uses chart-core\'s canonical calendar and Persian functions, not private copies', async () => {
+  const core = await import('../../../packages/chart-core/src/calendar/jalali.js');
+  const corePersian = await import('../../../packages/chart-core/src/market/persian.js');
+  const app = await import('../src/jalali.js');
+  const appPersian = await import('../src/persian.js');
+  // identical function objects: there is one implementation
+  assert.equal(app.toJalali, core.toJalali);
+  assert.equal(app.toGregorian, core.toGregorian);
+  assert.equal(app.jalaliMonthLength, core.jalaliMonthLength);
+  assert.equal(app.isLeapJalaliYear, core.isJalaliLeapYear);
+  assert.equal(app.zonedParts, core.zonedParts);
+  assert.equal(appPersian.comparePersian, corePersian.comparePersian);
+  for (const s of ['ملي', 'كگل', 'می‌رود', '۱۲٣', 'ايران خودرو', 'فولادِ', 'ذوب‌آهن']) assert.equal(appPersian.normalizePersian(s), corePersian.normalizePersian(s), s);
+  // formatDate's Jalali output is chart-core's formatJalali
+  const ms = Date.UTC(2026, 11, 12, 21, 0);
+  assert.equal(app.formatDate(ms, { withTime: true }), core.formatJalali(ms, { pattern: 'YYYY/MM/DD HH:mm', digits: 'fa' }));
+});
+
+test('symbol search goes through InstrumentMaster: Latin tickers, English names and Arabic letters find the symbol', () => {
+  assert.equal(searchSymbols(SAMPLE_SYMBOLS, 'FOLD')[0].id, 'فولاد');
+  assert.equal(searchSymbols(SAMPLE_SYMBOLS, 'mobarakeh')[0].id, 'فولاد');
+  assert.equal(searchSymbols(SAMPLE_SYMBOLS, 'ملي')[0].id, 'فملی');
+  assert.equal(searchSymbols(SAMPLE_SYMBOLS, 'كگل')[0].id, 'کگل');
+  assert.equal(searchSymbols(SAMPLE_SYMBOLS, '').length, SAMPLE_SYMBOLS.length);
+});

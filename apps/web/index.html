@@ -62,6 +62,8 @@
           <button id="layout-4" type="button" role="menuitemradio" aria-pressed="false" title="۴ نمودار"><i class="lay l4"></i>4</button>
           <button id="layout-6" type="button" role="menuitemradio" aria-pressed="false" title="۶ نمودار"><i class="lay l6"></i>6</button>
           <button id="layout-8" type="button" role="menuitemradio" aria-pressed="false" title="۸ نمودار"><i class="lay l8"></i>8</button>
+          <button id="layout-12" type="button" role="menuitemradio" aria-pressed="false" title="۱۲ نمودار"><i class="lay l12"></i>12</button>
+          <button id="layout-16" type="button" role="menuitemradio" aria-pressed="false" title="۱۶ نمودار"><i class="lay l16"></i>16</button>
         </div>
         <fieldset class="menu-section">
           <legend>همگام‌سازی</legend>
@@ -92,6 +94,7 @@
     <button id="redo-button" type="button" class="tb-btn icon-only" aria-label="ازنو (Ctrl+Y)" title="ازنو (Ctrl+Y)" disabled>↷</button>
     <button id="screenshot-button" type="button" class="tb-btn icon-only" aria-label="تصویر نمودار" title="تصویر نمودار (PNG)">⎙</button>
 
+    <button id="panel-toggle" type="button" class="tb-btn icon-only" aria-expanded="false" aria-controls="right-panel" aria-label="پنل کناری (دیده‌بان، اشیا، داده)" title="پنل کناری">☰</button>
     <div class="tb-end">
       <label class="tb-btn file-button" id="import-label" for="import-input">CSV</label>
       <input id="import-input" type="file" accept=".csv,text/csv" hidden />
@@ -104,7 +107,7 @@
   <div class="workspace-body">
     <nav id="drawing-toolbar" class="drawing-toolbar" role="toolbar" aria-orientation="vertical" aria-label="ابزارهای ترسیم"></nav>
 
-    <main id="chart-grid" class="chart-grid layout-1" aria-label="نمودارها">
+    <main id="chart-grid" class="chart-grid layout-1" aria-label="نمودارها" tabindex="-1">
       <div id="state-overlay" class="state-overlay empty" aria-hidden="false">
         <div class="state-box">
           <p id="state-message">برای شروع نماد را انتخاب کنید</p>
@@ -193,6 +196,7 @@
     <span id="status-symbol" class="sb-item"></span>
     <div id="status-line" class="status-line sb-item" aria-live="polite">برای شروع نماد را انتخاب کنید</div>
     <span id="status-crosshair" class="sb-item mono" aria-live="off"></span>
+    <span id="status-session" class="sb-item session-chip" role="status" aria-live="off"></span>
     <span class="sb-spacer"></span>
     <button id="calendar-toggle" type="button" class="sb-btn" title="تقویم">جلالی</button>
     <button id="digits-toggle" type="button" class="sb-btn" title="ارقام فارسی/لاتین">۱۲۳</button>
