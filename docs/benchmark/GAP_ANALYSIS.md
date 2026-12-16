@@ -8,6 +8,8 @@
 | Inputs | `OWNER_MATRIX_MAPPING.md` (owner rows and repo evidence), `REPOSITORY_FORENSICS.md` (DEF-xxx), `UPSTREAM_TRACEABILITY.md` (U-xx), `COMPETITIVE.md` (competitor evidence, accessed 2026-12-12) |
 | Task IDs | `docs/execution/MASTER_TASK_REGISTER.md` (T-xxx), dependencies in `docs/execution/DEPENDENCY_GRAPH.md` |
 
+> **Stale-count notice (2026-12-17, Agent 2).** The RADAR figures in this file describe tree `2ca488f` and are kept as that baseline. They are **not** current. Code truth at the published checkpoint `717abe6` (`docs/benchmark/FEATURE_INVENTORY.md`): replay speeds 4 → **9**; layouts 4 (1/2v/2h/4) → **9** (1, 2v, 2h, 3, 4, 6, 8, 12, 16); drawing types 7 → **17**; UI chart types 7 render styles → **13** (8 styles + 5 derived); indicators 10 → **65 specs** (64 implemented + 1 owner-gated) in chart-core and `/v1/indicators`, of which the web indicator dialog offers **10**; DEF-A6-001 (no browser rendering) is fixed. Statuses: canonical labels are in `STATUS.md` §1; "Part J" words used here map per `STATUS.md` §1a.
+
 Reading rule: "Today" states what exists on `2ca488f` in Part J vocabulary. "Gap" lists owner-matrix rows (verbatim row names where the owner text is available, i.e. OD-01…OD-15) or directive Part D requirements (OD-16…OD-24, because the owner rows for those are missing from the record — OD-Q2). Every task has an acceptance test in the register; the key test is repeated here. No dimension is declared complete in this document.
 
 Cross-cutting blocker for every UI-facing dimension: **DEF-A6-001** (the web app does not render in a real browser). Until T-010 passes its E2E test, no OD-01/03/04/05/07/10 item can be "Browser-device verified".
