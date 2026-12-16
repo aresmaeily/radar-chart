@@ -1,5 +1,7 @@
 # RADAR CHART — Feature Checklist vs TradingView and Faraz Chart (acceptance edition)
 
+> **Reconciliation 2026-12-17 (Agent 2).** `1c4d0b5` is now published as an ancestor of `exec/master-directive-2026-12-11` @ `717abe684185a107eae2ef4289b0a4f203d47e80` (draft PR #3 <https://github.com/aresmaeily/radar-chart/pull/3>; CI push `49900976172`, pull_request `49901006442`, 5/5 success). Statements below that "nothing is CI verified / not pushed" are superseded for the suites CI runs (pytest, chart-core and web unit tests, governance, root `e2e/`); `apps/web/e2e` browser specs are not a CI job and stay local evidence on a published SHA. Status words here are evidence qualifiers; canonical statuses = `docs/benchmark/STATUS.md` §1, mapping §1a. Feature counts: `docs/benchmark/FEATURE_INVENTORY.md` (note: 64 implemented indicators exist in chart-core/`/v1/indicators`; the web indicator dialog offers 10).
+
 | Field | Value |
 | --- | --- |
 | Date | 2026-12-16 (Asia/Tehran) |
@@ -59,7 +61,7 @@
 | 04 | Lock / undo-redo / groups / magnet | ✔ (S-TV-3) | ? | Implemented, Tested, Browser-device verified | `drawings-edit.spec.mjs` | Comparable vs TV (documented) |
 | 04 | Drawing import/export (JSON) | ? | ? | Implemented, Tested, Browser-device verified — DEF-W3-008 (O(n²), no cap) open, fix in progress | `drawings-edit.spec.mjs` | RADAR differentiator (competitor Unverified) |
 | 04 | Drawing sync across layouts / devices | ✔ (S-TV-6) | ✔ autosave synced to account (S-FZ-3) | Per-symbol local library; no account sync | `drawings-edit.spec.mjs` | RADAR trails |
-| 05 | Built-in indicators | 400+ (S-TV-1) | 200+ (S-FZ-3) | 64 implemented + 1 Owner-gated placeholder | `docs/data/INDICATORS.md` | RADAR trails |
+| 05 | Built-in indicators | 400+ (S-TV-1) | 200+ (S-FZ-3) | 64 implemented + 1 Owner-gated placeholder in chart-core / `/v1/indicators`; web indicator dialog offers 10 (`FEATURE_INVENTORY.md` §6) | `docs/data/INDICATORS.md` | RADAR trails |
 | 05 | Community / proprietary indicators | 150K+ community (S-TV-1) | exclusive indicators (S-FZ-3) | Declarative custom packages (no marketplace); signing open (SEC-013) | `indicator-package.test.js` | RADAR trails |
 | 05 | Pattern recognition | ✔ candlestick + auto chart patterns (S-TV-2) | ? | Inside AI analysis (8 pattern families, 14 candle kinds) with evidence; predictive value Unverified | `tests/ai/test_deep_analysis.py` | Comparable vs TV (existence); see A2 |
 | 05 | Volume profile | ✔ (S-TV-1/3) | ? | VP spec in indicator catalog (reference-tested); chart overlay UI Unverified | `test_indicators_reference.py` | Unverified |
