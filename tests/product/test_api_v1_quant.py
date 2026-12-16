@@ -103,3 +103,32 @@ def test_quant_role_refusal_names_the_required_role(client):
     r = client.post("/v1/backtest", json={"source": SRC, "strategy": {"template": "buy_and_hold"}}, headers={"X-API-Key": "reviewer-only-key-012345"})
     assert r.status_code == 403
     assert r.json()["error"]["detail"] == {"ai_code": "ROLE_REQUIRED", "required_role": "author"}
+
+
+def test_d19_walkforward_wfe_robustness_assumptions_and_reproducible_digest(client):
+    body = {"source": SRC, "template": "ma_cross", "grid": {"fast": [5, 10], "slow": [30, 60]}, "n_splits": 3, "train_bars": 300, "test_bars": 100,
+            "config": {"costs": {"preset": "tse", "slippage_pct": 0.05}}, "seed": 11, "robustness": {"pcts": [-20, 20], "mc_iterations": 200}}
+    r = client.post("/v1/walkforward", json=body)
+    assert r.status_code == 200, r.text
+    wf = r.json()
+    for f in wf["folds"]:
+        assert "wfe" in f and "is_annualized_return" in f and "oos_annualized_return" in f and f["oos_eval_count"] == 1
+        assert f["wfe"] is None or f["is_annualized_return"] > 0
+    s = wf["summary"]
+    assert "wfe" in s and "wfe_pooled" in s and "annualised" in s["wfe_definition"]
+    assert wf["assumptions"]["fee_status"] == "PROVISIONAL" and wf["assumptions"]["slippage"]["slippage_pct"] == 0.05
+    assert all(c["ok"] for c in wf["separation_checks"]) and {k: v for k, v in wf["evaluation_counts"].items() if k.endswith(":oos")} == {f"fold{i}:oos": 1 for i in range(3)}
+    rob = wf["robustness"]
+    assert rob["seed"] == 11 and rob["perturbation_pcts"] == [-20.0, 20.0] and rob["grid"]
+    assert rob["monte_carlo_oos_trades"].get("refused") or rob["monte_carlo_oos_trades"]["iterations"] == 200
+    assert wf["seed"] == 11 and len(wf["timing"]["per_fold"]) == 3
+    again = client.post("/v1/walkforward", json=body).json()
+    assert again["result_digest"] == wf["result_digest"] and again["run_id"] == wf["run_id"]
+    strip = lambda x: {k: v for k, v in x.items() if k != "timing"}  # noqa: E731
+    assert strip(again) == strip(wf)
+    other_seed = client.post("/v1/walkforward", json={**body, "seed": 12}).json()
+    assert other_seed["folds"] == wf["folds"]  # the walk-forward has no randomness; only the seeded MC can differ
+    off = client.post("/v1/walkforward", json={**body, "robustness": None}).json()
+    assert "robustness" not in off and off["folds"] == wf["folds"]
+    bad = client.post("/v1/walkforward", json={**body, "robustness": {"pcts": [0]}})
+    assert bad.status_code == 422

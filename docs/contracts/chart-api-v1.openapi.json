@@ -2986,6 +2986,28 @@
         "title": "RiskIllustration",
         "type": "object"
       },
+      "RobustnessOpts": {
+        "properties": {
+          "mc_iterations": {
+            "default": 1000,
+            "maximum": 20000.0,
+            "minimum": 100.0,
+            "title": "Mc Iterations",
+            "type": "integer"
+          },
+          "pcts": {
+            "items": {
+              "type": "number"
+            },
+            "maxItems": 8,
+            "minItems": 1,
+            "title": "Pcts",
+            "type": "array"
+          }
+        },
+        "title": "RobustnessOpts",
+        "type": "object"
+      },
       "RslPayload": {
         "properties": {
           "source": {
@@ -3817,6 +3839,25 @@
             ],
             "title": "Objective",
             "type": "string"
+          },
+          "robustness": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RobustnessOpts"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "parameter-perturbation grid + OOS Monte Carlo; null to skip"
+          },
+          "seed": {
+            "default": 7,
+            "description": "seed for every random component (robustness Monte Carlo); same inputs + seed -> same result_digest",
+            "maximum": 2147483647.0,
+            "minimum": 0.0,
+            "title": "Seed",
+            "type": "integer"
           },
           "source": {
             "anyOf": [

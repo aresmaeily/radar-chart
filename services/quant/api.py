@@ -84,6 +84,22 @@ class WalkForwardRequest(BaseModel):
     objective: Literal["sharpe", "total_return", "profit_factor"] = "sharpe"
     warmup_bars: int = Field(100, ge=0, le=5_000)
     holdout_pct: float = Field(0.0, ge=0, le=50)
+    seed: int = Field(7, ge=0, le=2**31 - 1, description="seed for every random component (robustness Monte Carlo); same inputs + seed -> same result_digest")
+    robustness: "RobustnessOpts | None" = Field(default_factory=lambda: RobustnessOpts(), description="parameter-perturbation grid + OOS Monte Carlo; null to skip")
+
+
+class RobustnessOpts(BaseModel):
+    pcts: list[float] = Field(default_factory=lambda: [-20.0, -10.0, 10.0, 20.0], min_length=1, max_length=8)
+    mc_iterations: int = Field(1000, ge=100, le=20_000)
+
+    @model_validator(mode="after")
+    def _bounds(self) -> "RobustnessOpts":
+        if any(not -90 <= p <= 300 or p == 0 for p in self.pcts):
+            raise ValueError("each perturbation pct must be non-zero and within [-90, 300]")
+        return self
+
+
+WalkForwardRequest.model_rebuild()
 
 
 async def _bars(bars, source) -> tuple[list[dict], str]:
@@ -127,6 +143,8 @@ async def walkforward(payload: WalkForwardRequest) -> dict[str, Any]:
             service.run_walk_forward, bars, payload.template, payload.grid, payload.config,
             mode=payload.mode, n_splits=payload.n_splits, train_bars=payload.train_bars, test_bars=payload.test_bars,
             objective=payload.objective, warmup_bars=payload.warmup_bars, holdout_pct=payload.holdout_pct,
+            seed=payload.seed, robustness=({"pcts": tuple(payload.robustness.pcts), "mc_iterations": payload.robustness.mc_iterations}
+                                           if payload.robustness is not None else None),
         )
     except Exception as exc:
         raise _refuse(exc) from exc

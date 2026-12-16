@@ -11,12 +11,31 @@ Walk-forward discipline (ported from upstream shekar-saham
     pre-holdout data;
   * indicator warm-up for a window uses only bars BEFORE the window
     (``trade_from``), never bars after it.
+
+D19 additions (all recorded in the report, see docs/quant/BACKTEST_METHODOLOGY.md):
+  * walk-forward efficiency WFE = annualised OOS return / annualised IS return,
+    per fold and aggregate (annualised with ``cfg.annualization`` bars/year;
+    ``None`` when the IS annualised return is <= 0 — a ratio against a losing
+    or flat in-sample is not meaningful and is never reported as a number);
+  * every window evaluation goes through a counter; the report carries the
+    actual counts and the run refuses (ENGINE_ERROR) if any fold's OOS window
+    was evaluated other than exactly once;
+  * strict separation assertions per fold (train before test, warm-up strictly
+    before its window, OOS windows disjoint and increasing, holdout disjoint);
+  * per-fold execution stats (trades, exposure, costs paid, engine fill events)
+    and wall-clock timing — timing is reported OUTSIDE the result digest, so the
+    digest is byte-for-byte reproducible on rerun;
+  * the cost / slippage / liquidity / settlement assumptions used;
+  * ``robustness_report``: parameter perturbation grid (+/- pct) around the
+    selected parameters and a seeded Monte Carlo over the pooled OOS trades.
 """
 
 from __future__ import annotations
 
 import itertools
+import math
 import random
+import time
 from statistics import mean, median
 from typing import Any, Callable, Literal
 
@@ -60,17 +79,80 @@ def _score(metrics: dict, objective: str) -> float:
     return float("-inf") if v is None else float(v)
 
 
-def _window_run(bars, start, end, make, params, cfg: BacktestConfig, warmup: int):
+def _window_full(bars, start, end, make, params, cfg: BacktestConfig, warmup: int):
     lo = max(0, start - warmup)
+    if not (lo <= start < end <= len(bars)):
+        raise BacktestRefusal("ENGINE_ERROR", f"window [{start}, {end}) with warm-up from {lo} is not a valid causal window")
     sub = bars[lo:end]
     res = run_backtest(sub, make(params), cfg.model_copy(update={"trade_from": start - lo}))
     m = res["metrics"]
-    return {k: m.get(k) for k in ("total_return", "cagr", "sharpe", "sortino", "max_drawdown", "trades", "win_rate", "profit_factor", "exposure")}
+    metrics = {k: m.get(k) for k in ("total_return", "cagr", "sharpe", "sortino", "max_drawdown", "trades", "win_rate", "profit_factor", "exposure")}
+    return metrics, res, lo
+
+
+def _window_run(bars, start, end, make, params, cfg: BacktestConfig, warmup: int):
+    return _window_full(bars, start, end, make, params, cfg, warmup)[0]
+
+
+def annualize(total_return: float | None, n_bars: int, bars_per_year: int) -> float | None:
+    """(1+R)^(bars_per_year/n_bars) - 1; None when undefined (R <= -100 % or no bars)."""
+    if total_return is None or n_bars <= 0 or 1.0 + total_return <= 0:
+        return None
+    try:
+        return (1.0 + total_return) ** (bars_per_year / n_bars) - 1.0
+    except OverflowError:
+        return None
+
+
+def _ratio(num: float | None, den: float | None) -> float | None:
+    if num is None or den is None or den <= 0 or not math.isfinite(num) or not math.isfinite(den):
+        return None
+    return num / den
+
+
+def _separation_checks(wins, hold_start: int, n: int, warmup: int) -> list[dict]:
+    checks, prev_test_end = [], None
+    for k, ((a, b), (c, d)) in enumerate(wins):
+        row = {
+            "fold": k,
+            "train_nonempty": a < b,
+            "test_nonempty": c < d,
+            "train_ends_before_test": b <= c,
+            "test_after_previous_test": prev_test_end is None or c >= prev_test_end,
+            "test_before_holdout": d <= hold_start,
+            "warmup_strictly_before_window": max(0, c - warmup) <= c and max(0, a - warmup) <= a,
+            "within_data": 0 <= a and d <= n,
+        }
+        row["ok"] = all(v for key, v in row.items() if key != "fold")
+        checks.append(row)
+        prev_test_end = d
+    bad = [c for c in checks if not c["ok"]]
+    if bad:
+        raise BacktestRefusal("ENGINE_ERROR", f"train/test separation violated in fold(s) {[c['fold'] for c in bad]}", bad)
+    return checks
+
+
+def assumptions_of(cfg: BacktestConfig) -> dict[str, Any]:
+    from services.quant.costs import TSE_FEE_SOURCE
+
+    costs = cfg.costs.describe()
+    return {
+        "costs": costs,
+        "fee_status": "PROVISIONAL" if cfg.costs.preset in ("tse", "ifb") else ("none (zero-cost run)" if cfg.costs.preset == "none" else "caller-supplied"),
+        "fee_source": TSE_FEE_SOURCE if cfg.costs.preset in ("tse", "ifb") else None,
+        "slippage": {"slippage_pct": cfg.costs.slippage_pct, "spread_pct": cfg.costs.spread_pct, "model": "adverse, applied after half-spread, per side"},
+        "liquidity": {"volume_cap_pct": cfg.volume_cap_pct, "lot_size": cfg.lot_size, "min_lot": cfg.min_lot,
+                      "price_limits": cfg.price_limits, "model": "entry quantity capped at volume_cap_pct of the execution bar volume; buy refused at upper limit (صف خرید), sell deferred at lower limit (صف فروش)"},
+        "execution": {"fill_policy": cfg.fill_policy, "latency_bars": cfg.latency_bars, "position_pct": cfg.position_pct},
+        "settlement": "T+0 assumed; TSE settles T+2 (PROVISIONAL) — not modelled",
+        "annualization_bars_per_year": cfg.annualization,
+    }
 
 
 def walk_forward(bars: list[dict], template: str, grid: dict[str, list], make: Callable[[dict], Any], cfg: BacktestConfig, *,
                  mode: Literal["rolling", "anchored"] = "rolling", n_splits: int = 4, train_bars: int = 200, test_bars: int = 50,
-                 objective: str = "sharpe", warmup_bars: int = 100, holdout_pct: float = 0.0) -> dict[str, Any]:
+                 objective: str = "sharpe", warmup_bars: int = 100, holdout_pct: float = 0.0,
+                 oos_trades_sink: list | None = None) -> dict[str, Any]:
     if objective not in OBJECTIVES:
         raise BacktestRefusal("INVALID_INPUT", f"objective must be one of {OBJECTIVES}")
     combos = expand_grid(template, grid)
@@ -80,18 +162,45 @@ def walk_forward(bars: list[dict], template: str, grid: dict[str, list], make: C
         wins = (upstream_rolling_windows if mode == "rolling" else anchored_windows)(usable, n_splits, train_bars, test_bars)
     except ValueError as exc:
         raise BacktestRefusal("RANGE_TOO_LARGE", str(exc)) from exc
-    folds = []
+    seps = _separation_checks(wins, usable, len(bars), warmup_bars)
+    counts: dict[str, int] = {}
+
+    def counted(fold_tag: str, phase: str, *args):
+        key = f"{fold_tag}:{phase}"
+        counts[key] = counts.get(key, 0) + 1
+        return _window_full(*args)
+
+    folds, timing, oos_trades = [], [], []
+    ppy = cfg.annualization
     for k, ((a, b), (c, d)) in enumerate(wins):
+        t0 = time.perf_counter_ns()
         ranked = []
         for p in combos:
-            m = _window_run(bars, a, b, make, p, cfg, warmup_bars)
+            m, _, _ = counted(f"fold{k}", "is", bars, a, b, make, p, cfg, warmup_bars)
             ranked.append((_score(m, objective), p, m))
         ranked.sort(key=lambda t: (-t[0], hash_of(t[1])))  # deterministic tie-break
         best_score, best_p, best_is = ranked[0]
-        oos = _window_run(bars, c, d, make, best_p, cfg, warmup_bars)  # exactly once, after the winner is frozen
+        t1 = time.perf_counter_ns()
+        oos, oos_res, lo = counted(f"fold{k}", "oos", bars, c, d, make, best_p, cfg, warmup_bars)  # exactly once, after the winner is frozen
+        t2 = time.perf_counter_ns()
+        trade_from = c - lo
+        fold_trades = [t for t in oos_res["trades"] if t["entry_index"] >= trade_from]
+        oos_trades.extend(fold_trades)
+        is_ann, oos_ann = annualize(best_is["total_return"], b - a, ppy), annualize(oos["total_return"], d - c, ppy)
         folds.append({"fold": k, "train": [a, b], "test": [c, d], "train_time": [bars[a]["time"], bars[b - 1]["time"]],
                       "test_time": [bars[c]["time"], bars[d - 1]["time"]], "selected_params": best_p, "is_metrics": best_is,
-                      "oos_metrics": oos, "is_trials": len(ranked), "oos_eval_count": 1})
+                      "oos_metrics": oos, "is_trials": len(ranked), "oos_eval_count": counts[f"fold{k}:oos"],
+                      "is_annualized_return": is_ann, "oos_annualized_return": oos_ann, "wfe": _ratio(oos_ann, is_ann),
+                      "warmup_from": lo,
+                      "oos_execution": {"trades": len(fold_trades), "exposure": oos["exposure"],
+                                        "fees_and_costs": sum(t["commission"] + t["spread_cost"] + t["slippage_cost"] for t in fold_trades),
+                                        "commission": sum(t["commission"] for t in fold_trades),
+                                        "avg_holding_bars": mean([t["holding_bars"] for t in fold_trades]) if fold_trades else None,
+                                        "engine_events": oos_res.get("events", {})}})
+        timing.append({"fold": k, "is_selection_ms": (t1 - t0) / 1e6, "oos_eval_ms": (t2 - t1) / 1e6, "is_runs": len(ranked), "oos_runs": 1})
+    bad = [f["fold"] for f in folds if f["oos_eval_count"] != 1 or counts.get(f"fold{f['fold']}:is") != len(combos)]
+    if bad:
+        raise BacktestRefusal("ENGINE_ERROR", f"OOS must be evaluated exactly once per fold; violated in folds {bad}")
     is_rpb = [f["is_metrics"]["total_return"] / (f["train"][1] - f["train"][0]) for f in folds]
     oos_rpb = [f["oos_metrics"]["total_return"] / (f["test"][1] - f["test"][0]) for f in folds]
     eff = (mean(oos_rpb) / mean(is_rpb)) if mean(is_rpb) > 0 else None
@@ -99,16 +208,22 @@ def walk_forward(bars: list[dict], template: str, grid: dict[str, list], make: C
     for f in folds:
         chained *= 1.0 + f["oos_metrics"]["total_return"]
     stable = len({hash_of(f["selected_params"]) for f in folds})
+    is_anns = [f["is_annualized_return"] for f in folds if f["is_annualized_return"] is not None]
+    oos_anns = [f["oos_annualized_return"] for f in folds if f["oos_annualized_return"] is not None]
+    total_oos_bars = sum(f["test"][1] - f["test"][0] for f in folds)
+    agg_is = mean(is_anns) if len(is_anns) == len(folds) else None
+    agg_oos_pooled = annualize(chained - 1.0, total_oos_bars, ppy)
     holdout = None
     if hold > 0:
         ranked = []
         for p in combos:
-            m = _window_run(bars, 0, usable, make, p, cfg, warmup_bars)
+            m, _, _ = counted("holdout", "selection", bars, 0, usable, make, p, cfg, warmup_bars)
             ranked.append((_score(m, objective), p))
         ranked.sort(key=lambda t: (-t[0], hash_of(t[1])))
         sel = ranked[0][1]
-        holdout = {"bars": [usable, len(bars)], "selected_params": sel, "metrics": _window_run(bars, usable, len(bars), make, sel, cfg, warmup_bars),
-                   "eval_count": 1, "note": "one-time confirmation; never used for selection"}
+        hm, _, _ = counted("holdout", "eval", bars, usable, len(bars), make, sel, cfg, warmup_bars)
+        holdout = {"bars": [usable, len(bars)], "selected_params": sel, "metrics": hm,
+                   "eval_count": counts["holdout:eval"], "note": "one-time confirmation; never used for selection"}
     out = {
         "mode": mode, "objective": objective, "n_splits": n_splits, "train_bars": train_bars, "test_bars": test_bars,
         "warmup_bars": warmup_bars, "grid_points": len(combos), "folds": folds,
@@ -120,15 +235,101 @@ def walk_forward(bars: list[dict], template: str, grid: dict[str, list], make: C
             "wfo_efficiency": eff,
             "wfo_efficiency_definition": "mean OOS return-per-bar / mean IS return-per-bar of the selected params (None when IS mean <= 0)",
             "distinct_param_sets_selected": stable,
+            "wfe": _ratio(mean(oos_anns), agg_is) if agg_is is not None and len(oos_anns) == len(folds) else None,
+            "wfe_pooled": _ratio(agg_oos_pooled, agg_is),
+            "wfe_definition": f"WFE = annualised OOS return / annualised IS return of the selected params, annualised as (1+R)^({ppy}/bars)-1. "
+                              "Per fold: fold OOS vs fold IS. Aggregate 'wfe': mean fold OOS annualised / mean fold IS annualised; 'wfe_pooled': "
+                              "chained OOS return annualised over all OOS bars / mean fold IS annualised. None when the IS denominator is <= 0 or undefined.",
+            "is_annualized_mean": agg_is,
+            "oos_annualized_mean": mean(oos_anns) if oos_anns else None,
+            "oos_annualized_pooled": agg_oos_pooled,
+            "folds_with_wfe": sum(1 for f in folds if f["wfe"] is not None),
             "multiple_testing_note": f"{len(combos)} parameter sets were tried per fold; IS metrics are selection-biased upward. Judge by OOS only.",
         },
         "holdout": holdout,
+        "separation_checks": seps,
+        "evaluation_counts": dict(sorted(counts.items())),
+        "assumptions": assumptions_of(cfg),
+        "oos_trade_count": len(oos_trades),
         "rolling_window_math": "upstream app.engines.walk_forward.fold_windows" if mode == "rolling" else "anchored: train [0, train+i*test), test [train+i*test, train+(i+1)*test)",
         "dataset_hash": bars_digest(bars),
         "trust": "SYNTHETIC_OR_PAPER",
     }
     out["result_digest"] = hash_of({k: v for k, v in out.items() if k != "result_digest"})
+    # Wall-clock timing varies run to run: reported, never part of the reproducible digest.
+    out["timing"] = {"per_fold": timing, "total_ms": sum(t["is_selection_ms"] + t["oos_eval_ms"] for t in timing),
+                     "note": "wall-clock, excluded from result_digest"}
+    if oos_trades_sink is not None:
+        oos_trades_sink.extend(oos_trades)  # pooled OOS trades for robustness_report's Monte Carlo
     return out
+
+
+def _perturb_values(v: Any, pcts: tuple[float, ...]) -> list[tuple[float, Any]]:
+    if isinstance(v, bool) or not isinstance(v, (int, float)):
+        return []
+    out = []
+    for pct in pcts:
+        nv = v * (1.0 + pct / 100.0)
+        nv = int(round(nv)) if isinstance(v, int) else round(nv, 10)
+        if nv != v:
+            out.append((pct, nv))
+    return out
+
+
+def robustness_report(bars: list[dict], template: str, wf: dict, make: Callable[[dict], Any], cfg: BacktestConfig, *, oos_trades: list[dict],
+                      pcts: tuple[float, ...] = (-20.0, -10.0, 10.0, 20.0), mc_iterations: int = 1000, seed: int = 7,
+                      warmup_bars: int = 100) -> dict[str, Any]:
+    """Sensitivity of the walk-forward result (diagnostic only — never feeds selection).
+
+    * perturbation grid: each numeric parameter of the most-often selected set is
+      moved by each pct (one at a time, ints rounded, invalid combos skipped) and
+      re-run over the same OOS windows with the same warm-up; reports the chained
+      OOS return per point vs the base point;
+    * Monte Carlo: seeded bootstrap of the pooled OOS trades (refused below 10 trades).
+    """
+    folds = wf["folds"]
+    freq: dict[str, list] = {}  # insertion order = first fold that selected it
+    for f in folds:
+        freq.setdefault(hash_of(f["selected_params"]), []).append(f["selected_params"])
+    groups = list(freq.values())
+    base = max(groups, key=lambda xs: (len(xs), -groups.index(xs)))[0]  # most often selected; ties -> earliest fold
+
+    def oos_chain(params) -> float:
+        chained = 1.0
+        for f in folds:
+            c, d = f["test"]
+            m = _window_run(bars, c, d, make, params, cfg, warmup_bars)
+            chained *= 1.0 + m["total_return"]
+        return chained - 1.0
+
+    base_ret = oos_chain(base)
+    grid = []
+    for name in sorted(base):
+        for pct, nv in _perturb_values(base[name], pcts):
+            cand = {**base, name: nv}
+            try:
+                cand = resolve_template_params(template, cand)
+            except StrategyError as exc:
+                grid.append({"param": name, "pct": pct, "value": nv, "skipped": str(exc)})
+                continue
+            r = oos_chain(cand)
+            grid.append({"param": name, "pct": pct, "value": nv, "oos_chained_return": r, "delta_vs_base": r - base_ret,
+                         "same_sign_as_base": (r > 0) == (base_ret > 0)})
+    ran = [g for g in grid if "oos_chained_return" in g]
+    try:
+        mc = monte_carlo(oos_trades, cfg.initial_capital, iterations=mc_iterations, seed=seed)
+    except BacktestRefusal as exc:
+        mc = {"refused": True, "code": exc.code, "message": str(exc)}
+    return {
+        "base_params": base, "base_oos_chained_return": base_ret, "perturbation_pcts": list(pcts), "grid": grid,
+        "points_evaluated": len(ran),
+        "sign_stability": (sum(1 for g in ran if g["same_sign_as_base"]) / len(ran)) if ran else None,
+        "worst_delta": min((g["delta_vs_base"] for g in ran), default=None),
+        "best_delta": max((g["delta_vs_base"] for g in ran), default=None),
+        "monte_carlo_oos_trades": mc,
+        "seed": seed,
+        "note": "diagnostic only: perturbed runs reuse the OOS windows and never influence parameter selection",
+    }
 
 
 def monte_carlo(trades: list[dict], initial: float, *, iterations: int = 1000, seed: int = 7, method: Literal["bootstrap", "shuffle"] = "bootstrap") -> dict[str, Any]:
