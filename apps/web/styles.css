@@ -336,7 +336,20 @@ button, select, input, textarea { font: inherit; color: inherit; }
 @media (max-width: 760px) {
   .app { grid-template-rows: auto 1fr auto auto; }
   .brand-text, .tb-btn > span:not(.icon), .tf-more, #import-label, #reset-button { display: none; }
-  #symbol-search { width: 120px; }
+  /* two rows: search + primary actions, then timeframes + undo/redo */
+  .topbar { flex-wrap: wrap; overflow-x: hidden; row-gap: 2px; padding: 4px 6px; }
+  .brand { display: none; }
+  .symbol-search { order: 1; flex: 1 1 96px; min-width: 96px; }
+  #symbol-search { width: 100%; }
+  #panel-toggle { order: 2; }
+  .topbar > .menu-host, #indicators-button, #replay-button { order: 3; }
+  .tb-end { order: 4; margin-inline-start: 0; }
+  #locale-toggle { display: none; }
+  /* the search box grows to fill row 1, so the timeframes wrap to row 2,
+     followed by undo/redo (the phone's own screenshot replaces ours) */
+  #timeframe-quick { order: 5; flex: 1 1 auto; justify-content: space-between; }
+  #undo-button, #redo-button { order: 6; }
+  #screenshot-button, .tb-sep { display: none; }
   .workspace-body { grid-template-columns: 1fr; grid-template-rows: 1fr 44px; grid-template-areas: "charts" "tools"; }
   .right-panel { display: none; }
   .drawing-toolbar { flex-direction: row; overflow-x: auto; border-inline-start: 0; border-top: 1px solid var(--border); }

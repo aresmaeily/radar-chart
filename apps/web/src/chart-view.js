@@ -291,7 +291,8 @@ export class ChartView {
     this.model = model;
     this.theme = theme;
     this.formatters = formatters;
-    this.chart = createChart(container, chartOptions(theme, formatters));
+    this.priceBandBottom = 1; // fraction of pane height where the price series' area ends
+    this.chart = createChart(container, chartOptions(theme, this.#bandFormatters(formatters)));
     this.series = [];
     this.drawings = [];
     this.priceLines = [];
@@ -308,7 +309,44 @@ export class ChartView {
   setAppearance({ theme = this.theme, formatters = this.formatters } = {}) {
     this.theme = theme;
     this.formatters = formatters;
-    this.chart.applyOptions?.(chartOptions(theme, formatters));
+    this.chart.applyOptions?.(chartOptions(theme, this.#bandFormatters(formatters)));
+  }
+
+  /** The price formatter every series uses unless it has its own. */
+  #basePriceFormatter() {
+    return this.formatters?.priceFormatter ?? ((p) => {
+      const abs = Math.abs(p);
+      return abs >= 1000 ? p.toFixed(0) : abs >= 1 ? p.toFixed(2) : p.toFixed(4);
+    });
+  }
+
+  /**
+   * One chart instance holds the price, volume and oscillator bands (LWC v4
+   * has no panes), so the right price axis would print price ticks beside the
+   * volume bars and the RSI/MACD bands too. Series on the right scale format
+   * with `#bandedPrice`, which blanks any price whose coordinate falls below
+   * the price band; oscillator series format plainly, so their last-value
+   * labels still read. (localization.priceFormatter would override every
+   * series' own format, so it is not set.)
+   */
+  #bandFormatters(formatters = {}) {
+    const { priceFormatter, ...rest } = formatters ?? {};
+    return rest;
+  }
+
+  #bandedPrice(price) {
+    const base = this.#basePriceFormatter();
+    const series = this.priceSeries;
+    const pane = this.priceBandBottom < 1 ? this.chart?.paneSize?.() : null;
+    if (series && pane && typeof series.priceToCoordinate === 'function') {
+      const y = series.priceToCoordinate(price);
+      if (Number.isFinite(y) && y > pane.height * this.priceBandBottom + 2) return '';
+    }
+    return base(price);
+  }
+
+  #priceFormat(banded) {
+    return { type: 'custom', minMove: 0.01, formatter: banded ? (p) => this.#bandedPrice(p) : (p) => this.#basePriceFormatter()(p) };
   }
 
   /** Replace the data and indicator overlays for the current model. */
@@ -339,7 +377,10 @@ export class ChartView {
     const priceBand = this.paneLayout[0];
 
     this.priceSeries = this.#createPriceSeries(renderStyle, bars);
-    this.chart.priceScale('right').applyOptions({ scaleMargins: margins(priceBand, 0.06, showVolume ? 0.08 : 0.04) });
+    const priceMargins = margins(priceBand, 0.06, showVolume ? 0.08 : 0.04);
+    this.chart.priceScale('right').applyOptions({ scaleMargins: priceMargins });
+    // below this the right axis belongs to the volume / oscillator bands
+    this.priceBandBottom = 1 - priceMargins.bottom;
     if (showVolume) this.#createVolumeSeries(bars);
 
     overlays.forEach((overlay, i) => this.#addLine(overlay, 'right', COLORS.palette[(i + 1) % COLORS.palette.length], bars));
@@ -372,6 +413,10 @@ export class ChartView {
 
   #add(kind, options, data, meta) {
     const method = this.#factory(kind);
+    if (meta.role !== 'volume') {
+      const target = kind === 'Custom' ? (options.options ??= {}) : options;
+      target.priceFormat ??= this.#priceFormat(meta.scaleId === 'right');
+    }
     const series = kind === 'Custom' ? this.chart[method](options.view, options.options) : this.chart[method](options);
     series.setData(data);
     this.series.push({ series, kind, ...meta });

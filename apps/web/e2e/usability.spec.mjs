@@ -187,4 +187,22 @@ test.describe('desktop 1440x900', () => {
     await expect(page.locator('#chart-slot-chart-1 .chart-legend')).toContainText('فولاد');
     expectNoErrors(errors);
   });
+
+  test('the price axis labels only the price band, not the volume/oscillator bands', async ({ page }) => {
+    const { errors } = await openApp(page);
+    await page.evaluate(() => window.radarApp.dispatch({ type: 'indicator/add', indicatorId: 'RSI' }));
+    await frames(page, 3);
+    const r = await page.evaluate(() => {
+      const v = window.radarApp.getView('chart-1');
+      const h = v.chart.paneSize().height;
+      const fmt = v.priceSeries.options().priceFormat.formatter;
+      const rsi = v.series.find((s) => s.indicatorId === 'RSI').series;
+      const at = (y) => fmt(v.priceSeries.coordinateToPrice(y));
+      return { inPrice: at(h * 0.3), inRsi: at(h * 0.9), rsiLabel: rsi.options().priceFormat.formatter(50.81) };
+    });
+    expect(r.inPrice).not.toBe('');
+    expect(r.inRsi).toBe('');
+    expect(r.rsiLabel).toMatch(/^(50[.]81|۵۰[.٫]۸۱)$/);
+    expectNoErrors(errors);
+  });
 });
