@@ -42,16 +42,26 @@ const PROBE = `(async () => {
     const conn = await window.radarDesktop.getSidecarConnection();
     if (conn) {
       try {
-        const res = await fetch(conn.origin + '/health');
+        const res = await fetch(conn.baseUrl + '/health');
         const body = await res.json();
-        sidecarHealth = { status: res.status, product: body.product, dataClass: body.data_class, gates: body.gates, keyLength: conn.apiKey.length };
+        sidecarHealth = { status: res.status, product: body.product, dataClass: body.data_class, gates: body.gates, connectionKeys: Object.keys(conn).sort() };
+        // Authenticated write through the proxy: the renderer sends NO key; the
+        // main process injects the per-launch principal's key (Agent 8 auth).
+        const w = await fetch(conn.baseUrl + '/v1/lifecycle', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ strategy_id: 'desktop-smoke-' + Date.now() }) });
+        const wb = await w.text();
+        sidecarHealth.authWrite = { status: w.status, principalDesktopLocal: wb.includes('desktop-local') };
       } catch (e) {
         sidecarHealth = { error: String(e) };
       }
     }
   }
+  let apiWithoutSidecar = null;
+  if (!sidecarHealth) {
+    try { const r = await fetch('/v1/health'); apiWithoutSidecar = r.status; } catch (e) { apiWithoutSidecar = String(e); }
+  }
   return {
     sidecarHealth,
+    apiWithoutSidecar,
     status: window.radarApp ? window.radarApp.getState().status : 'missing',
     origin: location.origin,
     href: location.href,

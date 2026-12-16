@@ -18,14 +18,15 @@ const SRC = path.join(WEB, 'dist');
 const DEST = path.join(HERE, 'web-dist');
 
 /**
- * The web build writes a CSP meta tag whose connect-src comes from
- * RADAR_CSP_CONNECT_SRC (Agent 8). The desktop page must be allowed to reach its
- * own loopback sidecar, so unless the caller set it, it is derived from the
- * desktop's RADAR_CHART_API_PORT (default 8000). Loopback only, never remote.
+ * The web build may write a CSP meta tag whose connect-src extra origins come
+ * from RADAR_CSP_CONNECT_SRC (Agent 8). The desktop page reaches its API
+ * same-origin (app://radar/v1/… proxied by the main process), so the packaged
+ * page needs no extra origin: it is set to empty → connect-src 'self' only,
+ * unless the caller set it explicitly.
  */
 function webBuildEnv(env = process.env) {
   const out = { ...env };
-  if (!out.RADAR_CSP_CONNECT_SRC) out.RADAR_CSP_CONNECT_SRC = `http://127.0.0.1:${Number(env.RADAR_CHART_API_PORT || 8000)}`;
+  if (out.RADAR_CSP_CONNECT_SRC === undefined) out.RADAR_CSP_CONNECT_SRC = '';
   return out;
 }
 

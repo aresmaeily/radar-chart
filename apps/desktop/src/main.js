@@ -140,7 +140,8 @@ function createDesktopApp(electron, { env = process.env, appRoot = path.resolve(
       dataClass: 'SYNTHETIC_OR_PAPER',
     }),
     'sidecar:get-status': () => (sidecar ? sidecar.status() : { state: 'disabled', detail: 'RADAR_DESKTOP_SIDECAR is not 1' }),
-    'sidecar:get-connection': () => (sidecar ? sidecar.connection() : null),
+    // The renderer gets the base URL only; the API key stays in the main process.
+    'sidecar:get-connection': () => (sidecar && sidecar.connection() ? { baseUrl: '', proxied: true } : null),
     'sidecar:restart': () => (sidecar ? sidecar.restart() : { state: 'disabled' }),
     'shell:open-external': async ({ url }) => {
       if (!isSafeExternal(url)) return false;
@@ -165,7 +166,7 @@ function createDesktopApp(electron, { env = process.env, appRoot = path.resolve(
       sidecar.dataDir = path.join(app.getPath('userData'), 'chart-data');
       sidecar.start().then((s) => log('sidecar settled', s.state, s.detail));
     }
-    const handler = createAppProtocolHandler({ webRoot: config.webRoot, connectOrigins: sidecar ? [sidecar.origin] : [] });
+    const handler = createAppProtocolHandler({ webRoot: config.webRoot, proxy: () => (sidecar ? sidecar.connection() : null) });
     protocol.handle(APP_SCHEME, handler);
     registerIpc(ipcMain, ipcHandlers, { log });
     Menu.setApplicationMenu(Menu.buildFromTemplate(buildMenuTemplate({ win: () => mainWindow, devtools: config.devtools, quit: () => app.quit() })));

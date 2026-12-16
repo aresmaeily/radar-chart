@@ -39,9 +39,8 @@ test('package.json: entry, no runtime dependencies, pinned toolchain', () => {
   for (const [name, v] of Object.entries(pkg.devDependencies)) assert.match(v, /^\d+\.\d+\.\d+$/, `${name} pinned exactly`);
 });
 
-test('web staging derives the page CSP connect-src from the desktop sidecar port (loopback only)', () => {
+test('web staging pins the page connect-src to self (API is proxied same-origin)', () => {
   const { webBuildEnv } = require('../scripts/stage-web');
-  assert.equal(webBuildEnv({}).RADAR_CSP_CONNECT_SRC, 'http://127.0.0.1:8000');
-  assert.equal(webBuildEnv({ RADAR_CHART_API_PORT: '8123' }).RADAR_CSP_CONNECT_SRC, 'http://127.0.0.1:8123');
+  assert.equal(webBuildEnv({}).RADAR_CSP_CONNECT_SRC, '');
   assert.equal(webBuildEnv({ RADAR_CSP_CONNECT_SRC: 'https://api.example' }).RADAR_CSP_CONNECT_SRC, 'https://api.example', 'an explicit value wins');
 });

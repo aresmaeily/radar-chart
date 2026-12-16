@@ -66,16 +66,30 @@ function healthIsAcceptable(body) {
   return { ok: true, reason: 'health-ok' };
 }
 
+/** The one principal the desktop sidecar knows: the local shell, per launch. */
+const DESKTOP_PRINCIPAL_ID = 'desktop-local';
+// Least privilege, same as chart_api's legacy single-key roles: author +
+// operator. Never reviewer/approver: one local key must not be able to both
+// author and approve a strategy (Agent 8 separation of duties).
+const DESKTOP_PRINCIPAL_ROLES = Object.freeze(['author', 'operator']);
+
+function desktopPrincipals(apiKey) {
+  return JSON.stringify([{ id: DESKTOP_PRINCIPAL_ID, roles: [...DESKTOP_PRINCIPAL_ROLES], kind: 'machine', key: apiKey }]);
+}
+
 /** Child environment: inherited env with gates forced closed and loopback binding. */
-function sidecarEnv(baseEnv, { port, dataDir, apiKey = null, corsOrigin = 'app://radar' }) {
+function sidecarEnv(baseEnv, { port, dataDir, apiKey = null }) {
   const env = { ...baseEnv };
   for (const gate of GATES) env[gate] = '0';
-  // The page origin is app://radar; only it may call the sidecar cross-origin.
-  env.CHART_CORS_ORIGINS = corsOrigin;
-  // Per-launch key for mutating routes (chart_api fails closed without one).
-  delete env.CHART_API_KEYS;
-  delete env.CHART_API_KEY;
-  if (apiKey) env.CHART_API_KEYS = apiKey;
+  // The page never calls the sidecar directly (the shell proxies app://radar/v1/…).
+  // chart_api only accepts explicit http(s) origins (app:// is a startup error),
+  // so the allowlist is pinned to the sidecar's own loopback origin: no other
+  // browser origin (e.g. a dev server on localhost:5173) may call it cross-origin.
+  env.CHART_CORS_ORIGINS = `http://${LOCAL_HOST}:${port}`;
+  // Auth (Agent 8): a single per-launch machine principal; inherited keys and
+  // principal files are dropped so nothing outside this launch can authenticate.
+  for (const k of ['CHART_API_KEYS', 'CHART_API_KEY', 'CHART_API_PRINCIPALS', 'CHART_API_PRINCIPALS_FILE']) delete env[k];
+  if (apiKey) env.CHART_API_PRINCIPALS = desktopPrincipals(apiKey);
   env.HOST = LOCAL_HOST;
   env.PORT = String(port);
   env.PYTHONUNBUFFERED = '1';
@@ -116,7 +130,7 @@ class Sidecar {
     this.apiKey = randomBytes(32).toString('hex');
   }
 
-  /** Origin + per-launch key for the renderer's API client; null unless running. */
+  /** Origin + per-launch key for the main-process proxy only; null unless running. */
   connection() {
     return this.state === 'running' ? { origin: this.origin, apiKey: this.apiKey } : null;
   }

@@ -51,6 +51,7 @@ test('Electron renders the chart app under the secure shell', { skip, timeout: 1
   assert.equal(result.windowCount, 1, 'window.open was refused');
   assert.equal(result.info.autoUpdate.enabled, false);
   assert.equal(result.sidecar.state, 'disabled');
+  assert.equal(result.apiWithoutSidecar, 503, 'API paths answer 503 SIDECAR_UNAVAILABLE when no sidecar runs');
   assert.match(result.trustBadge, /ساختگی/);
   if (result.pwa) assert.equal(result.pwa.registered, false, 'no service worker inside the desktop shell');
   assert.equal(result.swController, false);
@@ -59,7 +60,7 @@ test('Electron renders the chart app under the secure shell', { skip, timeout: 1
 });
 
 const venv = path.resolve(HERE, '..', '..', '.venv', process.platform === 'win32' ? 'Scripts/python.exe' : 'bin/python');
-test('Electron with the chart_api sidecar: renderer reaches /health cross-origin; sidecar stops on quit', { skip: skip || (fs.existsSync(venv) ? false : `no venv python at ${venv}`), timeout: 150000 }, () => {
+test('Electron with the chart_api sidecar: renderer reaches /health and an authenticated POST same-origin through the proxy; key never exposed; sidecar stops on quit', { skip: skip || (fs.existsSync(venv) ? false : `no venv python at ${venv}`), timeout: 150000 }, () => {
   const port = String(18000 + (process.pid % 1000));
   const { result, output } = runSmoke({ RADAR_DESKTOP_SIDECAR: '1', RADAR_CHART_API_PORT: port });
   assert.equal(result.ok, true, result.error);
@@ -67,7 +68,8 @@ test('Electron with the chart_api sidecar: renderer reaches /health cross-origin
   assert.equal(result.sidecarHealth.product, 'radar-chart');
   assert.equal(result.sidecarHealth.dataClass, 'SYNTHETIC_OR_PAPER');
   assert.ok(Object.values(result.sidecarHealth.gates).every((v) => v === false));
-  assert.equal(result.sidecarHealth.keyLength, 64);
+  assert.deepEqual(result.sidecarHealth.connectionKeys, ['baseUrl', 'proxied'], 'no apiKey in the renderer');
+  assert.deepEqual(result.sidecarHealth.authWrite, { status: 201, principalDesktopLocal: true }, 'keyless renderer POST is authenticated by the main-process proxy as desktop-local');
   assert.match(output, /sidecar stopped intentional-stop/);
   const probe = spawnSync(process.execPath, ['-e', `require('http').get('http://127.0.0.1:${port}/health',()=>process.exit(1)).on('error',()=>process.exit(0))`]);
   assert.equal(probe.status, 0, 'sidecar port closed after the app quit');

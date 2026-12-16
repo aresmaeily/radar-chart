@@ -20,18 +20,25 @@ function fakeChild() {
 const fast = { startupTimeoutMs: 200, healthIntervalMs: 5, maxRestarts: 2, restartBackoffMs: 1, gracefulStopMs: 50 };
 const okBody = { status: 'ok', product: 'radar-chart', gates: { ai2_enabled: false, llm_provider: false } };
 
-test('child env forces all six gates to 0, binds loopback, scopes CORS and mints the key', () => {
+test('child env forces all six gates to 0, binds loopback, allows no foreign browser origin, one per-launch principal', () => {
   const parent = Object.fromEntries(GATES.map((g) => [g, OPEN]));
   parent.CHART_API_KEYS = 'inherited-key-should-not-leak';
+  parent.CHART_API_KEY = 'inherited-key-should-not-leak';
+  parent.CHART_API_PRINCIPALS = '[{"id":"x","roles":["approver"],"key":"inherited-principal-key"}]';
+  parent.CHART_API_PRINCIPALS_FILE = '/etc/should-not-be-read.json';
+  parent.CHART_CORS_ORIGINS = 'http://evil.example';
   const env = sidecarEnv(parent, { port: 8100, dataDir: '/tmp/d', apiKey: 'k'.repeat(64) });
   for (const g of GATES) assert.equal(env[g], '0', g);
   assert.equal(GATES.length, 6);
   assert.equal(env.HOST, '127.0.0.1');
   assert.equal(env.PORT, '8100');
   assert.equal(env.RADAR_DATA_DIR, '/tmp/d');
-  assert.equal(env.CHART_CORS_ORIGINS, 'app://radar');
-  assert.equal(env.CHART_API_KEYS, 'k'.repeat(64));
+  assert.equal(env.CHART_CORS_ORIGINS, 'http://127.0.0.1:8100', 'only the sidecar\'s own origin: the page goes through the same-origin proxy');
+  assert.equal(env.CHART_API_KEYS, undefined);
   assert.equal(env.CHART_API_KEY, undefined);
+  assert.equal(env.CHART_API_PRINCIPALS_FILE, undefined);
+  assert.deepEqual(JSON.parse(env.CHART_API_PRINCIPALS), [{ id: 'desktop-local', roles: ['author', 'operator'], kind: 'machine', key: 'k'.repeat(64) }]);
+  assert.equal(sidecarEnv(parent, { port: 8100 }).CHART_API_PRINCIPALS, undefined, 'no key → no principal (chart_api then fails closed)');
   assert.equal(parent.AI2_ENABLED, OPEN, 'the parent environment is not mutated');
 });
 
@@ -132,7 +139,7 @@ function freePort() {
 }
 const venvPython = path.join(REPO, '.venv', process.platform === 'win32' ? 'Scripts/python.exe' : 'bin/python');
 
-test('REAL chart_api: starts on loopback, passes /health, stops cleanly', { skip: fs.existsSync(venvPython) ? false : `no python venv at ${venvPython}`, timeout: 90000 }, async () => {
+test('REAL chart_api: starts on loopback, passes /health, enforces the per-launch principal, refuses foreign CORS, stops cleanly', { skip: fs.existsSync(venvPython) ? false : `no python venv at ${venvPython}`, timeout: 90000 }, async () => {
   const port = await freePort();
   const dataDir = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'radar-sidecar-'));
   const s = new Sidecar({ port, repoRoot: REPO, dataDir, options: { startupTimeoutMs: 60000, gracefulStopMs: 8000 } });
@@ -142,6 +149,18 @@ test('REAL chart_api: starts on loopback, passes /health, stops cleanly', { skip
   assert.equal(body.product, 'radar-chart');
   assert.equal(body.data_class, 'SYNTHETIC_OR_PAPER');
   assert.ok(Object.values(body.gates).every((v) => v === false), JSON.stringify(body.gates));
+  // Agent 8 auth on the merged chart_api: no key → 401, wrong key → 401, per-launch key → 201 as desktop-local.
+  const base = `http://127.0.0.1:${port}`;
+  const create = (headers, id) => fetch(`${base}/v1/lifecycle`, { method: 'POST', headers: { 'content-type': 'application/json', ...headers }, body: JSON.stringify({ strategy_id: id }) });
+  assert.equal((await create({}, 'desk-a')).status, 401);
+  assert.equal((await create({ 'x-api-key': 'z'.repeat(64) }, 'desk-b')).status, 401);
+  const ok = await create({ 'x-api-key': s.connection().apiKey }, 'desk-c');
+  const created = await ok.json();
+  assert.equal(ok.status, 201, JSON.stringify(created));
+  assert.match(JSON.stringify(created), /desktop-local/);
+  // A foreign page origin gets no CORS grant.
+  const pre = await fetch(`${base}/v1/lifecycle`, { method: 'OPTIONS', headers: { origin: 'http://localhost:5173', 'access-control-request-method': 'POST' } });
+  assert.equal(pre.headers.get('access-control-allow-origin'), null);
   const pid = st.pid;
   const stopped = await s.stop();
   assert.equal(stopped.state, 'stopped');

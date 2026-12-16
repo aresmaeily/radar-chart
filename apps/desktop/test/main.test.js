@@ -119,13 +119,16 @@ test('quitting with a running sidecar waits for its clean stop', async () => {
   assert.equal(again.prevented, false, 'second pass is not blocked');
 });
 
-test('sidecar CSP: loopback origin is added to connect-src only when enabled', async () => {
+test('sidecar: connection IPC exposes only a same-origin base URL, never the key; CSP stays self', async () => {
   const e = fakeElectron();
   const d = createDesktopApp(e, { env: { RADAR_DESKTOP_WEB_ROOT: webRoot(), RADAR_DESKTOP_SIDECAR: '1', RADAR_CHART_API_PORT: '8198' }, log: quiet });
   d.sidecar.start = async () => ({ state: 'running' });
+  d.sidecar.state = 'running';
   e.app._ready();
   const { csp } = await d.ready;
-  assert.match(csp, /connect-src 'self' http:\/\/127\.0\.0\.1:8198/);
+  assert.match(csp, /connect-src 'self';/);
+  const ev = { senderFrame: { url: 'app://radar/index.html', parent: null } };
+  assert.deepEqual(await e.calls.ipc['sidecar:get-connection'](ev), { baseUrl: '', proxied: true });
   assert.throws(() => createDesktopApp(fakeElectron(), { env: { RADAR_CHART_API_PORT: '80' }, log: quiet }), /1024/);
 });
 
