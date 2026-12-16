@@ -1,0 +1,9 @@
+# 2026-12-16T21:17:44Z HEAD 9ae954ecf61fc3c56834e78857ad201cdb9074b2
+$ .venv/bin/python -m pytest -o addopts='' -q -rA tests/security/test_sec005_body_limit.py
+PASSED tests/security/test_sec005_body_limit.py::test_sec005_exact_repro_a_10mb_analysis_body_is_413
+PASSED tests/security/test_sec005_body_limit.py::test_the_default_limit_is_one_megabyte
+PASSED tests/security/test_sec005_body_limit.py::test_the_limit_is_configurable
+PASSED tests/security/test_sec005_body_limit.py::test_a_chunked_body_without_content_length_is_still_capped
+PASSED tests/security/test_sec005_body_limit.py::test_a_lying_content_length_cannot_smuggle_a_large_body
+PASSED tests/security/test_sec005_body_limit.py::test_a_body_under_the_limit_reaches_the_app
+6 passed, 1 warning in 0.98s

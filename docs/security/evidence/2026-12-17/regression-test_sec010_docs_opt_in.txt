@@ -1,0 +1,5 @@
+# 2026-12-16T21:22:34Z HEAD 9ae954ecf61fc3c56834e78857ad201cdb9074b2 (+ new file uncommitted at run time)
+PASSED tests/security/test_sec010_docs_opt_in.py::test_docs_ui_is_off_by_default
+PASSED tests/security/test_sec010_docs_opt_in.py::test_docs_ui_only_with_explicit_opt_in
+PASSED tests/security/test_sec010_docs_opt_in.py::test_openapi_contract_stays_public_by_decision
+3 passed, 1 warning in 3.33s
