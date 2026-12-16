@@ -100,11 +100,11 @@ Status column reflects Phase 3 (advanced analysis, replay/MTF UX, lifecycle gove
 | D06a | OD-06 | No package UI spec | Registry in-memory; signing SEC-013 open |
 | D06b | OD-06, OD-11 | n/a | Upstream engine; no editor |
 | D07 | OD-05 | Partial — indicator dialog spec (10 legacy indicators) | 65 specs = 64 implemented + 1 owner-gated, independent Python references (`tests/reference`, 668 passed); web dialog exposes 10 |
-| D08 | OD-04 | Yes — `drawings-tools.spec.mjs` (19/19), `drawings-edit.spec.mjs` | 17 tools; DEF-A2-002 / DEF-A2-003 fixed (text editor in page) |
+| D08 | OD-04 | Yes — `drawings-tools.spec.mjs` (19/19), `drawings-edit.spec.mjs` | 17 tools; the horizontal-line one-click and in-page text-editor specs pass, which supersedes the DEF-A2-002 / DEF-A2-003 symptoms (no formal closure entry in `docs/qa/DEFECTS.md`) |
 | D09 | OD-03 | Yes — `layouts.spec.mjs` (7/7) | 9 layouts up to 16 charts; link groups A–D |
 | D10 | OD-03, OD-19 | — | Not on `717abe6`; execution order item (8) |
 | D11 | OD-03, OD-23, OD-24 | Yes — `layouts.spec.mjs` "workspace: restored on reload…" | Workspace schema v3 |
-| D12 | OD-23 | Yes — trust badge in root `e2e/` (CI on published SHA) | — |
+| D12 | OD-23 | Yes — trust fields asserted in root `e2e/specs/api.spec.js` (CI on published SHA) | — |
 | D13 | OD-24 | Yes — workspace JSON export/import (`layouts.spec.mjs`), drawings import/export (`drawings-edit.spec.mjs`), CSV import | Chart-data export not found; execution order item (4) |
 | D14 | OD-07 | Yes, with one failing spec — `replay.spec.mjs` 3/4 (DEF-W4-001) | 9 speeds; multi-chart replay present |
 | D15 | OD-08 | Yes (price/indicator alerts) — `wave2-ai.spec.mjs` | MTF alert conditions absent; execution order item (5) |
