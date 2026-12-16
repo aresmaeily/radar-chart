@@ -24,3 +24,22 @@ Progress log (one line per item, appended as work completes):
 - `packages/chart-core npm test` → `# tests 178 # pass 178 # fail 0`
 - `apps/web npm run build` → exit 0; `npm test` → `# tests 99 # pass 99 # fail 0`
 - `scripts/check_governance.py .` → `gates closed: scanned 200 source files, no gate opened`
+
+## Wave 4 (2026-12-17) — D15 governed MTF alerts, D19 walk-forward completion
+Base: merged `exec/master-directive-2026-12-11` @ 717abe6 (clean merge). Identity: Hark Agent4. Agent 3b's `services/quant/screener.py` / `screener-panel.js` untouched.
+
+| Commit | Item |
+|---|---|
+| 9f1937c | D15: chart-core `src/mtf-alerts.js` (`evaluateMtfCondition`, closed-bucket-only via `mtfAlign`, per-row look-ahead refusal) + engine ops `alerts.mtf` / `alerts.mtfValidate`; `services/quant/alerts.py` kind `mtf`, lifecycle created→armed→triggered→acknowledged / expired / disabled (`LIFECYCLE_REFUSED` 409), hash-chained append-only audit incl. refusals (verified on load; tamper ⇒ refuse start), transactional evaluate (copy + atomic commit, `.bak`), provenance + `verified:false` / SYNTHETIC_OR_PAPER on every event, dedup key = rule+condition hash+bar+event; `/v1/alerts/{id}/acknowledge`, `/disable`, `GET /v1/alerts/audit`, actor = principal id; OpenAPI snapshot regenerated; alerts panel MTF condition rows (local eval with the same chart-core code + server registration, ack/disable buttons). |
+| 53cb65d | D19: `research.walk_forward` annualised WFE per fold + `summary.wfe` / `wfe_pooled` (null when IS ≤ 0), counted OOS-exactly-once (refuses otherwise), `separation_checks` (refuses on violation), per-fold `oos_execution` + `timing` (outside digest), `assumptions` (PROVISIONAL TSE fees + sources, slippage, liquidity, settlement); `robustness_report` (±pct one-at-a-time perturbation over the same OOS windows + seeded OOS-trade Monte Carlo); API `seed`, `robustness` (default on, null skips); backtest panel shows all of it; docs `docs/quant/BACKTEST_METHODOLOGY.md §5a`, `docs/quant/ALERTS_GOVERNED.md`. |
+
+Commands + results (this worktree, after 53cb65d):
+- `verify_import.py` → `entries=258 … ok=True`
+- pytest `tests` + `upstream/shekar-saham/backend/tests` (2027 collected; run in chunks for the 120 s tool limit) → all chunks pass, 0 failed
+- chart-core `npm test` → `# pass 187 # fail 0`; apps/web `npm run build` + `npm test` → `# pass 172 # fail 0`
+- `check_governance.py .` → `gates closed: scanned 282 source files, no gate opened`
+- e2e (E2E_PORT=4749, real chart_api, Chromium 1259): `alerts-mtf.spec.mjs` 1 passed; `backtest-wf-d19.spec.mjs` 1 passed (digest reproduced on 2nd run); `wave2-quant.spec.mjs` + `qa-wave3.spec.mjs` 8 passed, 1 skipped (the by-design "no quant routes" case).
+
+New tests: `packages/chart-core/test/mtf-alerts.test.js` (6), `tests/quant/test_mtf_alerts.py` (15 incl. 3 crash points), `tests/product/test_api_v1_signals.py::test_d15_*` (2), `apps/web/test/alerts-mtf.test.js` (3), `tests/quant/test_walk_forward_d19.py` (9), `tests/product/test_api_v1_quant.py::test_d19_*` (1), `apps/web/test/backtest-wf-d19.test.js` (2, captured real response), 2 e2e specs.
+
+Status (honest vocabulary): D15 MTF alerts — Implemented, Tested (unit/HTTP/real-browser e2e on synthetic data); not CI verified on a published SHA; delivery in-app only (gate closed). D19 — Implemented, Tested; fees PROVISIONAL. Not done / limits: robustness is one-parameter-at-a-time (no joint surface, no deflated Sharpe / reality check); an MTF alert is bound to its base timeframe (a chart on another timeframe does not evaluate it locally); `docs/benchmark/STATUS.md` rows D15/D19 not edited here (Agent 2 is reconciling that file concurrently) — proposed: D15 PARTIAL → IMPLEMENTED_TESTED, D19 IMPLEMENTED_PARTIALLY_TESTED → IMPLEMENTED_TESTED, both pending CI on a published SHA.

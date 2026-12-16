@@ -397,30 +397,65 @@ export function mountBacktestPanel({ root, doc, app, client, dock }) {
     return state.walkforward;
   }
 
+  const wfeText = (v) => (v === null || v === undefined ? 'تعریف‌نشده (IS ≤ ۰)' : faNumber(v));
+
   function renderWalkForward(r, inputLabel) {
     clear(out);
     const s = r.summary ?? {};
     const tbody = h(doc, 'tbody', {});
+    const timing = Object.fromEntries((r.timing?.per_fold ?? []).map((t) => [t.fold, t]));
     for (const f of r.folds ?? []) {
       tbody.appendChild(h(doc, 'tr', { class: 'wf-fold', dataset: { fold: String(f.fold) } },
         h(doc, 'td', { text: faNumber(f.fold + 1, 0) }),
         h(doc, 'td', { class: 'mono', text: JSON.stringify(f.selected_params ?? {}) }),
         h(doc, 'td', { class: 'mono', text: faPercent((f.is_metrics?.total_return ?? NaN) * 100) }),
         h(doc, 'td', { class: 'mono', text: faPercent((f.oos_metrics?.total_return ?? NaN) * 100) }),
-        h(doc, 'td', { class: 'mono', text: faNumber(f.oos_metrics?.sharpe) })));
+        h(doc, 'td', { class: 'mono', text: faNumber(f.oos_metrics?.sharpe) }),
+        h(doc, 'td', { class: 'mono', dataset: { metric: 'wfe' }, text: wfeText(f.wfe) }),
+        h(doc, 'td', { class: 'mono', text: f.oos_execution ? `${faNumber(f.oos_execution.trades, 0)} · ${faNumber(f.oos_execution.fees_and_costs, 0)}` : '—' }),
+        h(doc, 'td', { class: 'mono', text: timing[f.fold] ? `${faNumber(timing[f.fold].is_selection_ms, 0)}/${faNumber(timing[f.fold].oos_eval_ms, 0)}` : '—' }),
+        h(doc, 'td', { class: 'mono', dataset: { metric: 'oos_eval_count' }, text: faNumber(f.oos_eval_count, 0) })));
     }
+    const rob = r.robustness;
+    const a = r.assumptions;
     out.append(
       trustBanner(r.trust, `واک‌فوروارد ${r.mode ?? ''} روی ${inputLabel}؛ فقط نتایج خارج از نمونه (OOS) معتبرند.`),
       h(doc, 'dl', { class: 'ai-meta', id: 'wf-summary', dataset: { runId: r.run_id ?? '' } },
         h(doc, 'dt', { text: 'تعداد بخش' }), h(doc, 'dd', { text: faNumber((r.folds ?? []).length, 0) }),
         h(doc, 'dt', { text: 'بازده زنجیره‌ای OOS' }), h(doc, 'dd', { dataset: { metric: 'oos_chained_return' }, text: faPercent((s.oos_chained_return ?? NaN) * 100) }),
         h(doc, 'dt', { text: 'بخش‌های OOS مثبت' }), h(doc, 'dd', { text: faNumber(s.oos_positive_folds, 0) }),
-        h(doc, 'dt', { text: 'کارایی WFO' }), h(doc, 'dd', { text: faNumber(s.wfo_efficiency) }),
-        h(doc, 'dt', { text: 'نقاط شبکه' }), h(doc, 'dd', { text: faNumber(r.grid_points, 0) })),
+        h(doc, 'dt', { text: 'کارایی WFO (بازده هر کندل)' }), h(doc, 'dd', { text: faNumber(s.wfo_efficiency) }),
+        h(doc, 'dt', { text: 'WFE سالانه (میانگین)' }), h(doc, 'dd', { dataset: { metric: 'wfe' }, text: wfeText(s.wfe) }),
+        h(doc, 'dt', { text: 'WFE سالانه (تجمیعی)' }), h(doc, 'dd', { dataset: { metric: 'wfe_pooled' }, text: wfeText(s.wfe_pooled) }),
+        h(doc, 'dt', { text: 'نقاط شبکه' }), h(doc, 'dd', { text: faNumber(r.grid_points, 0) }),
+        r.result_digest ? [h(doc, 'dt', { text: 'digest (تکرارپذیر)' }), h(doc, 'dd', { class: 'mono', id: 'wf-digest', text: String(r.result_digest).slice(0, 16) })] : null,
+        r.seed !== undefined ? [h(doc, 'dt', { text: 'seed' }), h(doc, 'dd', { class: 'mono', text: String(r.seed) })] : null),
       h(doc, 'table', { class: 'w2-table', id: 'wf-folds' },
-        h(doc, 'thead', {}, h(doc, 'tr', {}, ['بخش', 'پارامتر انتخابی', 'بازده IS', 'بازده OOS', 'شارپ OOS'].map((t) => h(doc, 'th', { text: t })))),
+        h(doc, 'thead', {}, h(doc, 'tr', {}, ['بخش', 'پارامتر انتخابی', 'بازده IS', 'بازده OOS', 'شارپ OOS', 'WFE', 'معاملات · هزینه OOS', 'زمان IS/OOS (ms)', 'دفعات OOS'].map((t) => h(doc, 'th', { text: t })))),
         tbody),
-      s.multiple_testing_note ? h(doc, 'p', { class: 'w2-hint', id: 'wf-note', text: s.multiple_testing_note }) : null);
+      s.wfe_definition ? h(doc, 'p', { class: 'w2-hint', id: 'wf-wfe-def', text: `WFE = بازده سالانه‌شده OOS ÷ بازده سالانه‌شده IS؛ وقتی IS ≤ ۰ باشد «تعریف‌نشده» است. (${s.wfe_definition})` }) : null,
+      s.multiple_testing_note ? h(doc, 'p', { class: 'w2-hint', id: 'wf-note', text: s.multiple_testing_note }) : null,
+      a ? h(doc, 'div', { id: 'wf-assumptions' },
+        h(doc, 'h3', { class: 'ai-section-title', text: 'فرض‌های هزینه، لغزش و نقدشوندگی' }),
+        h(doc, 'ul', { class: 'w2-list' },
+          h(doc, 'li', { dataset: { fee: a.fee_status ?? '' }, text: `کارمزد خرید ${faNumber(a.costs?.buy_commission_pct)}٪ · فروش ${faNumber(a.costs?.sell_commission_pct)}٪ — ${a.fee_status === 'PROVISIONAL' ? 'موقت (PROVISIONAL، سقف‌های قانونی نقل‌شده از کارگزاران)' : a.fee_status}` }),
+          h(doc, 'li', { text: `اسپرد ${faNumber(a.slippage?.spread_pct)}٪ · لغزش ${faNumber(a.slippage?.slippage_pct)}٪` }),
+          h(doc, 'li', { text: `سقف حجم ${faNumber((a.liquidity?.volume_cap_pct ?? NaN) * 100)}٪ کندل اجرا · دامنه نوسان: ${a.liquidity?.price_limits}` }),
+          h(doc, 'li', { text: `اجرا: ${a.execution?.fill_policy} · تأخیر ${faNumber(a.execution?.latency_bars, 0)} کندل · تسویه: ${a.settlement}` }))) : null,
+      rob ? h(doc, 'div', { id: 'wf-robustness' },
+        h(doc, 'h3', { class: 'ai-section-title', text: 'استحکام (حساسیت پارامتر و مونت‌کارلو)' }),
+        h(doc, 'p', { class: 'w2-hint', text: `پارامتر پایه ${JSON.stringify(rob.base_params)} · بازده زنجیره‌ای OOS پایه ${faPercent((rob.base_oos_chained_return ?? NaN) * 100)} · پایداری علامت ${rob.sign_stability === null || rob.sign_stability === undefined ? '—' : faPercent(rob.sign_stability * 100)}` }),
+        h(doc, 'table', { class: 'w2-table', id: 'wf-robust-grid' },
+          h(doc, 'thead', {}, h(doc, 'tr', {}, ['پارامتر', 'تغییر', 'مقدار', 'بازده OOS', 'اختلاف با پایه'].map((t) => h(doc, 'th', { text: t })))),
+          h(doc, 'tbody', {}, (rob.grid ?? []).map((g) => h(doc, 'tr', { class: 'wf-robust-row', dataset: { skipped: String(Boolean(g.skipped)) } },
+            h(doc, 'td', { text: g.param }), h(doc, 'td', { class: 'mono', text: `${g.pct > 0 ? '+' : ''}${faNumber(g.pct, 0)}٪` }),
+            h(doc, 'td', { class: 'mono', text: String(g.value) }),
+            h(doc, 'td', { class: 'mono', text: g.skipped ? 'نامعتبر' : faPercent(g.oos_chained_return * 100) }),
+            h(doc, 'td', { class: 'mono', text: g.skipped ? '—' : faPercent(g.delta_vs_base * 100) }))))),
+        h(doc, 'p', { class: 'w2-hint', id: 'wf-mc', text: rob.monte_carlo_oos_trades?.refused
+          ? `مونت‌کارلو اجرا نشد: ${rob.monte_carlo_oos_trades.message}`
+          : `مونت‌کارلو (${faNumber(rob.monte_carlo_oos_trades?.iterations, 0)} تکرار، seed ${rob.monte_carlo_oos_trades?.seed}) روی ${faNumber(rob.monte_carlo_oos_trades?.trades, 0)} معامله OOS: بازده صدک ۵/۵۰/۹۵ = ${[5, 50, 95].map((q) => faPercent((rob.monte_carlo_oos_trades?.total_return?.[q] ?? NaN) * 100)).join(' / ')} · احتمال زیان ${faPercent((rob.monte_carlo_oos_trades?.prob_loss ?? NaN) * 100)}` }),
+        h(doc, 'p', { class: 'w2-hint', text: 'تشخیصی است: اجراهای تغییر‌یافته هرگز در انتخاب پارامتر استفاده نمی‌شوند.' })) : null);
   }
 
   /** Legacy research lab (used only when /v1 has no backtest, or on demand). */
