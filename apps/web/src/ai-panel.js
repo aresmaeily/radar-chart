@@ -586,6 +586,7 @@ function mountSettings({ root, doc, adapter, settings, storage, session, client,
     }
     await adapter.prefetch();
     onChange?.();
+    app.clearSeriesCache?.(); // DEF-W3-007 memo must not outlive a source change
     for (const c of app.getState().charts) app.loadFor(c.id);
   });
   // API key: sessionStorage only (cleared when the tab closes), never logged, never echoed back.

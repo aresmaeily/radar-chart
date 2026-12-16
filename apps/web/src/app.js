@@ -286,16 +286,54 @@ export function mountApp({
     return state;
   }
 
+  /*
+   * DEF-W3-007: one series request per (adapter source, symbol, timeframe,
+   * limit). Concurrent identical requests share one promise (16 charts + the
+   * side watchlist used to fetch every /v1/bars twice), and a finished result
+   * is reused for a few seconds. The key carries the adapter's source mode and
+   * API state, so switching the data source never serves the old source.
+   */
+  const SERIES_MEMO_MS = 5000;
+  const seriesShared = new Map(); // key -> { promise, at }
+  const adapterIds = new WeakMap();
+  let adapterSeq = 0;
+  function sharedSeries(adapter, request) {
+    if (!adapterIds.has(adapter)) adapterIds.set(adapter, (adapterSeq += 1));
+    const key = [adapterIds.get(adapter), adapter?.mode ?? '', adapter?.apiDown ? 'down' : '', request.symbol, request.timeframe, request.limit].join('|');
+    const now = Date.now();
+    const hit = seriesShared.get(key);
+    if (hit && (hit.pending || now - hit.at < SERIES_MEMO_MS)) return hit.promise;
+    const entry = { pending: true, at: now, promise: null };
+    entry.promise = loadSeries(adapter, request).then(
+      (series) => { entry.pending = false; entry.at = Date.now(); return series; },
+      (error) => { seriesShared.delete(key); throw error; },
+    );
+    seriesShared.set(key, entry);
+    if (seriesShared.size > 200) for (const [k, v] of seriesShared) if (!v.pending && Date.now() - v.at >= SERIES_MEMO_MS) seriesShared.delete(k);
+    return entry.promise;
+  }
+  function clearSeriesCache() {
+    seriesShared.clear();
+  }
+
+  // DEF-W3-007: charts whose series is on its way (their slot shows a loading cue)
+  const loadingCharts = new Map(); // chartId -> request token
+  let loadSeq = 0;
+
   async function loadFor(chartId) {
     const model = chartById(state, chartId);
     if (!model) return;
+    const token = (loadSeq += 1);
+    loadingCharts.set(chartId, token);
+    const done = () => { if (loadingCharts.get(chartId) === token) loadingCharts.delete(chartId); };
     dispatch({ type: 'load/start' });
     try {
-      const series = await loadSeries(pickAdapter(model), {
+      const series = await sharedSeries(pickAdapter(model), {
         symbol: model.symbol,
         timeframe: model.timeframe,
         limit: 1500,
       });
+      done();
       if (!chartById(state, chartId)) return;
       // New data under a running replay would desynchronise the session from
       // what is drawn: end the replay instead of silently mixing series.
@@ -307,7 +345,22 @@ export function mountApp({
       dispatch({ type: 'load/success', chartId, series });
       persist();
     } catch (error) {
+      done();
       dispatch({ type: 'load/error', message: error?.message ?? String(error) });
+    }
+  }
+
+  /** DEF-W3-007: a slot waiting for its first series says so (text + aria-busy), never a blank box. */
+  function syncSlotLoading(entry, model) {
+    const busy = loadingCharts.has(model.id) && !(model.bars?.length > 0);
+    entry.slot.setAttribute('aria-busy', busy ? 'true' : 'false');
+    entry.slot.classList.toggle('loading', busy);
+    if (busy && !entry.loadingEl) {
+      entry.loadingEl = el('div', { className: 'slot-loading', attrs: { role: 'status' }, text: t('در حال بارگذاری داده…', 'Loading data…') });
+      entry.slot.appendChild(entry.loadingEl);
+    } else if (!busy && entry.loadingEl) {
+      entry.loadingEl.parentNode?.removeChild(entry.loadingEl);
+      entry.loadingEl = null;
     }
   }
 
@@ -692,6 +745,7 @@ export function mountApp({
       slot.dataset.index = String(index + 1);
       slot.setAttribute('aria-label', `${t('نمودار', 'Chart')} ${index + 1}: ${model.symbol} ${model.timeframe}`);
       view.model = model;
+      syncSlotLoading(entry, model);
 
       const appearance = appearanceFor(model);
       const appearanceKey = `${prefs.theme}|${prefs.calendar}|${prefs.digits}|${model.timeframe}`;
@@ -1122,7 +1176,7 @@ export function mountApp({
     await Promise.all(symbols.map(async (s) => {
       if (watchCache.has(s.id)) return;
       try {
-        const series = await loadSeries(pickAdapter({ symbol: s.id }), { symbol: s.id, timeframe: '1D', limit: 1500 });
+        const series = await sharedSeries(pickAdapter({ symbol: s.id }), { symbol: s.id, timeframe: '1D', limit: 1500 });
         const bars = series.bars;
         const last = bars.at(-1);
         const prev = bars.at(-2);
@@ -2050,6 +2104,7 @@ export function mountApp({
     render,
     renderSelects,
     loadFor,
+    clearSeriesCache,
     persist,
     hydrate,
     getView: (chartId) => views.get(chartId)?.view,

@@ -208,3 +208,31 @@ test('quant auth-not-configured (401 AUTH_INVALID / ai_code AUTH_NOT_CONFIGURED)
   assert.equal(e.retryAfter, null);
   assert.match(describeApiError(e), /کلید API/);
 });
+
+/* ------------------------------------------------------------ DEF-W3-007 */
+
+test('DEF-W3-007: identical concurrent series requests share one adapter call; slots show a loading cue', async () => {
+  const doc = StubDocument.withIds(REQUIRED_IDS);
+  const recorder = recordingChartFactory();
+  const inner = new SyntheticFeedAdapter();
+  const calls = [];
+  let release;
+  const gate = new Promise((r) => { release = r; });
+  const adapter = { sourceKind: 'fixture', listSymbols: () => inner.listSymbols(), getSeries: async (req) => { calls.push(`${req.symbol}|${req.timeframe}`); await gate; return inner.getSeries(req); } };
+  const app = mountApp({ document: doc, createChart: recorder.createChart, adapters: [adapter], storage: new MemoryStorage(), autoLoad: false });
+  const id = app.getState().charts[0].id;
+  const p = Promise.all([app.loadFor(id), app.loadFor(id), app.loadFor(id)]);
+  await tick();
+  const slot = doc.getElementById(`chart-slot-${id}`);
+  assert.equal(slot.getAttribute('aria-busy'), 'true');
+  assert.match(text(slot), /در حال بارگذاری/);
+  release();
+  await p;
+  assert.equal(calls.length, 1, `one adapter call, got ${calls.join(', ')}`);
+  assert.equal(slot.getAttribute('aria-busy'), 'false');
+  assert.doesNotMatch(text(slot), /در حال بارگذاری/);
+  assert.ok(app.getState().charts[0].bars.length > 0);
+  app.clearSeriesCache();
+  await app.loadFor(id);
+  assert.equal(calls.length, 2, 'clearSeriesCache forces a fresh request');
+});
