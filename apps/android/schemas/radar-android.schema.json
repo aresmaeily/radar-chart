@@ -1,0 +1,21 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "radar-chart/android/radar-android.schema.json",
+  "title": "RADAR CHART Android release config",
+  "type": "object",
+  "required": ["apiOrigins", "versionName", "versionCode", "minSdk"],
+  "additionalProperties": false,
+  "properties": {
+    "$comment": { "type": "string" },
+    "apiOrigins": {
+      "description": "Allowlisted API origins: https only, explicit host, no path, no wildcard, no userinfo.",
+      "type": "array",
+      "uniqueItems": true,
+      "maxItems": 4,
+      "items": { "type": "string", "pattern": "^https://[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?(?:\\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)+(?::[0-9]{1,5})?$" }
+    },
+    "versionName": { "type": "string", "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$" },
+    "versionCode": { "type": "integer", "minimum": 1, "maximum": 2100000000 },
+    "minSdk": { "type": "integer", "minimum": 24 }
+  }
+}

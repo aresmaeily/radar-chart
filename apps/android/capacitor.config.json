@@ -1,0 +1,20 @@
+{
+  "appId": "com.radar.chart",
+  "appName": "رادار چارت",
+  "webDir": "www",
+  "loggingBehavior": "none",
+  "server": {
+    "androidScheme": "https",
+    "hostname": "localhost",
+    "cleartext": false,
+    "allowNavigation": []
+  },
+  "android": {
+    "allowMixedContent": false,
+    "captureInput": false,
+    "webContentsDebuggingEnabled": false,
+    "initialFocus": true,
+    "useLegacyBridge": false
+  },
+  "plugins": {}
+}

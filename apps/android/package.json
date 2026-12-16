@@ -1,0 +1,24 @@
+{
+  "name": "radar-chart-android",
+  "version": "0.2.0",
+  "private": true,
+  "description": "RADAR CHART Android shell (Capacitor) over the built apps/web",
+  "license": "UNLICENSED",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "test": "node --test test/*.test.js",
+    "stage-web": "node scripts/stage-web.js",
+    "cap:add": "cap add android",
+    "overrides": "node scripts/apply-overrides.js",
+    "prepare:android": "node scripts/stage-web.js && cap add android && node scripts/apply-overrides.js",
+    "sync": "node scripts/stage-web.js && cap sync android && node scripts/apply-overrides.js"
+  },
+  "dependencies": {
+    "@capacitor/android": "8.7.1",
+    "@capacitor/core": "8.7.1"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "8.7.1",
+    "ajv": "8.20.0"
+  }
+}

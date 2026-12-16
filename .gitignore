@@ -14,5 +14,6 @@ playwright-report/
 dist-release/
 apps/desktop/web-dist/
 apps/desktop/dist-electron/
+apps/android/www/
 !apps/desktop/build/
 var/
