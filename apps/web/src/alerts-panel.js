@@ -6,12 +6,19 @@
  * previous and the newest bar, never on a level that was already beyond the
  * threshold when the alert was created; each bar can fire an alert at most once.
  *
+ * Multi-timeframe alerts (D15, kind 'mtf'): rows of conditions on the chart's
+ * timeframe and coarser ones (e.g. [1D] close > SMA(50) AND [60m] RSI(14) < 30),
+ * evaluated with chart-core `evaluateMtfCondition` — the same code the server
+ * runs — so a higher-timeframe row reads only buckets that have CLOSED by the
+ * newest bar's close. They fire when the combined condition turns true.
+ *
  * External notifications (push / email / SMS / webhook) are gated off by
  * EXTERNAL_NOTIFICATIONS_ENABLED=0. The panel says so and never calls them; a
  * fired alert is shown in-app only.
  */
 
 import { compute } from '../../../packages/chart-core/src/indicators.js';
+import { evaluateMtfCondition, normalizeMtfCondition, describeMtfCondition, MTF_OPS } from '../../../packages/chart-core/src/mtf-alerts.js';
 import { detectFeatures, isAuthRefusal } from './api-client.js';
 import { clear, faNumber, h, refusalBox } from './panel-dom.js';
 import { formatDate } from './jalali.js';
@@ -19,12 +26,64 @@ import { formatDate } from './jalali.js';
 export const ALERTS_KEY = 'radar.wave2.alerts';
 export const ALERT_INDICATORS = Object.freeze(['SMA', 'EMA', 'RSI', 'CCI', 'WILLIAMS_R', 'ATR']);
 const COND_FA = Object.freeze({ 'cross-up': 'عبور به بالا', 'cross-down': 'عبور به پایین' });
+export const MTF_TIMEFRAMES = Object.freeze(['base', '15m', '1h', '4h', '1D', '1W', '1M']);
+export const MTF_OPERANDS = Object.freeze(['close', 'level', 'SMA', 'EMA', 'RSI', 'CCI', 'WILLIAMS_R', 'ATR']);
+const MTF_OP_FA = Object.freeze({ '>': 'بزرگ‌تر از', '<': 'کوچک‌تر از', '>=': 'بزرگ‌تر/مساوی', '<=': 'کوچک‌تر/مساوی', cross_up: 'عبور به بالا', cross_down: 'عبور به پایین' });
+
+/** One UI row -> a chart-core leg. `timeframe: 'base'` means the chart's own timeframe. Pure. */
+export function mtfLegFromRow(row, base) {
+  const operand = (kind, period, level) => {
+    if (kind === 'close') return 'close';
+    if (kind === 'level') {
+      const v = finiteLevel(level);
+      if (v === null) throw new Error('سطح ردیف چند-تایم‌فریمی باید یک عدد معتبر باشد');
+      return v;
+    }
+    if (!ALERT_INDICATORS.includes(kind)) throw new Error('اندیکاتور پشتیبانی نمی‌شود');
+    const p = Number(period);
+    if (!Number.isInteger(p) || p <= 0 || p > 500) throw new Error('دوره نامعتبر است');
+    return { kind: 'indicator', id: kind, params: { period: p } };
+  };
+  if (!MTF_OPS.includes(row.op)) throw new Error('شرط نامعتبر است');
+  return {
+    timeframe: !row.timeframe || row.timeframe === 'base' ? base : row.timeframe,
+    left: operand(row.left ?? 'close', row.leftPeriod, row.leftLevel),
+    op: row.op,
+    right: operand(row.right ?? 'level', row.rightPeriod, row.rightLevel),
+  };
+}
+
+/** Build a local MTF alert from UI rows; validated by chart-core (timeframe nesting, operands). Pure. */
+export function makeMtfAlert({ symbol, base, logic = 'all', rows, now = Date.now() }) {
+  if (!symbol) throw new Error('نماد لازم است');
+  if (!Array.isArray(rows) || rows.length === 0) throw new Error('دست‌کم یک ردیف شرط لازم است');
+  let condition;
+  try {
+    condition = normalizeMtfCondition({ base, logic, legs: rows.map((r) => mtfLegFromRow(r, base)) });
+  } catch (e) {
+    throw new Error(e.code === 'INVALID_TRANSFORMATION' ? `تایم‌فریم ردیف باید درشت‌تر از تایم‌فریم نمودار (${base}) باشد` : e.message);
+  }
+  seq += 1;
+  return { id: `al-${now.toString(36)}-${seq}`, symbol: String(symbol), kind: 'mtf', condition: 'mtf', mtf: condition, value: null,
+    indicator: null, period: null, target: null, createdAt: now, active: true, fired: [] };
+}
+
+const legToServer = (o) => (o.kind === 'close' ? 'close' : o.kind === 'level' ? o.value : { kind: 'indicator', id: o.id, params: o.params });
+
+/** POST /v1/alerts body for an MTF alert (the rule's timeframe is the base). Pure. */
+export function toServerMtfAlert(a, { instrument, armedAt = null } = {}) {
+  const body = { instrument: String(instrument ?? a.symbol), timeframe: a.mtf.base, kind: 'mtf', trigger: 'once', channels: ['in_app'],
+    note: describeAlert(a).slice(0, 500),
+    params: { logic: a.mtf.logic, legs: a.mtf.legs.map((l) => ({ timeframe: l.timeframe, left: legToServer(l.left), op: l.op, right: legToServer(l.right) })) } };
+  if (Number.isFinite(armedAt)) body.armed_at = armedAt;
+  return body;
+}
 
 export function loadAlerts(storage) {
   try {
     const raw = JSON.parse(storage?.getItem?.(ALERTS_KEY) ?? '[]');
     // DEF-W3-004: drop alerts persisted by older builds with no finite level
-    const levelOk = (a) => (a.kind === 'price' || (a.kind === 'indicator' && a.target !== 'price') ? Number.isFinite(a.value) : true);
+    const levelOk = (a) => (a.kind === 'mtf' ? Boolean(a.mtf?.legs?.length) : a.kind === 'price' || (a.kind === 'indicator' && a.target !== 'price') ? Number.isFinite(a.value) : true);
     return Array.isArray(raw) ? raw.filter((a) => a && a.id && a.symbol && a.kind && levelOk(a)) : [];
   } catch {
     return [];
@@ -93,6 +152,17 @@ export function evaluateAlert(alert, bars, lastSeen = null) {
   if (lastSeen === null || lastSeen === undefined || cur.time < lastSeen) return { fire: false, barTime: cur.time, baseline: true };
   if (cur.time === lastSeen) return { fire: false, barTime: cur.time };
   if ((alert.fired ?? []).some((f) => f.barTime === cur.time)) return { fire: false, barTime: cur.time };
+  if (alert.kind === 'mtf') {
+    let rows;
+    try {
+      rows = evaluateMtfCondition(bars, alert.mtf).rows;
+    } catch (e) {
+      return { fire: false, barTime: cur.time, error: e.code ?? 'MTF_FAILED' };
+    }
+    const now = rows[n - 1];
+    const fire = now.ok === true && rows[n - 2].ok !== true;
+    return { fire, barTime: cur.time, detail: { close: cur.close, legs: now.legs } };
+  }
   if (alert.kind === 'price') {
     const fire = crossed(alert.condition, prev.close, alert.value, cur.close, alert.value);
     return { fire, barTime: cur.time, detail: { close: cur.close, prevClose: prev.close, level: alert.value } };
@@ -129,9 +199,10 @@ export function toServerAlert(a, { instrument, timeframe = '1D', armedAt = null 
   return { ...base, kind: 'indicator', params: { indicator, level: a.value, direction: dir } };
 }
 
-const SERVER_EVENT_FA = Object.freeze({ cross_up: 'عبور به بالا', cross_down: 'عبور به پایین', break_up: 'شکست سقف کانال', break_down: 'شکست کف کانال', enter: 'ورود به کانال', pct_move: 'حرکت درصدی' });
+const SERVER_EVENT_FA = Object.freeze({ mtf_condition_met: 'شرط چند-تایم‌فریمی برقرار شد', cross_up: 'عبور به بالا', cross_down: 'عبور به پایین', break_up: 'شکست سقف کانال', break_down: 'شکست کف کانال', enter: 'ورود به کانال', pct_move: 'حرکت درصدی' });
 
 export function describeAlert(a) {
+  if (a.kind === 'mtf') return `${a.symbol}: ${describeMtfCondition(a.mtf)}`;
   const cond = COND_FA[a.condition];
   if (a.kind === 'price') return `${a.symbol}: قیمت ${cond} ${faNumber(a.value)}`;
   if (a.target === 'price') return `${a.symbol}: قیمت ${cond} ${a.indicator}(${faNumber(a.period, 0)})`;
@@ -171,6 +242,56 @@ export function mountAlertsPanel({ root, doc, app, client, storage, announce, do
     h(doc, 'h4', { class: 'ai-section-title', text: 'صندوق رویداد سرور' }),
     serverInbox);
   const server = { features: null, rules: [], inbox: [], lastEvaluation: null };
+  // ---- multi-timeframe condition rows (D15)
+  const mtfRowsEl = h(doc, 'ol', { class: 'w2-list mtf-rows', id: 'alert-mtf-rows' });
+  const mtfLogic = h(doc, 'select', { id: 'alert-mtf-logic', 'aria-label': 'ترکیب شرط‌ها' }, h(doc, 'option', { value: 'all', text: 'همه (و)' }), h(doc, 'option', { value: 'any', text: 'هرکدام (یا)' }));
+  const mtfErr = h(doc, 'p', { class: 'w2-status', id: 'alert-mtf-error', 'aria-live': 'polite' });
+  const mtfRows = [];
+  function addMtfRow(init = {}) {
+    const n = mtfRows.length;
+    const opt = (list, labels = {}) => list.map((v) => h(doc, 'option', { value: v, text: labels[v] ?? v }));
+    const tfLabels = { base: 'تایم‌فریم نمودار' };
+    const opLabels = { close: 'بسته', level: 'سطح' };
+    const tf = h(doc, 'select', { class: 'mtf-tf', 'aria-label': `تایم‌فریم ردیف ${n + 1}` }, opt(MTF_TIMEFRAMES, tfLabels));
+    const left = h(doc, 'select', { class: 'mtf-left', 'aria-label': `عملوند چپ ردیف ${n + 1}` }, opt(MTF_OPERANDS.filter((x) => x !== 'level'), opLabels));
+    const leftPeriod = h(doc, 'input', { class: 'mtf-left-period', type: 'number', min: '1', max: '500', value: '14', 'aria-label': `دوره چپ ردیف ${n + 1}` });
+    const op = h(doc, 'select', { class: 'mtf-op', 'aria-label': `شرط ردیف ${n + 1}` }, opt(MTF_OPS, MTF_OP_FA));
+    const right = h(doc, 'select', { class: 'mtf-right', 'aria-label': `عملوند راست ردیف ${n + 1}` }, opt(MTF_OPERANDS, opLabels));
+    const rightPeriod = h(doc, 'input', { class: 'mtf-right-period', type: 'number', min: '1', max: '500', value: '50', 'aria-label': `دوره راست ردیف ${n + 1}` });
+    const rightLevel = h(doc, 'input', { class: 'mtf-right-level', type: 'number', step: 'any', placeholder: 'سطح', 'aria-label': `سطح ردیف ${n + 1}` });
+    for (const [el, v] of [[tf, init.timeframe ?? 'base'], [left, init.left ?? 'close'], [leftPeriod, init.leftPeriod], [op, init.op ?? '>'], [right, init.right ?? 'level'], [rightPeriod, init.rightPeriod], [rightLevel, init.rightLevel]]) {
+      if (v !== undefined && v !== null) el.value = String(v);
+    }
+    const sync = () => {
+      leftPeriod.hidden = left.value === 'close';
+      rightPeriod.hidden = right.value === 'close' || right.value === 'level';
+      rightLevel.hidden = right.value !== 'level';
+    };
+    left.addEventListener('change', sync);
+    right.addEventListener('change', sync);
+    const row = { tf, left, leftPeriod, op, right, rightPeriod, rightLevel };
+    const li = h(doc, 'li', { class: 'mtf-row', dataset: { row: String(n) } }, tf, left, leftPeriod, op, right, rightPeriod, rightLevel,
+      h(doc, 'button', { type: 'button', class: 'icon-btn mtf-remove', 'aria-label': `حذف ردیف ${n + 1}`, text: '✕', onclick: () => {
+        const k = mtfRows.indexOf(row);
+        if (k >= 0) mtfRows.splice(k, 1);
+        if (typeof li.remove === 'function') li.remove(); else li.parentNode?.removeChild(li);
+      } }));
+    row.li = li;
+    mtfRows.push(row);
+    mtfRowsEl.appendChild(li);
+    sync();
+    return row;
+  }
+  const readMtfRows = () => mtfRows.map((r) => ({ timeframe: r.tf.value, left: r.left.value, leftPeriod: r.leftPeriod.value, op: r.op.value,
+    right: r.right.value, rightPeriod: r.rightPeriod.value, rightLevel: r.rightLevel.value }));
+  const mtfSection = h(doc, 'div', { class: 'alerts-mtf', id: 'alert-mtf-section' },
+    h(doc, 'h3', { class: 'ai-section-title', text: 'هشدار چند-تایم‌فریمی' }),
+    h(doc, 'p', { class: 'w2-hint', text: 'هر ردیف روی تایم‌فریم خودش سنجیده می‌شود؛ ردیف تایم‌فریم بالاتر فقط کندلِ بسته‌شده را می‌بیند (بدون نگاه به آینده).' }),
+    mtfRowsEl,
+    h(doc, 'div', { class: 'w2-row' }, mtfLogic,
+      h(doc, 'button', { type: 'button', class: 'button', id: 'alert-mtf-add', text: 'افزودن ردیف شرط', onclick: () => addMtfRow() }),
+      h(doc, 'button', { type: 'button', class: 'button primary', id: 'alert-mtf-create', text: 'ساخت هشدار چند-تایم‌فریمی', onclick: () => createMtf() })),
+    mtfErr);
 
   const syncKind = () => {
     indFields.hidden = kind.value !== 'indicator';
@@ -189,6 +310,7 @@ export function mountAlertsPanel({ root, doc, app, client, storage, announce, do
         h(doc, 'label', { class: 'w2-field', id: 'alert-server-toggle', hidden: true }, serverToggle, ' همچنین روی سرور ثبت شود'),
         h(doc, 'button', { type: 'submit', class: 'button primary', id: 'alert-create', text: 'ساخت هشدار' }))),
     err,
+    mtfSection,
     h(doc, 'h3', { class: 'ai-section-title', text: 'هشدارهای فعال' }), list,
     h(doc, 'h3', { class: 'ai-section-title', text: 'رویدادها' }), logEl,
     serverSection,
@@ -219,6 +341,27 @@ export function mountAlertsPanel({ root, doc, app, client, storage, announce, do
     }
   }
 
+  function createMtf() {
+    mtfErr.textContent = '';
+    mtfErr.className = 'w2-status';
+    try {
+      fillSymbol();
+      const chart = activeChart();
+      const a = makeMtfAlert({ symbol: symbol.value.trim() || chart?.symbol, base: chart?.timeframe ?? '1D', logic: mtfLogic.value || 'all', rows: readMtfRows() });
+      alerts = [...alerts, a];
+      saveAlerts(storage, alerts);
+      evaluateAll(app.getState());
+      render();
+      mtfErr.textContent = `هشدار چند-تایم‌فریمی ساخته شد: ${describeAlert(a)}`;
+      if (serverToggle.checked && server.features?.alerts) createServer(a);
+      return a;
+    } catch (error) {
+      mtfErr.textContent = error.message;
+      mtfErr.className = 'w2-status warn';
+      return null;
+    }
+  }
+
   function remove(id) {
     alerts = alerts.filter((a) => a.id !== id);
     saveAlerts(storage, alerts);
@@ -245,6 +388,7 @@ export function mountAlertsPanel({ root, doc, app, client, storage, announce, do
       if (!bars?.length) continue;
       for (const a of alerts) {
         if (a.symbol !== chart.symbol || !a.active) continue;
+        if (a.kind === 'mtf' && a.mtf?.base !== chart.timeframe) continue; // an MTF alert is bound to its base timeframe
         const key = `${a.id}|${chart.id}`;
         const r = evaluateAlert(a, bars, seen.has(key) ? seen.get(key) : null);
         if (r.barTime !== undefined) seen.set(key, r.barTime);
@@ -281,7 +425,10 @@ export function mountAlertsPanel({ root, doc, app, client, storage, announce, do
   async function createServer(a) {
     const chart = activeChart();
     const bars = chart && chart.symbol === a.symbol ? app.visibleBars?.(chart.id) ?? [] : [];
-    const spec = toServerAlert(a, { instrument: instrumentFor(a.symbol), timeframe: chart?.timeframe ?? '1D', armedAt: bars.length ? bars[bars.length - 1].time : null });
+    const armedAt = bars.length ? bars[bars.length - 1].time : null;
+    const spec = a.kind === 'mtf'
+      ? toServerMtfAlert(a, { instrument: instrumentFor(a.symbol), armedAt })
+      : toServerAlert(a, { instrument: instrumentFor(a.symbol), timeframe: chart?.timeframe ?? '1D', armedAt });
     try {
       const rule = await client.alerts.create(spec);
       a.serverId = rule?.id ?? null;
@@ -299,8 +446,14 @@ export function mountAlertsPanel({ root, doc, app, client, storage, announce, do
   function renderServer() {
     clear(serverList);
     for (const r of server.rules) {
-      serverList.appendChild(h(doc, 'li', { class: 'alert-server-item', dataset: { alertId: r.id, status: r.status, fired: String(r.fired_count ?? 0) } },
-        h(doc, 'span', { class: 'mono', text: `${r.instrument} · ${r.kind} ${JSON.stringify(r.params)} · ${r.status} · ${faNumber(r.fired_count ?? 0, 0)} بار` }),
+      serverList.appendChild(h(doc, 'li', { class: 'alert-server-item', dataset: { alertId: r.id, status: r.status, lifecycle: r.lifecycle ?? '', fired: String(r.fired_count ?? 0) } },
+        h(doc, 'span', { class: 'mono', text: `${r.instrument} · ${r.kind} ${JSON.stringify(r.params)} · ${r.lifecycle ?? r.status} · ${faNumber(r.fired_count ?? 0, 0)} بار` }),
+        r.lifecycle === 'triggered' && client.alerts.acknowledge
+          ? h(doc, 'button', { type: 'button', class: 'button alert-server-ack', 'aria-label': 'تأیید رویداد هشدار سرور', text: 'تأیید', onclick: () => lifecycleServer(r.id, 'acknowledge') })
+          : null,
+        (r.lifecycle === 'created' || r.lifecycle === 'armed' || r.lifecycle === 'triggered') && client.alerts.disable
+          ? h(doc, 'button', { type: 'button', class: 'button alert-server-disable', 'aria-label': 'غیرفعال‌کردن هشدار سرور', text: 'غیرفعال', onclick: () => lifecycleServer(r.id, 'disable') })
+          : null,
         h(doc, 'button', { type: 'button', class: 'icon-btn', 'aria-label': 'حذف هشدار سرور', text: '✕', onclick: () => removeServer(r.id) })));
     }
     clear(serverInbox);
@@ -320,6 +473,20 @@ export function mountAlertsPanel({ root, doc, app, client, storage, announce, do
       renderServer();
     } catch (error) {
       showServerError(error, 'فهرست هشدارهای سرور دریافت نشد');
+    }
+  }
+
+  /** Lifecycle actions (author key): triggered -> acknowledged, created/armed/triggered -> disabled; refusals shown as-is. */
+  async function lifecycleServer(id, action) {
+    try {
+      const rule = await client.alerts[action](id);
+      clear(serverStatus);
+      serverStatus.textContent = `وضعیت هشدار ${id}: ${rule?.lifecycle ?? '—'}`;
+      await refreshServer();
+      return rule;
+    } catch (error) {
+      showServerError(error, action === 'acknowledge' ? 'تأیید هشدار سرور ناموفق بود' : 'غیرفعال‌کردن هشدار سرور ناموفق بود');
+      return null;
     }
   }
 
@@ -384,6 +551,7 @@ export function mountAlertsPanel({ root, doc, app, client, storage, announce, do
 
   app.subscribe?.((st) => evaluateAll(st));
   syncKind();
+  addMtfRow({ timeframe: '1D', left: 'close', op: '>', right: 'SMA', rightPeriod: 50 });
   render();
   let shown = false;
   return {
@@ -394,6 +562,10 @@ export function mountAlertsPanel({ root, doc, app, client, storage, announce, do
     evaluateAll,
     server,
     createServer,
+    createMtf,
+    lifecycleServer,
+    addMtfRow,
+    mtfRows,
     evaluateServer,
     refreshServer,
     probeServer,

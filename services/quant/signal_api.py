@@ -15,6 +15,7 @@ from services.chart_api.governance import Gates
 from services.chart_api.v1 import models as m
 from services.chart_api.v1.errors import Refusal, RefusalCode
 from services.quant import screener as scr
+from services.chart_api.auth import Principal
 from services.quant.alerts import AlertEngine, AlertError
 from services.quant.authz import require_author
 from services.quant.service import engine_indicators
@@ -43,7 +44,17 @@ def reset_alert_engine_for_tests() -> None:
         _ENGINE = None
 
 
+def engine_mtf(bars: list[dict], condition: dict, calendar_id: str | None) -> dict:
+    """chart-core evaluateMtfCondition via the engine bridge (one implementation for server and browser)."""
+    try:
+        return get_engine().call("alerts.mtf", {"bars": bars, "condition": condition, "calendarId": calendar_id})
+    except EngineRefusal as exc:
+        raise AlertError(exc.code if exc.code in RefusalCode.__members__ else "INVALID_INPUT", str(exc), exc.detail) from exc
+
+
 def _refuse(exc: Exception) -> Refusal:
+    if isinstance(exc, AlertError) and exc.code == "LOOKAHEAD":
+        return Refusal(RefusalCode.ENGINE_ERROR, str(exc), {"alert_code": "LOOKAHEAD"})
     if isinstance(exc, StrategyError):
         code = exc.code if exc.code in RefusalCode.__members__ else "INVALID_INPUT"
         return Refusal(code, str(exc), exc.detail)
@@ -65,8 +76,9 @@ def _synthetic(instrument: str, timeframe: str, as_of: date, lookback_days: int,
 class AlertCreate(BaseModel):
     instrument: str = Field(min_length=1, max_length=64)
     timeframe: str = Field("1D", max_length=12)
-    kind: Literal["price", "indicator", "channel", "pct_move"]
-    params: dict[str, Any]
+    kind: Literal["price", "indicator", "channel", "pct_move", "mtf"]
+    params: dict[str, Any] = Field(description="kind-specific; mtf: {logic: all|any, legs: [{timeframe, left, op: > < >= <= cross_up cross_down, right}], calendar_id?} "
+                                               "where left/right are 'close', a finite number, or {kind:'indicator', id, params, output?}; the rule's timeframe is the base")
     trigger: Literal["once", "every"] = "once"
     cooldown_bars: int = Field(0, ge=0, le=10_000)
     channels: list[str] = Field(default_factory=lambda: ["in_app"], max_length=6)
@@ -92,12 +104,33 @@ async def list_alerts() -> dict[str, Any]:
             "delivery_note": "in-app only; external channels are blocked while EXTERNAL_NOTIFICATIONS_ENABLED=0"}
 
 
-@router.post("/alerts", status_code=201, dependencies=[Depends(require_author)])
-async def create_alert(payload: AlertCreate) -> dict[str, Any]:
+@router.post("/alerts", status_code=201)
+async def create_alert(payload: AlertCreate, principal: Principal = Depends(require_author)) -> dict[str, Any]:
+    eng = alert_engine()
     try:
-        return alert_engine().create(payload.model_dump())
+        if payload.kind == "mtf":
+            # Timeframe nesting / operand rules are chart-core's (same validator the browser uses); refusals are audited.
+            from services.quant.alerts import validate_rule, mtf_condition_spec
+
+            try:
+                rule = validate_rule(payload.model_dump())
+                await run_in_threadpool(get_engine().call, "alerts.mtfValidate", {"condition": mtf_condition_spec(rule)})
+            except EngineRefusal as exc:
+                eng.record_refusal(principal.id, "create", exc.code, str(exc))
+                raise Refusal(exc.code if exc.code in RefusalCode.__members__ else RefusalCode.INVALID_INPUT, str(exc), exc.detail) from None
+            except AlertError:
+                pass  # create() below records the refusal and raises
+        return eng.create(payload.model_dump(), actor=principal.id)
     except AlertError as exc:
         raise _refuse(exc) from exc
+
+
+@router.get("/alerts/audit")
+async def alert_audit(alert_id: str | None = None, limit: int = 500) -> dict[str, Any]:
+    """Append-only, hash-chained audit trail (every lifecycle step and refusal: who / when / what)."""
+    eng = alert_engine()
+    return {"chain": eng.verify_audit(), "records": eng.audit_for(alert_id, limit),
+            "lifecycle": ["created", "armed", "triggered", "acknowledged", "expired", "disabled"]}
 
 
 @router.get("/alerts/inbox")
@@ -114,15 +147,31 @@ async def get_alert(alert_id: str) -> dict[str, Any]:
     return rule
 
 
-@router.delete("/alerts/{alert_id}", dependencies=[Depends(require_author)])
-async def delete_alert(alert_id: str) -> dict[str, Any]:
-    if not alert_engine().delete(alert_id):
+@router.delete("/alerts/{alert_id}")
+async def delete_alert(alert_id: str, principal: Principal = Depends(require_author)) -> dict[str, Any]:
+    if not alert_engine().delete(alert_id, actor=principal.id):
         raise Refusal(RefusalCode.NOT_FOUND, f"no alert {alert_id!r}")
     return {"deleted": alert_id}
 
 
-@router.post("/alerts/evaluate", dependencies=[Depends(require_author)])
-async def evaluate_alerts(payload: AlertEvaluate) -> dict[str, Any]:
+@router.post("/alerts/{alert_id}/acknowledge")
+async def acknowledge_alert(alert_id: str, principal: Principal = Depends(require_author)) -> dict[str, Any]:
+    try:
+        return alert_engine().acknowledge(alert_id, actor=principal.id)
+    except AlertError as exc:
+        raise _refuse(exc) from exc
+
+
+@router.post("/alerts/{alert_id}/disable")
+async def disable_alert(alert_id: str, principal: Principal = Depends(require_author)) -> dict[str, Any]:
+    try:
+        return alert_engine().disable(alert_id, actor=principal.id)
+    except AlertError as exc:
+        raise _refuse(exc) from exc
+
+
+@router.post("/alerts/evaluate")
+async def evaluate_alerts(payload: AlertEvaluate, principal: Principal = Depends(require_author)) -> dict[str, Any]:
     eng = alert_engine()
     ids = payload.ids or [rid for rid, r in eng.rules.items() if r["status"] == "active"]
 
@@ -136,10 +185,12 @@ async def evaluate_alerts(payload: AlertEvaluate) -> dict[str, Any]:
             key = (rule["instrument"], rule["timeframe"])
             if key not in cache:
                 if payload.bars and rule["instrument"] in payload.bars:
-                    cache[key] = [b.model_dump(exclude_unset=True) for b in payload.bars[rule["instrument"]]]
+                    cache[key] = ([b.model_dump(exclude_unset=True) for b in payload.bars[rule["instrument"]]], "caller_bars (unverified)")
                 else:
-                    cache[key] = _synthetic(rule["instrument"], rule["timeframe"], payload.as_of, payload.lookback_days, payload.seed)
-            ev = eng.evaluate(rid, cache[key], engine_indicators, forming_last=payload.forming_last)
+                    cache[key] = (_synthetic(rule["instrument"], rule["timeframe"], payload.as_of, payload.lookback_days, payload.seed),
+                                  f"synthetic chart-core bars.series seed={payload.seed} as_of={payload.as_of.isoformat()}")
+            ev = eng.evaluate(rid, cache[key][0], engine_indicators, forming_last=payload.forming_last, mtf_provider=engine_mtf,
+                              data_source=cache[key][1], actor=principal.id)
             per[rid] = {"fired": len(ev), "status": eng.rules[rid]["status"]}
             events += ev
         return {"evaluated": len(ids), "events": events, "rules": per, "trust": "SYNTHETIC_OR_PAPER"}

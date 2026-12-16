@@ -56,4 +56,21 @@ export function install(register, core, refusal) {
     if (core.mtfAlign) return core.mtfAlign(bars, { base, higher, calendarId });
     return { rows: core.alignmentMatrix(bars, higher) };
   });
+
+  // D15: multi-timeframe alert condition over CLOSED base bars (closed-bucket-only alignment, look-ahead refused).
+  register('alerts.mtfValidate', ({ condition }) => {
+    try { return core.normalizeMtfCondition(condition); } catch (e) {
+      if (e instanceof core.MtfAlertError) throw refusal(e.code, e.message, { mtf_code: e.code });
+      throw e;
+    }
+  });
+  register('alerts.mtf', ({ bars, condition, calendarId = null }) => {
+    try {
+      const res = core.evaluateMtfCondition(bars, condition, { calendarId });
+      return { condition: res.condition, provenance: res.provenance, rows: res.rows };
+    } catch (e) {
+      if (e instanceof core.MtfAlertError) throw refusal(e.code === 'LOOKAHEAD' ? 'ENGINE_ERROR' : e.code, e.message, { mtf_code: e.code });
+      throw e;
+    }
+  });
 }

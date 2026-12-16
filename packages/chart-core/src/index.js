@@ -17,6 +17,7 @@ export * from './workspace.js';
 export * from './data/adapter.js';
 export * from './replay.js';
 export * from './mtf.js';
+export * from './mtf-alerts.js';
 export * from './indicator-package.js';
 export * from './calendar/index.js';
 export * from './market/index.js';

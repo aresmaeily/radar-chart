@@ -118,3 +118,61 @@ def test_def_w3_004_price_alert_without_a_finite_level_is_refused_422(client):
     r = client.post("/v1/alerts", json={"instrument": "IR_TSE:FOLD", "kind": "indicator", "params": {"indicator": {"id": "RSI", "params": {"period": 14}}, "level": None}})
     assert r.status_code == 422
     assert client.get("/v1/alerts").json()["alerts"] == []
+
+
+# ----------------------------------------------------------------------------- D15 governed MTF alerts over HTTP
+
+HOUR = 3_600_000
+T0H = 1_767_571_200_000  # 2026-01-05 00:00 UTC
+
+
+def hourly_jump(n=72):
+    return [{"time": T0H + i * HOUR, "open": c, "high": c + 1, "low": c - 1, "close": c, "volume": 100}
+            for i, c in enumerate(200 if i >= 30 else 100 for i in range(n))]
+
+
+MTF = {"instrument": "IR_TSE:FOLD", "timeframe": "60m", "kind": "mtf", "params": {"logic": "all", "legs": [
+    {"timeframe": "1D", "left": "close", "op": ">", "right": {"kind": "indicator", "id": "SMA", "params": {"period": 1}}},
+    {"timeframe": "1D", "left": "close", "op": ">", "right": 150},
+    {"timeframe": "60m", "left": {"kind": "indicator", "id": "RSI", "params": {"period": 3}}, "op": ">", "right": 30}]}}
+
+
+def test_d15_mtf_alert_http_lifecycle_provenance_and_audit(client):
+    r = client.post("/v1/alerts", json={**MTF, "params": {**MTF["params"], "legs": MTF["params"]["legs"][1:]}, "armed_at": T0H + 5 * HOUR})
+    assert r.status_code == 201, r.text
+    rule = r.json()
+    assert rule["lifecycle"] == "armed" and rule["kind"] == "mtf" and len(rule["condition_hash"]) == 64
+    out = client.post("/v1/alerts/evaluate", json={"ids": [rule["id"]], "bars": {"IR_TSE:FOLD": hourly_jump()}}).json()
+    (e,) = out["events"]
+    assert e["bar_index"] == 47 and e["event"] == "mtf_condition_met" and e["trust"] == "SYNTHETIC_OR_PAPER" and e["verified"] is False
+    assert e["provenance"]["data_source"] == "caller_bars (unverified)" and e["provenance"]["mtf"]["availability"] == "at-base-close"
+    assert client.post("/v1/alerts/evaluate", json={"ids": [rule["id"]], "bars": {"IR_TSE:FOLD": hourly_jump()}}).json()["events"] == []
+    assert client.get(f"/v1/alerts/{rule['id']}").json()["lifecycle"] == "triggered"
+    ack = client.post(f"/v1/alerts/{rule['id']}/acknowledge")
+    assert ack.status_code == 200 and ack.json()["lifecycle"] == "acknowledged"
+    again = client.post(f"/v1/alerts/{rule['id']}/acknowledge")
+    assert again.status_code == 409 and again.json()["error"]["code"] == "LIFECYCLE_REFUSED"
+    audit = client.get("/v1/alerts/audit", params={"alert_id": rule["id"]}).json()
+    assert audit["chain"]["ok"] is True
+    acts = [a["action"] for a in audit["records"]]
+    # the 2nd evaluate on a triggered rule is itself a recorded refusal (only created/armed alerts evaluate)
+    assert acts == ["created", "armed", "triggered", "refused", "acknowledged", "refused"]
+    assert [a["detail"].get("operation") for a in audit["records"] if a["action"] == "refused"] == ["evaluate", "acknowledge"]
+    assert all(a["actor"].startswith("key-") and a["at"] for a in audit["records"])
+
+
+def test_d15_mtf_validation_refusals_are_audited_and_auth_is_required(client):
+    finer = {**MTF, "timeframe": "1D", "params": {"logic": "all", "legs": [{"timeframe": "60m", "left": "close", "op": ">", "right": 1}]}}
+    r = client.post("/v1/alerts", json=finer)
+    assert r.status_code == 422 and r.json()["error"]["code"] == "INVALID_TRANSFORMATION"
+    bad = client.post("/v1/alerts", json={**MTF, "params": {"logic": "all", "legs": [{"timeframe": "1D", "left": "close", "op": "~", "right": 1}]}})
+    assert bad.status_code == 422
+    recs = client.get("/v1/alerts/audit").json()["records"]
+    assert [x["action"] for x in recs[-2:]] == ["refused", "refused"] and recs[-2]["detail"]["code"] == "INVALID_TRANSFORMATION"
+    rid = client.post("/v1/alerts", json=MTF).json()["id"]
+    anon = {"X-API-Key": "wrong-wrong-wrong-wrong"}
+    assert client.post(f"/v1/alerts/{rid}/acknowledge", headers=anon).status_code == 401
+    assert client.post(f"/v1/alerts/{rid}/disable", headers=anon).status_code == 401
+    d = client.post(f"/v1/alerts/{rid}/disable")
+    assert d.status_code == 200 and d.json()["lifecycle"] == "disabled" and d.json()["status"] == "disabled"
+    assert client.post("/v1/alerts/evaluate", json={"ids": [rid], "bars": {"IR_TSE:FOLD": hourly_jump()}}).json()["events"] == []
