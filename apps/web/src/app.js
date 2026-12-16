@@ -37,6 +37,7 @@ import { parseTimeframe, parseCustomTimeframe, timeframeSeconds, CUSTOM_INTERVAL
 import { Trust } from '../../../packages/chart-core/src/trust.js';
 import { phaseAt, getMarketCalendar } from '../../../packages/chart-core/src/calendar/sessions.js';
 import { createMtfController, createPackageController, createReplayController, PANEL_SPEEDS } from './panels.js';
+import { mountWorkspaceIO } from './workspace-io.js';
 
 /** Every id the wiring expects to find in index.html. */
 export const REQUIRED_IDS = Object.freeze([
@@ -1467,7 +1468,7 @@ export function mountApp({
   }
 
   function buildWorkspace() {
-    return createWorkspace({
+    const ws = createWorkspace({
       layout: state.layout,
       title: 'RADAR CHART',
       sync: state.sync,
@@ -1484,6 +1485,8 @@ export function mountApp({
       drawingsBySymbol: Object.fromEntries([...library.entries()].filter(([, s]) => s.list().length > 0).map(([symbol, s]) => [symbol, s.list()])),
       prefs: { ...prefs, locale: state.locale },
     });
+    // D13: the active chart is part of the document (createWorkspace defaults it to the first)
+    return state.charts.some((c) => c.id === state.activeChartId) ? { ...ws, activeChartId: state.activeChartId } : ws;
   }
 
   function persist() {
@@ -1957,27 +1960,41 @@ export function mountApp({
     }
     event.target.value = '';
   });
-  on(byId('workspace-export'), 'click', () => {
-    download('radar-chart-workspace.json', serializeWorkspace(buildWorkspace()), 'application/json');
-    closeMenus();
-  });
-  on(byId('workspace-import-input'), 'change', async (event) => {
-    const read = await readFileInput(event);
-    if (!read) return;
-    try {
-      const ws = parseWorkspace(read.text);
+  // D13 (Agent 3a): workspace file export/import (picker + drag-drop). Format,
+  // checksum, migrations and strict validation are in chart-core workspace-io.js;
+  // the apply is atomic: any failure restores the captured state.
+  const workspaceIO = mountWorkspaceIO({
+    exportButton: byId('workspace-export'),
+    importInput: byId('workspace-import-input'),
+    dropTarget: appElement,
+    chartTypes: CHART_TYPES,
+    snapshot: buildWorkspace,
+    capture: () => ({ state, prefs, selection, library: new Map(library), undo: [...history.undoStack], redo: [...history.redoStack] }),
+    restore: (saved) => {
+      ({ state, prefs, selection } = saved);
+      library.clear();
+      for (const [symbol, s] of saved.library) library.set(symbol, s);
+      history.undoStack = saved.undo;
+      history.redoStack = saved.redo;
+      renderSelects();
+      render();
+    },
+    apply: (ws) => {
       stopReplay();
       applyWorkspace(ws);
+      selection = { chartId: null, ids: [] };
       renderSelects();
       render();
       for (const c of state.charts) loadFor(c.id);
-      persist();
-      toast(t('میزکار وارد شد', 'Workspace imported'));
-    } catch (error) {
-      toast(`${t('میزکار نامعتبر', 'Invalid workspace')}: ${error.message}`);
-    }
-    event.target.value = '';
-    closeMenus();
+    },
+    commit: () => {
+      const saved = persist();
+      if (!saved.ok) throw new Error(saved.error);
+    },
+    download,
+    toast,
+    locale: () => state.locale,
+    closeMenus,
   });
 
   on(byId('import-input'), 'change', async (event) => {
@@ -2151,6 +2168,7 @@ export function mountApp({
     chooseSymbol,
     setTimeframe,
     linkedTargets: (chartId, channel) => linkedTargets(state, chartId, channel),
+    workspaceIO,
     destroy() {
       if (sessionTimer) clearInterval(sessionTimer);
       for (const { el: node, type, handler, options } of listeners) node.removeEventListener(type, handler, options);
