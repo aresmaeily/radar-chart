@@ -1,0 +1,6 @@
+register approve=true anonymous: 200 {"version":{"version_id":"v0001-6859396f","name":"anon","source_digest":"6859396f88e68cf5236451203ddd9d38de4460eeabca42bbc0f145d1b52132ef","dsl_version":"RSL-1.0.0","status":"APPROVED","created_at_ts"
+promote anonymous: 200 {"version":{"version_id":"v0001-6859396f","name":"anon","source_digest":"6859396f88e68cf5236451203ddd9d38de4460eeabca42bbc0f145d1b52132ef","dsl_version":"RSL-1.0.0","status":"PROMOTED","created_at_ts"
+user-indicator disable anonymous: 404 {"detail":{"error":"NOT_INSTALLED","id":"x"}}
+user-indicator delete anonymous: 404 {"detail":{"error":"NOT_INSTALLED","id":"x","detail":"x"}}
+user-indicator install anonymous (author claimed 'owner'): 200 {"ok":true,"id":"user.dsl.anon_band","checksum":"067e45ee7ffc2d1371c585dc1ad5ac6303309cad3730db6754e935ea5281b232","manifest_digest":"70cc874635d53f29449b0d07e7
+list: 200 {"dsl_version":"UIDL-1","package_version":"UIDL-PKG-1","count":1,"indicators":[{"id":"user.dsl.anon_band","name":"anon_band","name_fa":"","author":"owner","dsl_version":"UIDL-1","version":"1.0.0","inp
