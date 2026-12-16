@@ -33,7 +33,7 @@ import { searchSymbols, formatNumber, formatPercent, digitsFor, toLatinDigits } 
 import { loadSeries } from '../../../packages/chart-core/src/data/adapter.js';
 import { DrawingStore, DrawingHistory, DrawingType, DrawingError, exportDrawings, importDrawings } from '../../../packages/chart-core/src/drawings.js';
 import { LAYOUTS, LINK_GROUPS, createWorkspace, defaultPrefs, parseWorkspace, serializeWorkspace, WorkspaceStore } from '../../../packages/chart-core/src/workspace.js';
-import { parseTimeframe, timeframeSeconds } from '../../../packages/chart-core/src/timeframe.js';
+import { parseTimeframe, parseCustomTimeframe, timeframeSeconds, CUSTOM_INTERVAL_BOUNDS } from '../../../packages/chart-core/src/timeframe.js';
 import { Trust } from '../../../packages/chart-core/src/trust.js';
 import { phaseAt, getMarketCalendar } from '../../../packages/chart-core/src/calendar/sessions.js';
 import { createMtfController, createPackageController, createReplayController, PANEL_SPEEDS } from './panels.js';
@@ -1353,11 +1353,31 @@ export function mountApp({
     renderObjectTree();
   }
 
-  function setTimeframe(tf) {
+  /**
+   * DEF-W3-003: every timeframe (picker or typed) is bound-checked against
+   * chart-core's CUSTOM_INTERVAL_BOUNDS, so "400D" or "99999D" is refused with
+   * a Persian validation message instead of fabricating centuries of history.
+   */
+  function timeframeProblem(tf) {
     try {
-      parseTimeframe(tf);
+      parseCustomTimeframe(tf);
+      return null;
     } catch (error) {
-      toast(error.message);
+      if (error?.code === 'PARAM_OUT_OF_BOUNDS') {
+        const unit = parseTimeframe(tf).unit;
+        const [lo, hi] = CUSTOM_INTERVAL_BOUNDS[unit];
+        return t(`تایم‌فریم «${tf}» خارج از بازه مجاز است: مقدار واحد ${unit} باید بین ${lo} و ${hi} باشد`, `timeframe "${tf}" is out of range: ${unit} must be ${lo}..${hi}`);
+      }
+      return t(`تایم‌فریم «${tf}» نامعتبر است (نمونه: 7m، 2h، 3D)`, `invalid timeframe "${tf}" (e.g. 7m, 2h, 3D)`);
+    }
+  }
+
+  function setTimeframe(tf) {
+    const problem = timeframeProblem(tf);
+    if (problem) {
+      toast(problem);
+      const input = byId('tf-custom-input');
+      input?.setAttribute?.('title', problem);
       return false;
     }
     const before = state.charts.map((c) => c.timeframe);

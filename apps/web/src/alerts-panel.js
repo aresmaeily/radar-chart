@@ -23,7 +23,9 @@ const COND_FA = Object.freeze({ 'cross-up': 'عبور به بالا', 'cross-dow
 export function loadAlerts(storage) {
   try {
     const raw = JSON.parse(storage?.getItem?.(ALERTS_KEY) ?? '[]');
-    return Array.isArray(raw) ? raw.filter((a) => a && a.id && a.symbol && a.kind) : [];
+    // DEF-W3-004: drop alerts persisted by older builds with no finite level
+    const levelOk = (a) => (a.kind === 'price' || (a.kind === 'indicator' && a.target !== 'price') ? Number.isFinite(a.value) : true);
+    return Array.isArray(raw) ? raw.filter((a) => a && a.id && a.symbol && a.kind && levelOk(a)) : [];
   } catch {
     return [];
   }
@@ -33,16 +35,28 @@ export function saveAlerts(storage, alerts) {
   try { storage?.setItem?.(ALERTS_KEY, JSON.stringify(alerts)); } catch { /* ignore */ }
 }
 
+/**
+ * DEF-W3-004: a level is a real finite number. `Number(null)` and `Number('')`
+ * are 0 (finite!), which used to let an empty «سطح» arm an alert at value null.
+ */
+export function finiteLevel(value) {
+  if (value === null || value === undefined || typeof value === 'boolean') return null;
+  if (typeof value === 'string' && value.trim() === '') return null;
+  const n = typeof value === 'number' ? value : Number(String(value).trim());
+  return Number.isFinite(n) ? n : null;
+}
+
 let seq = 0;
 /** Validate and build an alert. kind: 'price' | 'indicator'; target for indicator: 'level' | 'price'. */
 export function makeAlert({ symbol, kind = 'price', condition = 'cross-up', value = null, indicator = null, period = 14, target = 'level', now = Date.now() }) {
   if (!symbol) throw new Error('نماد لازم است');
   if (!COND_FA[condition]) throw new Error('شرط نامعتبر است');
-  if (kind === 'price' && !Number.isFinite(Number(value))) throw new Error('سطح قیمت باید عدد باشد');
+  if (kind !== 'price' && kind !== 'indicator') throw new Error('نوع هشدار نامعتبر است');
+  if (kind === 'price' && finiteLevel(value) === null) throw new Error('سطح قیمت لازم است و باید یک عدد معتبر (متناهی) باشد');
   if (kind === 'indicator') {
     if (!ALERT_INDICATORS.includes(indicator)) throw new Error('اندیکاتور پشتیبانی نمی‌شود');
     if (!Number.isInteger(Number(period)) || Number(period) <= 0 || Number(period) > 500) throw new Error('دوره نامعتبر است');
-    if (target === 'level' && !Number.isFinite(Number(value))) throw new Error('سطح اندیکاتور باید عدد باشد');
+    if (target === 'level' && finiteLevel(value) === null) throw new Error('سطح اندیکاتور لازم است و باید یک عدد معتبر (متناهی) باشد');
   }
   seq += 1;
   return {
@@ -50,7 +64,7 @@ export function makeAlert({ symbol, kind = 'price', condition = 'cross-up', valu
     symbol: String(symbol),
     kind,
     condition,
-    value: value === null || value === '' ? null : Number(value),
+    value: finiteLevel(value),
     indicator: kind === 'indicator' ? indicator : null,
     period: kind === 'indicator' ? Number(period) : null,
     target: kind === 'indicator' ? target : null,
@@ -190,6 +204,7 @@ export function mountAlertsPanel({ root, doc, app, client, storage, announce, do
     err.textContent = '';
     try {
       const a = makeAlert({ symbol: symbol.value.trim(), kind: kind.value, condition: condition.value, value: value.value === '' ? null : value.value, indicator: indicator.value, period: period.value, target: target.value });
+      value.setAttribute?.('aria-invalid', 'false');
       alerts = [...alerts, a];
       saveAlerts(storage, alerts);
       evaluateAll(app.getState());
@@ -199,6 +214,7 @@ export function mountAlertsPanel({ root, doc, app, client, storage, announce, do
     } catch (error) {
       err.textContent = error.message;
       err.className = 'w2-status warn';
+      if (/سطح/.test(error.message)) value.setAttribute?.('aria-invalid', 'true');
       return null;
     }
   }

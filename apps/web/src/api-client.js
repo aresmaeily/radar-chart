@@ -173,8 +173,7 @@ export function createApiClient({ baseUrl = '', fetch: fetchImpl = globalThis.fe
         throw new ApiUnreachable({ code, message, path });
       }
       stats.refusals += 1;
-      const ra = Number(header('Retry-After'));
-      throw new ApiRefusal({ status: response.status, code, message, detail, path, retryAfter: Number.isFinite(ra) && ra >= 0 ? ra : null });
+      throw new ApiRefusal({ status: response.status, code, message, detail, path, retryAfter: parseRetryAfter(header('Retry-After')) });
     }
     return payload;
   }
@@ -396,13 +395,41 @@ function hash(text) {
   return h >>> 0;
 }
 
+/**
+ * DEF-W3-006: Retry-After → whole seconds ≥ 1, or null when the header is
+ * absent/blank/garbage (so a 401/403/422 never claims "retry after 0 s").
+ * Accepts delta-seconds ("2", "1.2" → 2) and an HTTP-date (relative to `now`).
+ * `Number(null) === 0` was the old bug: a missing header read as 0 seconds.
+ */
+export function parseRetryAfter(value, now = Date.now()) {
+  if (value === null || value === undefined) return null;
+  const text = String(value).trim();
+  if (!text) return null;
+  let seconds;
+  if (/^\d+(\.\d+)?$/.test(text)) seconds = Number(text);
+  else {
+    const at = Date.parse(text);
+    if (!Number.isFinite(at)) return null;
+    seconds = (at - now) / 1000;
+  }
+  if (!Number.isFinite(seconds)) return null;
+  return Math.max(1, Math.ceil(seconds));
+}
+
+/** Whole seconds to show in a "retry after" hint, or null when there is nothing honest to say. */
+export function retryAfterSeconds(error) {
+  const ra = error?.retryAfter;
+  return typeof ra === 'number' && Number.isFinite(ra) ? Math.max(1, Math.ceil(ra)) : null;
+}
+
 /** Persian message for a refusal/unreachable error (UI text). */
 export function describeApiError(error) {
   if (!error) return '';
   if (error.kind === 'unreachable') return `API در دسترس نیست (${error.code})`;
   if (error.kind === 'refusal') {
     const why = error.aiCode ? `${error.code}/${error.aiCode}` : error.code;
-    const wait = error.retryAfter !== null && error.retryAfter !== undefined ? ` (تلاش دوباره پس از ${error.retryAfter} ثانیه)` : '';
+    const secs = retryAfterSeconds(error);
+    const wait = secs !== null ? ` (تلاش دوباره پس از ${secs} ثانیه)` : '';
     const keyHint = isAuthRefusal(error) ? ' — کلید API (نقش author) را در «تنظیمات» وارد کنید' : '';
     return `API درخواست را رد کرد: ${why}${error.message ? ` — ${error.message}` : ''}${wait}${keyHint}`;
   }

@@ -32,6 +32,16 @@ export const GREGORIAN_MONTHS_EN = Object.freeze(['Jan', 'Feb', 'Mar', 'Apr', 'M
 
 const pad = (n) => String(n).padStart(2, '0');
 
+/** ISO-style Gregorian (UTC) text; never throws. Used when Jalali/zoned formatting cannot. */
+export function isoFallback(ms, { digits = 'fa', withTime = false, withSeconds = false } = {}) {
+  const d = new Date(ms);
+  if (!Number.isFinite(ms) || Number.isNaN(d.getTime())) return digitsFor('—', digits);
+  const iso = d.toISOString(); // e.g. -001617-03-01T00:00:00.000Z
+  const [date, rest] = iso.split('T');
+  const time = withTime ? ` ${rest.slice(0, withSeconds ? 8 : 5)}` : '';
+  return digitsFor(`${date}${time}`, digits);
+}
+
 /**
  * Format an instant for display.
  * @param {number} ms epoch milliseconds
@@ -40,9 +50,20 @@ const pad = (n) => String(n).padStart(2, '0');
 export function formatDate(ms, { calendar = 'jalali', digits = 'fa', withTime = false, withSeconds = false, timeZone = 'Asia/Tehran' } = {}) {
   if (calendar === 'jalali') {
     const pattern = `YYYY/MM/DD${withTime ? ` HH:mm${withSeconds ? ':ss' : ''}` : ''}`;
-    return formatJalali(ms, { timeZone, pattern, digits: digits === 'fa' ? 'fa' : 'latin' });
+    try {
+      return formatJalali(ms, { timeZone, pattern, digits: digits === 'fa' ? 'fa' : 'latin' });
+    } catch {
+      // DEF-W3-003: outside the Jalali range (or a bad instant) a formatter
+      // must never throw out of a tick/crosshair callback; fall back to ISO.
+      return isoFallback(ms, { digits, withTime, withSeconds });
+    }
   }
-  const z = zonedParts(ms, timeZone);
+  let z;
+  try {
+    z = zonedParts(ms, timeZone);
+  } catch {
+    return isoFallback(ms, { digits, withTime, withSeconds });
+  }
   const time = withTime ? ` ${pad(z.hour)}:${pad(z.minute)}${withSeconds ? `:${pad(z.second)}` : ''}` : '';
   return digitsFor(`${z.year}-${pad(z.month)}-${pad(z.day)}${time}`, digits);
 }
@@ -59,6 +80,15 @@ export function chartFormatters({ calendar = 'jalali', digits = 'fa', timeZone =
   const toMs = (t) => (typeof t === 'number' ? t * 1000 : Date.UTC(t.year, t.month - 1, t.day));
   const timeFormatter = (t) => formatDate(toMs(t), { calendar, digits, withTime: intraday, timeZone });
   const tickMarkFormatter = (t, type) => {
+    try {
+      return tickText(t, type);
+    } catch {
+      const ms = toMs(t);
+      const iso = isoFallback(ms, { digits: 'latin', withTime: type === 3 || type === 4, withSeconds: type === 4 });
+      return digitsFor(type === 0 ? iso.split('-').slice(0, -2).join('-') : iso, digits);
+    }
+  };
+  const tickText = (t, type) => {
     const ms = toMs(t);
     const z = zonedParts(ms, timeZone);
     let text;

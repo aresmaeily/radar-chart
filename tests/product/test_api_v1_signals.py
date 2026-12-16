@@ -102,3 +102,19 @@ def test_screener_refuses_fields_without_data_and_bad_syntax(client):
     assert client.post("/v1/screener", json={"expression": "__import__('os')"}).json()["error"]["code"] == "INVALID_INPUT"
     warm = client.post("/v1/screener", json={"expression": "close > sma(300)", "market": "IR_IFB", "lookback_days": 60}).json()
     assert warm["matched"] == 0 and len(warm["not_evaluable"]) == warm["universe"]  # never a fabricated fallback value
+
+
+def test_def_w3_004_price_alert_without_a_finite_level_is_refused_422(client):
+    """DEF-W3-004: missing / null / non-finite / boolean levels never create an armed alert."""
+    for params in ({"direction": "up"}, {"level": None, "direction": "up"}, {"level": "105", "direction": "up"}, {"level": True, "direction": "up"}):
+        r = client.post("/v1/alerts", json={"instrument": "IR_TSE:FOLD", "kind": "price", "params": params})
+        assert r.status_code == 422, (params, r.text)
+        assert r.json()["error"]["code"] == "INVALID_INPUT"
+    # JSON NaN / Infinity tokens (Python's json accepts them) are refused too
+    for token in ("NaN", "Infinity", "-Infinity"):
+        raw = '{"instrument": "IR_TSE:FOLD", "kind": "price", "params": {"level": %s, "direction": "up"}}' % token
+        r = client.post("/v1/alerts", content=raw, headers={"Content-Type": "application/json"})
+        assert r.status_code == 422, (token, r.text)
+    r = client.post("/v1/alerts", json={"instrument": "IR_TSE:FOLD", "kind": "indicator", "params": {"indicator": {"id": "RSI", "params": {"period": 14}}, "level": None}})
+    assert r.status_code == 422
+    assert client.get("/v1/alerts").json()["alerts"] == []

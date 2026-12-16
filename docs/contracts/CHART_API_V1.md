@@ -30,12 +30,15 @@ ENGINE_UNAVAILABLE 503, ENGINE_ERROR 500.
 - The acting identity is the principal, never a body field (`author` / `actor` / `reviewer` / `approver`).
 - Constant-time comparison. Every attempt (accepted or refused) on a guarded route is appended to the hash-chained audit log.
 
-| Situation | Lifecycle routes | `/v1/ai/*` guarded routes |
+| Situation | Lifecycle routes | `/v1/ai/*` guarded routes and quant mutating routes (`/v1/backtest`, `/v1/walkforward`, `/v1/alerts*`) |
 |---|---|---|
 | no principal / key configured (or malformed config) | `503 AUTH_NOT_CONFIGURED` | `401 AUTH_INVALID`, `detail.ai_code=AUTH_NOT_CONFIGURED` |
 | missing / wrong key | `401 AUTH_INVALID` | `401 AUTH_INVALID`, `detail.ai_code=AUTH_INVALID` |
 | principal lacks the role | `403 FORBIDDEN` (`detail.lifecycle_code=ROLE_REQUIRED`) | `403 FORBIDDEN`, `detail.ai_code=ROLE_REQUIRED`, `detail.required_role` |
 | separation of duties / identity | `403 FORBIDDEN` (`SELF_REVIEW_REFUSED`, `SELF_APPROVAL_REFUSED`, `DISTINCT_APPROVER_REQUIRED`, `IDENTITY_MISMATCH`, `NOT_STRATEGY_AUTHOR`) | `403 FORBIDDEN` (same codes + `SELF_CURATION_REFUSED`, `NOT_CANDIDATE_AUTHOR`) in `detail.ai_code` |
+
+Wave 3 (2026-12-16): the quant mutating routes used to answer `503 AUTH_NOT_CONFIGURED` when no principal was
+configured; they now use the AI routes' shape above so clients branch on one envelope. Lifecycle routes are unchanged.
 
 Protected lifecycle routes: `POST /v1/lifecycle` (author), `POST /v1/lifecycle/{id}/validation-report` (author of that
 strategy), `POST /v1/lifecycle/{id}/transition` (role per target: VALIDATED/BACKTESTED author, REVIEWED reviewer,

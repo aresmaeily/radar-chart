@@ -38,6 +38,15 @@ export class TimeframeUnavailableError extends Error {
   }
 }
 
+/** DEF-W3-003: a bucket so long that not even one closed bar fits after the history floor. */
+export class TimeframeTooCoarseError extends Error {
+  constructor(timeframe) {
+    super(`تایم‌فریم ${timeframe} برای بازه داده ساختگی (از ۱۹۹۰) بیش از حد بزرگ است؛ تاریخ ناممکن ساخته نمی‌شود`);
+    this.name = 'TimeframeTooCoarseError';
+    this.code = 'PARAM_OUT_OF_BOUNDS';
+  }
+}
+
 function hash(text) {
   let h = 2166136261;
   for (const ch of String(text)) {
@@ -46,6 +55,13 @@ function hash(text) {
   }
   return h >>> 0;
 }
+
+/**
+ * DEF-W3-003: the synthetic history never reaches back before this instant
+ * (1990-01-01 UTC). Coarse timeframes therefore get fewer bars instead of a
+ * walk that runs into negative epoch / BCE timestamps.
+ */
+export const SYNTHETIC_HISTORY_FLOOR_MS = Date.UTC(1990, 0, 1);
 
 // 1970-01-03 was a Saturday, the first day of the Iranian week.
 const SATURDAY_OFFSET_MS = 2 * 86400000;
@@ -96,11 +112,15 @@ export class SyntheticFeedAdapter {
     const end = Math.min(this.end, this.now());
     // open time of the last bucket that has closed by `end`
     const lastOpen = Math.floor((end - offsetMs) / stepMs) * stepMs + offsetMs - stepMs;
-    const start = lastOpen - stepMs * (limit - 1);
+    // never earlier than the plausible-history floor (DEF-W3-003)
+    if (!Number.isFinite(lastOpen) || lastOpen < SYNTHETIC_HISTORY_FLOOR_MS) throw new TimeframeTooCoarseError(timeframe);
+    const fit = Math.floor((lastOpen - SYNTHETIC_HISTORY_FLOOR_MS) / stepMs) + 1;
+    const count = Math.max(1, Math.min(limit, fit));
+    const start = lastOpen - stepMs * (count - 1);
     const bars = syntheticSeries({
       symbol,
       timeframe,
-      count: limit,
+      count,
       seed: (this.seed ^ seriesHash) >>> 0,
       start,
       stepMs,

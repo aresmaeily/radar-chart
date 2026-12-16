@@ -80,3 +80,26 @@ def test_strategy_catalog(client):
     cat = client.get("/v1/strategies").json()
     assert {"ma_cross", "rsi_reversion", "donchian_breakout", "supertrend_follow", "buy_and_hold"} <= set(cat["templates"])
     assert cat["tse_fee_source"]["status"] == "PROVISIONAL"
+
+
+def test_quant_routes_unconfigured_auth_matches_ai_routes_401(monkeypatch):
+    """Wave 3: with no principals configured, quant mutating routes answer like /v1/ai/*:
+    401 AUTH_INVALID with detail.ai_code AUTH_NOT_CONFIGURED (was 503 AUTH_NOT_CONFIGURED)."""
+    for name in ("CHART_API_KEY", "CHART_API_KEYS", "CHART_API_PRINCIPALS", "CHART_API_PRINCIPALS_FILE"):
+        monkeypatch.delenv(name, raising=False)
+    c = TestClient(create_app(include_routers=False))
+    for method, path, body in (("post", "/v1/backtest", {"source": SRC, "strategy": {"template": "buy_and_hold"}}),
+                               ("post", "/v1/walkforward", {"source": SRC, "template": "ma_cross"}),
+                               ("post", "/v1/alerts", {"instrument": "X", "kind": "price", "params": {"level": 1}})):
+        r = getattr(c, method)(path, json=body, headers={"X-API-Key": "some-key-0123456789"})
+        assert r.status_code == 401, (path, r.text)
+        err = r.json()["error"]
+        assert err["code"] == "AUTH_INVALID" and err["detail"]["ai_code"] == "AUTH_NOT_CONFIGURED", (path, err)
+    ai = c.post("/v1/ai/orchestrate", json={}, headers={"X-API-Key": "some-key-0123456789"})
+    assert ai.status_code == 401 and ai.json()["error"]["detail"]["ai_code"] == "AUTH_NOT_CONFIGURED"
+
+
+def test_quant_role_refusal_names_the_required_role(client):
+    r = client.post("/v1/backtest", json={"source": SRC, "strategy": {"template": "buy_and_hold"}}, headers={"X-API-Key": "reviewer-only-key-012345"})
+    assert r.status_code == 403
+    assert r.json()["error"]["detail"] == {"ai_code": "ROLE_REQUIRED", "required_role": "author"}

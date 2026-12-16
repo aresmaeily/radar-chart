@@ -64,14 +64,21 @@ export function gateChips(doc, gates) {
       h(doc, 'span', { class: 'w2-gate-state', text: open ? 'باز' : 'بسته' }))));
 }
 
+/** Retry hint seconds (≥1, whole) or null — DEF-W3-006; mirrors api-client retryAfterSeconds. */
+function retrySecs(error) {
+  const ra = error?.retryAfter;
+  return typeof ra === 'number' && Number.isFinite(ra) ? Math.max(1, Math.ceil(ra)) : null;
+}
+
 /** A refusal/unreachable box. */
 export function refusalBox(doc, error, extra = '') {
+  const secs = retrySecs(error);
   const unreachable = error?.kind === 'unreachable';
   const reason = error?.aiCode ?? error?.code ?? 'ERROR';
   return h(doc, 'div', { class: `w2-refusal ${unreachable ? 'unreachable' : 'refused'}`, role: 'alert', dataset: { code: reason, v1Code: error?.code ?? 'ERROR', status: String(error?.status ?? '') } },
     h(doc, 'strong', { text: unreachable ? 'در دسترس نیست' : 'رد شد' }),
     h(doc, 'code', { class: 'w2-code', text: error?.aiCode ? `${error.code} · ${error.aiCode}` : (error?.code ?? 'ERROR') }),
-    error?.retryAfter !== null && error?.retryAfter !== undefined ? h(doc, 'span', { class: 'w2-hint', text: ` تلاش دوباره پس از ${error.retryAfter} ثانیه` }) : null,
+    secs !== null ? h(doc, 'span', { class: 'w2-hint w2-retry', text: ` تلاش دوباره پس از ${faDigits(secs)} ثانیه` }) : null,
     h(doc, 'span', { text: error?.message ? ` ${error.message}` : '' }),
     extra ? h(doc, 'p', { class: 'w2-hint', text: extra }) : null);
 }
