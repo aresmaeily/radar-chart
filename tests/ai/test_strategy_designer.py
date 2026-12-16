@@ -163,8 +163,13 @@ def test_parse_is_deterministic():
 
 def test_api_designer_flow(tmp_path, monkeypatch):
     monkeypatch.setenv("RADAR_AI_MEMORY_DB", str(tmp_path / "api.sqlite"))
+    # This flow asserts the documented not-connected path; since services.quant now ships a real
+    # hook (auto-detected), force the seam's documented override so the path stays exercised.
+    monkeypatch.setenv("RADAR_AI_BACKTEST_HOOK", "none")
+    from services.ai_brain import api as ai_api
     from services.chart_api.app import create_app
 
+    monkeypatch.setattr(ai_api, "_DESIGNER", {})
     c = TestClient(create_app(include_routers=False))
     r = c.post("/v1/ai/strategy/design", json={"text": "کراس EMA 20 و 50 با RSI زیر 30"})
     assert r.status_code == 200 and r.json()["state"] == "candidate"
