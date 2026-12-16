@@ -11,4 +11,10 @@ build/
 test-results/
 playwright-report/
 .venv
+dist-release/
+.nsis-system-*/
+apps/desktop/web-dist/
+apps/desktop/dist-electron/
+apps/android/www/
+!apps/desktop/build/
 var/

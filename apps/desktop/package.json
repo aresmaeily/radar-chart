@@ -1,0 +1,24 @@
+{
+  "name": "radar-chart-desktop",
+  "version": "0.2.0",
+  "private": true,
+  "description": "RADAR CHART — Windows desktop shell (Electron) for the standalone chart app",
+  "main": "src/index.js",
+  "author": "RADAR CHART",
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test test/*.test.js",
+    "stage-web": "node scripts/stage-web.js",
+    "icons": "node scripts/make-icons.js",
+    "start": "npm run stage-web && electron .",
+    "pack:win:dir": "npm run stage-web && electron-builder --win --x64 --dir",
+    "dist:win": "npm run stage-web && electron-builder --win --x64"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "devDependencies": {
+    "electron": "45.7.0",
+    "electron-builder": "26.18.0"
+  }
+}

@@ -1,0 +1,85 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "radar-chart/android/capacitor-config.schema.json",
+  "title": "RADAR CHART Capacitor config — release security policy",
+  "description": "Not Capacitor's full schema: the subset RADAR pins for release. Any property that loosens transport or debugging must hold the pinned value.",
+  "type": "object",
+  "required": [
+    "appId",
+    "appName",
+    "webDir",
+    "server",
+    "android"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "appId": {
+      "const": "com.radar.chart"
+    },
+    "appName": {
+      "const": "رادار چارت"
+    },
+    "webDir": {
+      "const": "www"
+    },
+    "loggingBehavior": {
+      "enum": [
+        "none",
+        "production"
+      ]
+    },
+    "server": {
+      "type": "object",
+      "required": [
+        "androidScheme",
+        "cleartext"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "androidScheme": {
+          "const": "https"
+        },
+        "hostname": {
+          "const": "localhost"
+        },
+        "cleartext": {
+          "const": false
+        },
+        "allowNavigation": {
+          "type": "array",
+          "maxItems": 0
+        }
+      },
+      "description": "additionalProperties:false also forbids server.url (a remote live-reload URL must never ship)."
+    },
+    "android": {
+      "type": "object",
+      "required": [
+        "allowMixedContent",
+        "webContentsDebuggingEnabled"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "allowMixedContent": {
+          "const": false
+        },
+        "captureInput": {
+          "type": "boolean"
+        },
+        "webContentsDebuggingEnabled": {
+          "const": false
+        },
+        "initialFocus": {
+          "type": "boolean"
+        },
+        "useLegacyBridge": {
+          "const": false
+        }
+      }
+    },
+    "plugins": {
+      "type": "object",
+      "maxProperties": 0
+    }
+  }
+}

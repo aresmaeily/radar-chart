@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">رادار چارت</string>
+    <string name="title_activity_main">رادار چارت</string>
+    <string name="package_name">com.radar.chart</string>
+    <string name="custom_url_scheme">com.radar.chart</string>
+</resources>

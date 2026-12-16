@@ -1,0 +1,4 @@
+node_modules/
+web-dist/
+dist-electron/
+build-info.json

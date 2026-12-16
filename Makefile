@@ -1,7 +1,7 @@
 PY ?= .venv/bin/python
 PIP ?= .venv/bin/pip
 
-.PHONY: setup verify test test-upstream test-product bench clean e2e e2e-setup
+.PHONY: setup verify test test-upstream test-product bench clean e2e e2e-setup release-artifacts
 
 setup:
 	python3 -m venv .venv
@@ -43,3 +43,9 @@ e2e-setup:
 
 e2e:
 	cd e2e && npx playwright test
+
+# Release artifacts (Agent 7): web zip, Windows unpacked + portable when the host
+# can build them, SHA256SUMS and release-manifest.json into dist-release/
+# (gitignored). Unsigned, never published. See docs/release/RELEASE_PROCESS.md.
+release-artifacts:
+	node scripts/release/release-artifacts.mjs $(RELEASE_FLAGS)
