@@ -22,7 +22,7 @@
 - امنیت: همهٔ یافته‌های بحرانی و High (SEC-001 تا SEC-004 و SEC-016) رفع و آزموده شده‌اند؛ تفکیک وظایف (نویسنده ≠ بازبین ≠ تأییدکننده) هم در API و هم در مرورگر تأیید شده است.
 - **هیچ چیزی CI verified نیست**، چون دسترسی Push وجود ندارد. GitHub هنوز روی `f4728c6` (۲۰۲۶-۱۲-۱۰) است.
 - ویندوز: پوستهٔ Electron روی لینوکس آزموده شده و فایل‌های ویندوزی ساخته شده‌اند، اما **روی هیچ ماشین ویندوزی اجرا نشده‌اند** (Owner-gated). اندروید: پروژه آماده است، اما ساخت APK **مسدود** است (JDK/SDK نیست) و آزمون روی دستگاه Owner-gated است.
-- ایرادهای باز: P0 هیچ، P1 هیچ، P2 سه مورد، P3 پنج مورد (به‌اضافهٔ یک مورد اطلاعاتی). **یک دور رفع ایراد برای DEF-W3-003 تا DEF-W3-009 هم‌زمان با این گزارش در جریان است**؛ تا ادغام و آزمون مجدد، همه «باز» حساب می‌شوند.
+- ایرادهای باز: P0 هیچ، P1 هیچ، P2 سه مورد، P3 پنج مورد (به‌اضافهٔ یک مورد اطلاعاتی). DEF-W3-003 تا DEF-W3-009 در ۲۰۲۶-۱۲-۱۶ رفع، با آزمون رگرسیون پوشش داده و در exec ادغام شدند (6bbbcba)؛ DEF-W3-010 مستند شد. مدرک: `docs/qa/DEFECTS.md`، `docs/qa/evidence/w3-fixes/`.
 
 ## ۲. وضعیت دقیق مخزن و شاخه
 
@@ -59,7 +59,7 @@
 
 ## ۵. کارهای باقی‌مانده
 
-- ادغام و آزمون مجدد دور رفع ایراد DEF-W3-003 تا DEF-W3-009 (در جریان).
+- دور رفع ایراد DEF-W3-003 تا DEF-W3-009: انجام و ادغام شد (2026-12-16).
 - Push و اجرای CI روی SHA نهایی (منوط به دسترسی مالک).
 - نصب‌کنندهٔ ویندوز، امضا و آزمون روی ماشین ویندوز؛ ساخت APK/AAB و آزمون روی دستگاه اندروید.
 - جریان MTF در مرورگر هیچ آزمون E2E ندارد.
@@ -73,24 +73,24 @@
 | بُعد | وضعیت | شواهد اصلی | شکاف / ایراد باز |
 | --- | --- | --- | --- |
 | D01 انواع نمودار | Implemented, Tested, Browser-device verified (۱۳ نوع) | `apps/web/e2e/chart-types.spec.mjs`؛ `tests/reference/test_constructions_reference.py` | ۵ نوع ساده و Footprint/TPO نیست؛ معناشناسی 10R منوط به مالک (OD-Q3) |
-| D02 تایم‌فریم‌ها | Implemented, Tested, Browser-device verified (داخلی و سفارشی) | root E2E-04 | DEF-W3-003 (P2، در حال رفع)؛ ثانیه/تیک بدون منبع داده امتناع می‌شود |
-| D03 چندنموداری | Implemented, Tested, Browser-device verified (۱ تا ۱۶) | `apps/web/e2e/layouts.spec.mjs` | DEF-W3-007 (P3، در حال رفع)؛ جداسازی پنجره/چندمانیتور Unverified |
-| D04 ابزار ترسیم | Implemented, Tested, Browser-device verified (۱۷ ابزار) | `drawings-tools.spec.mjs`، `drawings-edit.spec.mjs` | DEF-W3-008 (P3، در حال رفع) |
+| D02 تایم‌فریم‌ها | Implemented, Tested, Browser-device verified (داخلی و سفارشی) | root E2E-04 | DEF-W3-003 (P2، رفع‌شده)؛ ثانیه/تیک بدون منبع داده امتناع می‌شود |
+| D03 چندنموداری | Implemented, Tested, Browser-device verified (۱ تا ۱۶) | `apps/web/e2e/layouts.spec.mjs` | DEF-W3-007 (P3، رفع‌شده)؛ جداسازی پنجره/چندمانیتور Unverified |
+| D04 ابزار ترسیم | Implemented, Tested, Browser-device verified (۱۷ ابزار) | `drawings-tools.spec.mjs`، `drawings-edit.spec.mjs` | DEF-W3-008 (P3، رفع‌شده) |
 | D05 اندیکاتورها | Implemented, Tested (۶۴ + ۱ منوط به مالک؛ ۵۷۹ آزمون مرجع) | `tests/reference/test_indicators_reference.py`؛ root E2E-05 | `SUPPLY_DEMAND_HAGHIGHI` منوط به مالک |
 | D06 اندیکاتور سفارشی/اسکریپت | Implemented, Tested (هستهٔ بسته‌ها) | `indicator-package.test.js` | IDE نیست؛ SEC-013 باز |
 | D07 بازپخش | Implemented, Tested, Browser-device verified (۹ سرعت، چندنموداره، روی ساخت‌های مشتق) | `replay.spec.mjs` | ذخیرهٔ نشست و حالت شروع تاریخ/تصادفی نیست |
-| D08 هشدار و پایش | Implemented, Tested, Browser-device verified (محلی + سرور) | `wave2-ai.spec.mjs`، `wave2-quant.spec.mjs` | DEF-W3-004 (P2، در حال رفع)؛ ارسال بیرونی Owner-gated |
-| D09 دیده‌بان و غربالگر | Implemented, Tested, Browser-device verified | `wave2-ai.spec.mjs`، `wave2-quant.spec.mjs` | DEF-W3-005 (P2، در حال رفع) |
+| D08 هشدار و پایش | Implemented, Tested, Browser-device verified (محلی + سرور) | `wave2-ai.spec.mjs`، `wave2-quant.spec.mjs` | DEF-W3-004 (P2، رفع‌شده)؛ ارسال بیرونی Owner-gated |
+| D09 دیده‌بان و غربالگر | Implemented, Tested, Browser-device verified | `wave2-ai.spec.mjs`، `wave2-quant.spec.mjs` | DEF-W3-005 (P2، رفع‌شده) |
 | D10 تحلیل چندزمانی | Implemented, Tested (واحد)؛ جریان مرورگر **Unverified** | `mtf.test.js`، `no-lookahead.test.js` | آزمون E2E برای پنل MTF نیست |
 | D11 زبان اسکریپت استراتژی | Implemented, Tested (کامپایلر RSL-1 بالادستی، بدون eval/exec) | `tests/ai/test_strategy_designer.py` | ویرایشگر/IDE نیست |
 | D12 بک‌تست | Implemented, Tested, Browser-device verified | `tests/quant/*`؛ `wave2-quant.spec.mjs` | پیش‌تنظیم کارمزد TSE/IFB **Provisional** |
 | D13 Walk-forward و OOS | Implemented, Tested, Browser-device verified | `tests/quant/test_research.py` | — |
 | D14 استحکام و ریسک | Implemented, Tested (Monte Carlo در API؛ اصلاح آزمون چندگانه در «شکاک») | `tests/quant/test_research.py`، `tests/ai/test_research_loop.py` | Monte Carlo در رابط کاربری نیست |
-| D15 تحلیل نمودار با AI | Implemented, Tested, Browser-device verified (تحلیلگرهای قطعی) | `tests/ai/test_chart_analysis.py`، `test_deep_analysis.py`، `test_explain.py`؛ `wave2-ai.spec.mjs` | LLM منوط به مالک؛ ارزش پیش‌بینی الگوها Unverified؛ DEF-W3-006 (P3، در حال رفع) |
+| D15 تحلیل نمودار با AI | Implemented, Tested, Browser-device verified (تحلیلگرهای قطعی) | `tests/ai/test_chart_analysis.py`، `test_deep_analysis.py`، `test_explain.py`؛ `wave2-ai.spec.mjs` | LLM منوط به مالک؛ ارزش پیش‌بینی الگوها Unverified؛ DEF-W3-006 (P3، رفع‌شده) |
 | D16 طراح استراتژی AI | Implemented, Tested, Browser-device verified (با تفکیک وظایف) | `test_strategy_designer.py`، `test_sec016_ai_routes_authz.py` | — |
 | D17 حلقهٔ پژوهش و حافظه | Implemented, Tested (API/واحد، فقط دادهٔ ساختگی) | `test_research_loop.py`، `test_memory.py`، `test_orchestrator.py` | دادهٔ واقعی منوط به G2؛ در مرورگر آزموده نشده |
 | D18 اندروید | Implemented (پروژهٔ Capacitor، ۱۱ آزمون پیکربندی)؛ APK **Blocked**؛ دستگاه **Owner-gated** | `apps/android/test/*`؛ `docs/release/ANDROID_BUILD_AND_TEST_PLAN.md` | JDK/SDK و دستگاه لازم است |
-| D19 ویندوز | Implemented، Tested روی لینوکس arm64 (۵۷ آزمون، Electron واقعی)؛ نصب‌کننده و ماشین هدف **Owner-gated** | `apps/desktop/test/*`؛ `docs/release/WINDOWS_INSTALL_TEST_PLAN.md` | DEF-W3-009 (P3، در حال رفع) |
+| D19 ویندوز | Implemented، Tested روی لینوکس arm64 (۵۷ آزمون، Electron واقعی)؛ نصب‌کننده و ماشین هدف **Owner-gated** | `apps/desktop/test/*`؛ `docs/release/WINDOWS_INSTALL_TEST_PLAN.md` | DEF-W3-009 (P3، رفع‌شده) |
 | D20 کارایی | اندازه‌گیری‌شده؛ آستانه‌ها **Provisional** | `docs/benchmark/PERFORMANCE_RESULTS.md` | آستانه‌ها نیاز به تأیید مالک (H-03)؛ DEF-W3-007/008 |
 | D21 امنیت | Implemented, Tested, Browser-device verified | `tests/security/*`؛ `docs/security/THREAT_MODEL.md` | SEC-012، SEC-013، SEC-014 باز؛ DEF-W3-010 (اطلاعاتی) |
 | D22 فارسی و بازار ایران | Implemented, Tested, Browser-device verified | `apps/web/e2e/persian.spec.mjs`؛ `tests/reference/test_jalali_reference.py`؛ `tests/quant/test_engine.py` | تعطیلات و کارمزدها **Provisional**؛ دادهٔ واقعی منوط به مالک؛ سری تعدیل‌شده نیست |
@@ -178,7 +178,7 @@
 
 ### ایرادهای باز (از `docs/qa/DEFECTS.md`)
 
-> یک دور رفع ایراد برای DEF-W3-003 تا DEF-W3-009 هم‌زمان با این گزارش در جریان است. تا ادغام و آزمون مجدد، همه «باز» حساب می‌شوند.
+> همهٔ موارد زیر در 2026-12-16 رفع و با آزمون رگرسیون Tested شدند (DEF-W3-010 فقط مستند). جزئیات در `docs/qa/DEFECTS.md`.
 
 | شناسه | شدت | شرح |
 | --- | --- | --- |
