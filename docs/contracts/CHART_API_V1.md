@@ -20,6 +20,17 @@ LIVE_DATA_GATED 403, RANGE_TOO_LARGE 422, PAYLOAD_TOO_LARGE 413, VERSION_UNSUPPO
 AUTH_NOT_CONFIGURED 503, AUTH_INVALID 401, FORBIDDEN 403, RATE_LIMITED 429, NOT_FOUND 404, CONFLICT 409, LIFECYCLE_REFUSED 409,
 ENGINE_UNAVAILABLE 503, ENGINE_ERROR 500.
 
+**Body limit and early 413 (DEF-W3-010, informational).** Bodies over `CHART_MAX_BODY_BYTES` (1 MiB
+default) are refused with `413 PAYLOAD_TOO_LARGE` *before* the upload finishes: with a declared
+`Content-Length` over the cap the server answers immediately and closes the connection. Clients that
+read the response while still sending (curl, browsers' `fetch`, Playwright) get the 413 envelope; a
+client that first writes the whole body and only then reads (Python `urllib`/`http.client`) can see
+`ECONNRESET` / `BrokenPipeError` instead. Such clients should check their payload size before sending
+(the cap is the documented 1 MiB unless the operator changed it), send `Expect: 100-continue`, or treat a
+reset during upload of a large body as `PAYLOAD_TOO_LARGE`. The limit itself is enforced either way
+(also for chunked and understated bodies); rate limiting runs first, so a large body in an exhausted
+bucket gets `429`. No server change is planned.
+
 ## Authentication (mutating routes)
 - Header **`X-API-Key: <key>`**. OpenAPI declares it as the `apiKey` security scheme `ApiKeyAuth`
   (`in: header`, `name: X-API-Key`) on every guarded operation. Keys are never sent in a query string or body.
