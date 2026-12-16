@@ -47,3 +47,23 @@ fixed operation table, no eval). A missing/crashed/hung worker yields `503 ENGIN
 ## Persistence
 Lifecycle registry: SQLite at `CHART_LIFECYCLE_DB`, else `$RADAR_DATA_DIR/chart_lifecycle.sqlite`, else
 `~/.radar-chart/chart_lifecycle.sqlite`. WAL mode, whole-record upsert per change inside a transaction.
+
+## AI Brain routes (`/v1/ai/*`, Agent 5)
+Advisory, deterministic, gates closed (no LLM call, no real-data AI-2, no orders). Every `/v1/ai/*`
+operation documents the same shared refusal envelope (`RefusalEnvelope`, all statuses in
+`REFUSAL_RESPONSES`, including 422 and 503) and actually returns it: brain refusals are mapped by
+`services/ai_brain/http_errors.py` onto the closed `RefusalCode` set, and the brain's finer reason is
+kept in `error.detail.ai_code`:
+
+| Brain refusal | v1 code (status) |
+|---|---|
+| closed gate (`*_DISABLED`, `AI2_DISABLED_G2_NOT_PASSED`), unprovisioned runtime, `KILL_SWITCH_ENGAGED` | ENGINE_UNAVAILABLE (503) — capability deliberately off, service up |
+| `HUMAN_APPROVAL_REQUIRED`, `HUMAN_ONLY`, `*_FORBIDDEN`, illegal/skipped transition, missing evidence | LIFECYCLE_REFUSED (409) |
+| `BUDGET_ABOVE_CEILING`, `TOO_MANY_SPECIALISTS` | PARAM_OUT_OF_BOUNDS (422) |
+| `UNKNOWN_CANDIDATE` / `UNKNOWN_PREDICTION` / `UNKNOWN_RUN` / `UNKNOWN_CLAIM` … | NOT_FOUND (404) |
+| `NO_BARS_BEFORE_CUTOFF`, `INSUFFICIENT_BARS` | INPUT_UNAVAILABLE (422) |
+| request body fails validation | INVALID_INPUT (422) |
+
+Note (wave 2): before this change `/v1/ai/*` returned FastAPI `{"detail":{"code":..}}` bodies with
+403 for governance refusals; clients must read `error.code` / `error.detail.ai_code` instead.
+The full list of AI routes is in `docs/ai/AI_BRAIN_ARCHITECTURE.md` ("HTTP surface").

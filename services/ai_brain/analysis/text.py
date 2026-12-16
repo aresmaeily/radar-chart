@@ -149,6 +149,121 @@ T = {
 }
 
 
+# --------------------------------------------------------------------------- 1.1 deep analyzers
+PATTERN_NAMES = {
+    "double_top": ("Double top", "سقف دوقلو"),
+    "double_bottom": ("Double bottom", "کف دوقلو"),
+    "head_and_shoulders": ("Head and shoulders", "سر و شانه"),
+    "inverse_head_and_shoulders": ("Inverse head and shoulders", "سر و شانه‌ی معکوس"),
+    "ascending_triangle": ("Ascending triangle", "مثلث صعودی"),
+    "descending_triangle": ("Descending triangle", "مثلث نزولی"),
+    "symmetrical_triangle": ("Symmetrical triangle", "مثلث متقارن"),
+    "rising_wedge": ("Rising wedge", "کنج (گوه) صعودی"),
+    "falling_wedge": ("Falling wedge", "کنج (گوه) نزولی"),
+    "ascending_channel": ("Ascending channel", "کانال صعودی"),
+    "descending_channel": ("Descending channel", "کانال نزولی"),
+    "horizontal_channel": ("Horizontal channel", "کانال افقی"),
+    "bull_flag": ("Bull flag", "پرچم صعودی"),
+    "bear_flag": ("Bear flag", "پرچم نزولی"),
+}
+CANDLE_NAMES = {
+    "doji": ("Doji", "دوجی"),
+    "hammer": ("Hammer", "چکش"),
+    "hanging_man": ("Hanging man", "مرد آویزان"),
+    "shooting_star": ("Shooting star", "ستاره‌ی دنباله‌دار"),
+    "inverted_hammer": ("Inverted hammer", "چکش معکوس"),
+    "bullish_engulfing": ("Bullish engulfing", "پوشای صعودی"),
+    "bearish_engulfing": ("Bearish engulfing", "پوشای نزولی"),
+    "bullish_harami": ("Bullish harami", "هارامی صعودی"),
+    "bearish_harami": ("Bearish harami", "هارامی نزولی"),
+    "morning_star": ("Morning star", "ستاره‌ی صبحگاهی"),
+    "evening_star": ("Evening star", "ستاره‌ی شامگاهی"),
+    "inside_bar": ("Inside bar", "کندل درونی"),
+    "bullish_marubozu": ("Bullish marubozu", "ماروبوزوی صعودی"),
+    "bearish_marubozu": ("Bearish marubozu", "ماروبوزوی نزولی"),
+}
+BIAS = {"bullish": ("bullish", "صعودی"), "bearish": ("bearish", "نزولی"), "neutral": ("neutral", "خنثی")}
+STATUS_T = {"forming": ("forming (not confirmed)", "در حال شکل‌گیری (تأییدنشده)"),
+            "confirmed": ("confirmed by a close beyond its trigger", "با بسته شدن قیمت فراتر از نقطه‌ی ماشه تأیید شده")}
+
+T.update({
+    "pattern_geom": (
+        "{name_en} geometry on {tf}: {geom}.",
+        "هندسه‌ی {name_fa} در {tf}: {geom_fa}.",
+    ),
+    "pattern": (
+        "{name_en} ({bias_en}) is {status_en} on {tf}; invalidated beyond {inv}.",
+        "الگوی {name_fa} ({bias_fa}) در {tf} {status_fa} است؛ عبور از {inv} آن را باطل می‌کند.",
+    ),
+    "pattern_noinv": (
+        "{name_en} ({bias_en}) is {status_en} on {tf}.",
+        "الگوی {name_fa} ({bias_fa}) در {tf} {status_fa} است.",
+    ),
+    "candle_shape": (
+        "Last candle: body {body}, range {rng}, upper wick {uw}, lower wick {lw}.",
+        "آخرین کندل: بدنه {body}، دامنه {rng}، سایه‌ی بالا {uw}، سایه‌ی پایین {lw}.",
+    ),
+    "candle": (
+        "Candlestick pattern on the last bar(s): {name_en} ({bias_en}); single-candle signals are weak evidence.",
+        "الگوی شمعی در کندل(های) آخر: {name_fa} ({bias_fa})؛ سیگنال‌های شمعی شواهد ضعیفی هستند.",
+    ),
+    "div_metric": (
+        "{osc} at price swing {kind_en}s: price {p1} → {p2}, {osc} {o1} → {o2}.",
+        "{osc} در نقاط چرخش {kind_fa}: قیمت {p1} → {p2} و {osc} {o1} → {o2}.",
+    ),
+    "divergence": (
+        "{label_en} divergence between price and {osc} ({bias_en}).",
+        "واگرایی {label_fa} میان قیمت و {osc} ({bias_fa}).",
+    ),
+    "confluence_metric": (
+        "Multi-timeframe confluence score = {score} across {n} timeframe(s) ({detail}).",
+        "امتیاز هم‌گرایی چندزمانی = {score} در {n} تایم‌فریم ({detail}).",
+    ),
+    "confluence_strong_bull": ("Signals line up bullish across timeframes (strong confluence).", "سیگنال‌ها در تایم‌فریم‌ها هم‌راستای صعودی‌اند (هم‌گرایی قوی)."),
+    "confluence_bull": ("Signals lean bullish across timeframes.", "سیگنال‌ها در مجموع متمایل به صعود هستند."),
+    "confluence_mixed": ("Signals are mixed across timeframes (no confluence).", "سیگنال‌ها در تایم‌فریم‌ها متناقض‌اند (بدون هم‌گرایی)."),
+    "confluence_bear": ("Signals lean bearish across timeframes.", "سیگنال‌ها در مجموع متمایل به نزول هستند."),
+    "confluence_strong_bear": ("Signals line up bearish across timeframes (strong confluence).", "سیگنال‌ها در تایم‌فریم‌ها هم‌راستای نزولی‌اند (هم‌گرایی قوی)."),
+    "adx_metric": (
+        "ADX(14) = {adx} (+DI {pdi}, −DI {mdi}); 20-bar efficiency ratio = {er}.",
+        "ADX(14) = {adx} (+DI {pdi}، −DI {mdi})؛ نسبت کارایی ۲۰ کندلی = {er}.",
+    ),
+    "regime_class": ("Regime class: {label_en}.", "کلاس رژیم: {label_fa}."),
+    "risk_stop": (
+        "Educational: an ATR stop {k}×ATR from the last close sits at {sl} for longs / {ss} for shorts (risk {rpu} per unit).",
+        "آموزشی: حد ضرر مبتنی بر ATR به فاصله‌ی {k}×ATR از آخرین قیمت، برای خرید {sl} و برای فروش {ss} است (ریسک هر واحد {rpu}).",
+    ),
+    "risk_size": (
+        "Educational sizing illustration: risking {rp} of an illustrative capital {cap} at that stop allows about {units} units (notional {notional}). Not advice.",
+        "نمونه‌ی آموزشی اندازه‌ی موقعیت: با ریسک {rp} از سرمایه‌ی فرضی {cap} و همان حد ضرر، حدود {units} واحد (ارزش {notional}). توصیه نیست.",
+    ),
+    "risk_struct": (
+        "Structural invalidation for longs: a close below support {v} (level-based, not ATR-based).",
+        "ابطال ساختاری برای خرید: بسته شدن زیر حمایت {v} (بر پایه‌ی سطح، نه ATR).",
+    ),
+    "band": (
+        "Daily price band (دامنه نوسان) {lo}–{hi} ({src}); close {c} sits at {pos} of the band, {du} below the upper limit.",
+        "دامنه‌ی نوسان روزانه {lo} تا {hi} ({src_fa})؛ قیمت پایانی {c} در موقعیت {pos} از دامنه و {du} زیر سقف مجاز است.",
+    ),
+    "band_upper": ("Close is pressing the upper price limit.", "قیمت پایانی به سقف دامنه‌ی نوسان نزدیک است."),
+    "band_lower": ("Close is pressing the lower price limit.", "قیمت پایانی به کف دامنه‌ی نوسان نزدیک است."),
+    "band_mid": ("Close is inside the daily band, away from both limits.", "قیمت پایانی داخل دامنه و دور از سقف و کف مجاز است."),
+    "queue_buy": (
+        "Provisional heuristic: buy-queue risk (صف خرید) — close at the upper limit{locked_en}; {n} consecutive limit-up close(s). Liquidity may be one-sided.",
+        "قاعده‌ی تجربی (موقت): ریسک صف خرید — بسته شدن روی سقف مجاز{locked_fa}؛ {n} بسته شدن متوالی روی سقف. نقدشوندگی ممکن است یک‌طرفه باشد.",
+    ),
+    "queue_sell": (
+        "Provisional heuristic: sell-queue risk (صف فروش) — close at the lower limit{locked_en}; {n} consecutive limit-down close(s). Exiting may be hard.",
+        "قاعده‌ی تجربی (موقت): ریسک صف فروش — بسته شدن روی کف مجاز{locked_fa}؛ {n} بسته شدن متوالی روی کف. خروج ممکن است دشوار باشد.",
+    ),
+    "session_phase": (
+        "At the data cutoff the {cal} session phase is {phase} (calendar {ver}).",
+        "در زمان برش داده، فاز جلسه‌ی معاملاتی {cal} برابر {phase} است (تقویم {ver}).",
+    ),
+    "u_session": ("Session phase not determined: {why}.", "فاز جلسه‌ی معاملاتی تعیین نشد: {why}."),
+    "u_patterns": ("No chart pattern met its geometric rules in this window.", "هیچ الگوی نموداری در این بازه شرایط هندسی خود را برآورده نکرد."),
+})
+
 def render(key: str, **kw) -> tuple[str, str]:
     en, fa_t = T[key]
     kw_fa = {k: (fa(v) if isinstance(v, str) else v) for k, v in kw.items()}

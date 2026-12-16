@@ -305,9 +305,11 @@ def test_post_v1_ai_analyze_refuses_cutoff_before_data_and_bad_payload():
     bars = synthetic_bars(20)
     body = make(bars, data_cutoff=bars[0]["time"] - 1).model_dump(mode="json")
     r = _client().post("/v1/ai/analyze", json=body)
-    assert r.status_code == 422 and r.json()["detail"]["code"] == "NO_BARS_BEFORE_CUTOFF"
+    err = r.json()["error"]
+    assert r.status_code == 422 and r.json()["api_version"] == "1"
+    assert err["code"] == "INPUT_UNAVAILABLE" and err["detail"]["ai_code"] == "NO_BARS_BEFORE_CUTOFF"
     r = _client().post("/v1/ai/analyze", json={"symbol": "X"})
-    assert r.status_code == 422
+    assert r.status_code == 422 and r.json()["error"]["code"] == "INVALID_INPUT"
 
 
 def test_contract_endpoint_and_legacy_model_route_still_refuses():

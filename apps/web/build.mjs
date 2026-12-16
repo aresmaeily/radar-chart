@@ -40,6 +40,46 @@ async function walk(dir, base = dir) {
   return out;
 }
 
+/**
+ * Security (Agent 8, SEC-011): a CSP meta tag computed from the built page.
+ * Inline scripts are allowed only by the sha256 of their exact text, so any
+ * injected or edited inline script is refused; no 'unsafe-inline'/'unsafe-eval'.
+ * Styles: same origin plus the exact hash of the one <style> element the vendored
+ * lightweight-charts injects for its required TradingView attribution logo
+ * (found by a real-browser CSP run; no 'unsafe-inline' for styles either).
+ * connect-src: same origin plus the chart API origins in RADAR_CSP_CONNECT_SRC
+ * (space separated; default the local chart API on :8000).
+ */
+const sha256 = (text) => `'sha256-${createHash('sha256').update(text, 'utf8').digest('base64')}'`;
+
+export function contentSecurityPolicy(html, connectSrc = process.env.RADAR_CSP_CONNECT_SRC ?? 'http://127.0.0.1:8000 http://localhost:8000', styleTexts = []) {
+  const hashes = [...html.matchAll(/<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/g)].map((m) => sha256(m[1]));
+  const styleHashes = styleTexts.map(sha256);
+  return [
+    "default-src 'self'",
+    `script-src 'self' ${hashes.join(' ')}`.trim(),
+    `style-src 'self' ${styleHashes.join(' ')}`.trim(),
+    "img-src 'self' data: blob:",
+    "font-src 'self'",
+    `connect-src 'self'${connectSrc ? ` ${connectSrc}` : ''}`,
+    "object-src 'none'",
+    "base-uri 'none'",
+    "form-action 'none'",
+    "worker-src 'self' blob:",
+  ].join('; ');
+}
+
+function vendorInjectedStyles(vendorSource) {
+  // lightweight-charts v4: `<el>.innerText="a#tv-attr-logo{...}"` on a created <style>.
+  return [...vendorSource.matchAll(/\.innerText="(a#tv-attr-logo[^"]*)"/g)].map((m) => m[1]);
+}
+
+function withContentSecurityPolicy(html, vendorSource = '') {
+  const csp = contentSecurityPolicy(html, undefined, vendorInjectedStyles(vendorSource));
+  const tags = `<meta http-equiv="Content-Security-Policy" content="${csp}" />\n<meta name="referrer" content="no-referrer" />\n`;
+  return html.replace(/<meta charset="utf-8" \/>\n/, (m) => m + tags);
+}
+
 export async function build({ dist = DIST, quiet = false } = {}) {
   const log = (...args) => { if (!quiet) console.log(...args); };
   await rm(dist, { recursive: true, force: true });
@@ -63,9 +103,10 @@ export async function build({ dist = DIST, quiet = false } = {}) {
 
   // 4. the page, with its inline module rewritten the same way
   const html = await readFile(join(HERE, 'index.html'), 'utf8');
-  const builtHtml = html
+  const vendorSource = await readFile(join(HERE, 'vendor/lightweight-charts.standalone.production.js'), 'utf8');
+  const builtHtml = withContentSecurityPolicy(html
     .replaceAll('./packages/chart-core/src/', './vendor/chart-core/src/')
-    .replaceAll(FROM, TO);
+    .replaceAll(FROM, TO), vendorSource);
   await writeFile(join(dist, 'index.html'), builtHtml);
 
   // --- checks ------------------------------------------------------------

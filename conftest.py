@@ -30,6 +30,14 @@ UPSTREAM_BACKEND = REPO_ROOT / "upstream" / "shekar-saham" / "backend"
 _RUNTIME_DATA_DIR = Path(tempfile.mkdtemp(prefix="radar-chart-runtime-"))
 os.environ["RADAR_DATA_DIR"] = str(_RUNTIME_DATA_DIR)
 
+# The chart API rate-limits mutating and AI routes per caller (Agent 8,
+# SEC hardening). Every TestClient request comes from the same synthetic
+# client "testclient", so the whole suite would share one bucket. The harness
+# raises the ceiling unless a run sets it explicitly; tests/security sets
+# tight limits itself and asserts the 429 behaviour.
+os.environ.setdefault("CHART_RATE_LIMIT_PER_MINUTE", "1000000")
+os.environ.setdefault("CHART_RATE_LIMIT_BURST", "1000000")
+
 for path in (REPO_ROOT, UPSTREAM_BACKEND):
     if str(path) not in sys.path:
         sys.path.insert(0, str(path))
