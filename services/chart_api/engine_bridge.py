@@ -64,24 +64,33 @@ class EngineBridge:
         except OSError as exc:
             self._proc = None
             raise EngineUnavailable(f"engine could not start: {exc.strerror or exc}") from exc
-        self._lines = queue.Queue()
+        # Each worker gets its OWN queue, bound into its pump thread. The pump
+        # must never write through ``self._lines``: after a timeout the old
+        # worker is killed and a new one started, and the old pump's trailing
+        # EOF sentinel (``None``) would otherwise land in the new worker's
+        # queue and be misread as "engine exited" (root cause of the wave-1
+        # integration failure test_a_hung_engine_times_out_and_recovers).
+        lines: queue.Queue[str | None] = queue.Queue()
+        self._lines = lines
         proc = self._proc
 
         def pump() -> None:
             assert proc.stdout is not None
             for line in proc.stdout:
-                self._lines.put(line)
-            self._lines.put(None)
+                lines.put(line)
+            lines.put(None)
 
         threading.Thread(target=pump, daemon=True).start()
 
     def _stop(self) -> None:
         if self._proc is not None:
-            try:
-                self._proc.kill()
-            except OSError:
-                pass
+            proc = self._proc
             self._proc = None
+            try:
+                proc.kill()
+                proc.wait(timeout=5)
+            except (OSError, subprocess.TimeoutExpired):
+                pass
 
     def call(self, op: str, args: dict[str, Any] | None = None) -> Any:
         payload = {"id": next(self._ids), "op": op, "args": args or {}}
