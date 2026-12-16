@@ -140,3 +140,20 @@ Full output: `docs/security/evidence/npm-audit.txt`.
 `security-web.spec.js`: SECW-02 fails identically on base ad17914 (`#package-input` not visible — UI change from wave 1, unrelated to security); SECW-01, 03–06 pass. `csp-security-web.spec.js` CSP-01/02 pass.
 
 Remaining required controls when gates open (unchanged): see B5 (AI prompt-injection), B6 (Electron IPC), B7 (Android storage).
+
+## 6. Wave 4 independent review (Agent 8, 2026-12-17)
+
+Full closure matrix with fix SHAs, tests and re-run evidence: `docs/security/SEC_CLOSURE_MATRIX.md`.
+
+| ID | Sev | Title | Status | Test |
+|---|---|---|---|---|
+| SEC-W4-001 | **High** | Upstream strategy version registry mounted unauthenticated: anonymous `POST /api/v10/strategylab/versions {"approve":true}` → APPROVED, then `/promote` → PROMOTED (ungoverned approval path beside the lifecycle) | **Fixed** (`c41aaf1`) — `MigratedMutationGuardMiddleware` refuses every mutating request there for everyone (403 `LIFECYCLE_GOVERNED`, audited); governed path is `/v1/lifecycle` | `tests/security/test_route_authz_inventory.py` |
+| SEC-W4-002 | Medium | Upstream user-indicator install/import/uninstall/enable/disable unauthenticated with body-claimed author | **Fixed** (`c41aaf1`) — `author` principal required; `validate` open; audited | same |
+| SEC-W4-003 | Medium | Desktop build toolchain npm advisories (13; 1 high `tar`) | Open (A7; build-time) | `evidence/2026-12-17/npm-audit.txt` |
+| SEC-W4-004 | Low | Meta CSP cannot carry `frame-ancestors`; static hosting headers undocumented | Open (owner/hosting) | — |
+| SEC-W4-005 | Low | 225 request fields without schema bounds (1 MiB cap + rate limit are the only bounds) | Open | `evidence/2026-12-17/input-limits-*.txt` |
+| SEC-W4-006 | Low | Android FileProvider `external-path "."`, no `dataExtractionRules` | Open (Android Blocked) | — |
+| SEC-W4-007 | Info | Legacy lifecycle routes validate body before auth (field names in 422) | Accepted | — |
+| SEC-W4-008 | Info | Desktop per-launch machine principal holds `operator`, proxied for every renderer request | Open (A7) | — |
+
+Independent D20/D21 suite: `tests/security/test_lifecycle_separation.py` (separation, self-approval, evidence per transition, audit refusals, no auto-promotion, AI advisory-only, AI-2/LLM refused, no outbound client/socket with gates 0).
