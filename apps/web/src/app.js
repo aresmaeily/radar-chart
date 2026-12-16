@@ -658,7 +658,7 @@ export function mountApp({
     // Controls that live inside the slot (context bar, text editor, legend
     // buttons) must receive their own clicks: the overlay never sees them, so
     // pressing "lock" does not first deselect the drawing it should lock.
-    const fromControl = (event) => Boolean(event.target?.closest?.('.drawing-ctx, .text-editor, button, input, select, label'));
+    const fromControl = (event) => Boolean(event.target?.closest?.('.drawing-ctx, .text-editor, button, input, select, label, .d10-placeholder'));
     on(slot, 'pointerdown', (event) => {
       if (event.button !== undefined && event.button !== 0) return;
       if (fromControl(event)) return;
@@ -2179,6 +2179,57 @@ export function mountApp({
   api.subscribe = (fn) => { wave2Listeners.add(fn); return () => wave2Listeners.delete(fn); };
   api.visibleBars = (chartId) => { const model = chartById(state, chartId); return model ? barsForRender(model) : []; };
   // WAVE2-MOUNT-END
+  // D10-DETACH-BEGIN (Agent 7; detachable windows — apps/web/src/detach.js drives these hooks)
+  const d10DrawingListeners = new Set();
+  const d10AfterDrawings = afterDrawingsChanged;
+  let d10Applying = false;
+  afterDrawingsChanged = function afterDrawingsChangedWithD10(symbol) { // eslint-disable-line no-func-assign
+    const out = d10AfterDrawings(symbol);
+    if (!d10Applying) {
+      const list = libraryStore(symbol).list();
+      for (const fn of d10DrawingListeners) {
+        try { fn(symbol, list); } catch (error) { api.wave2Errors.push(String(error?.message ?? error)); }
+      }
+    }
+    return out;
+  };
+  api.d10 = {
+    workspaceDocument: () => buildWorkspace(),
+    hoverChartId: () => hoverChartId,
+    toast,
+    refresh: () => render(),
+    onDrawingsChanged(fn) { d10DrawingListeners.add(fn); return () => d10DrawingListeners.delete(fn); },
+    /** Replace one symbol's drawings with a document from the other window (no undo entry, no echo). */
+    setDrawings(symbol, list) {
+      const next = DrawingStore.fromJSON({ version: 1, drawings: list });
+      d10Applying = true;
+      try {
+        // Local undo steps for this symbol were taken against a document that no
+        // longer exists; replaying them would silently drop the remote edit.
+        history.undoStack = history.undoStack.filter((e) => e.key !== symbol);
+        history.redoStack = history.redoStack.filter((e) => e.key !== symbol);
+        library.set(symbol, next);
+        d10AfterDrawings(symbol);
+      } finally {
+        d10Applying = false;
+      }
+      return libraryStore(symbol).list();
+    },
+    /** Apply symbol / timeframe / chart type to one chart (link groups follow, as for a local change). */
+    setChart(chartId, { symbol, timeframe, chartType } = {}) {
+      const model = chartById(state, chartId);
+      if (!model) return false;
+      const before = new Map(state.charts.map((c) => [c.id, `${c.symbol}|${c.timeframe}`]));
+      if (symbol && symbol !== model.symbol) dispatch({ type: 'chart/set-symbol', chartId, symbol });
+      if (timeframe && timeframe !== chartById(state, chartId).timeframe && !timeframeProblem(timeframe)) dispatch({ type: 'chart/set-timeframe', chartId, timeframe });
+      if (chartType && chartType !== chartById(state, chartId).chartType && CHART_TYPE_LABELS[chartType]) dispatch({ type: 'chart/set-type', chartId, chartType });
+      for (const c of state.charts) if (before.get(c.id) !== `${c.symbol}|${c.timeframe}`) loadFor(c.id);
+      renderSelects();
+      persist();
+      return true;
+    },
+  };
+  // D10-DETACH-END
   return start();
 }
 

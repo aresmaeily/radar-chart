@@ -1,0 +1,14 @@
+
+Running 9 tests using 1 worker
+
+  ✓  1 [chromium] › e2e/d10-detach.spec.mjs:40:3 › D10 detachable windows (web) › detach keeps the chart id and slot, child shows the same chart with painted pixels (5.5s)
+  ✓  2 [chromium] › e2e/d10-detach.spec.mjs:80:3 › D10 detachable windows (web) › symbol, timeframe and chart type sync both ways (3.2s)
+  ✓  3 [chromium] › e2e/d10-detach.spec.mjs:101:3 › D10 detachable windows (web) › drawings made with the mouse in the child appear in the main and vice versa (6.1s)
+  ✓  4 [chromium] › e2e/d10-detach.spec.mjs:141:3 › D10 detachable windows (web) › crosshair and visible time range follow between windows (8.2s)
+  ✓  5 [chromium] › e2e/d10-detach.spec.mjs:169:3 › D10 detachable windows (web) › closing the child reattaches the chart in its slot; it can be detached again; the main button returns it too (9.1s)
+  ✓  6 [chromium] › e2e/d10-detach.spec.mjs:206:3 › D10 detachable windows (web) › child window resize re-lays out the chart (6.0s)
+  ✓  7 [chromium] › e2e/d10-detach.spec.mjs:217:3 › D10 detachable windows (web) › a crashed child is detected by the heartbeat watchdog and the chart returns to its slot (10.5s)
+  ✓  8 [chromium] › e2e/d10-detach.spec.mjs:232:3 › D10 detachable windows (web) › detached list is restored on the next launch of the main window (8.2s)
+  ✓  9 [chromium] › e2e/d10-detach.spec.mjs:250:3 › D10 detachable windows (web) › a chart removed from the layout closes its child (5.9s)
+
+  9 passed (1.1m)

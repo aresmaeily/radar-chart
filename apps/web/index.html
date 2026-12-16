@@ -7,6 +7,7 @@
 <title>رادار چارت — RADAR CHART</title>
 <link rel="stylesheet" href="./styles.css" />
 <link rel="stylesheet" href="./src/panels.css" />
+<link rel="stylesheet" href="./src/detach.css" />
 <link rel="manifest" href="./manifest.webmanifest" /><script src="./pwa-register.js" defer></script><!-- A7-PWA -->
 <script src="./vendor/lightweight-charts.standalone.production.js"></script>
 </head>
@@ -233,19 +234,28 @@
   // WAVE2 (Agent 3b): API data source with labelled synthetic fallback + AI dock
   import { ApiFeedAdapter, createApiClient, loadApiKey, loadDataSettings } from './src/api-client.js';
   import { mountAiDock } from './src/ai-panel.js';
+  import { bootDetach } from './src/detach.js';
 
   const settings = loadDataSettings(window.localStorage, window.location.search);
   const client = createApiClient({ baseUrl: settings.baseUrl, timeoutMs: settings.timeoutMs, apiKey: loadApiKey(window.sessionStorage) });
   const feed = new ApiFeedAdapter({ client, fallback: new SyntheticFeedAdapter(), settings });
-  await feed.prefetch();
+  // D10 (Agent 7): detachable chart windows — a child window mounts one chart on an in-memory workspace
+  const detach = bootDetach({ win: window, doc: document });
+  const [, childStorage] = await Promise.all([feed.prefetch(), detach.ready]);
+  if (detach.mode === 'child' && !childStorage) {
+    document.getElementById('status-line').textContent = 'این نمودار دیگر در پنجرهٔ اصلی نیست؛ پنجره بسته می‌شود';
+    setTimeout(() => window.close(), 1500);
+    throw new Error('detached chart not available');
+  }
 
   window.radarApp = mountApp({
     document,
     createChart: (container, options) => window.LightweightCharts.createChart(container, options),
     adapters: [feed],
-    storage: window.localStorage,
+    storage: detach.mode === 'child' ? childStorage : window.localStorage,
   });
-  window.radarWave2 = mountAiDock({ doc: document, app: window.radarApp, client, adapter: feed, settings, storage: window.localStorage, session: window.sessionStorage });
+  detach.attach(window.radarApp);
+  if (detach.mode === 'main') window.radarWave2 = mountAiDock({ doc: document, app: window.radarApp, client, adapter: feed, settings, storage: window.localStorage, session: window.sessionStorage });
 </script>
 </body>
 </html>

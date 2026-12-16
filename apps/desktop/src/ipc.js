@@ -59,6 +59,20 @@ const CHANNELS = Object.freeze({
   'sidecar:get-status': { arg: { type: 'null' } },
   'sidecar:get-connection': { arg: { type: 'null' } },
   'sidecar:restart': { arg: { type: 'null' } },
+  // D10 detached chart windows
+  'detach:open': {
+    arg: {
+      type: 'object',
+      additionalProperties: false,
+      required: ['chartId'],
+      properties: { chartId: { type: 'string', maxLength: 64, pattern: '^[A-Za-z0-9_-]{1,64}$' }, displayId: { type: 'integer', minimum: 0, maximum: 4294967295 } },
+    },
+  },
+  'detach:close': {
+    arg: { type: 'object', additionalProperties: false, required: ['chartId'], properties: { chartId: { type: 'string', maxLength: 64, pattern: '^[A-Za-z0-9_-]{1,64}$' } } },
+  },
+  'detach:list': { arg: { type: 'null' } },
+  'detach:displays': { arg: { type: 'null' } },
   'shell:open-external': {
     arg: {
       type: 'object',
