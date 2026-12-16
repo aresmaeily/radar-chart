@@ -329,6 +329,9 @@ button, select, input, textarea { font: inherit; color: inherit; }
   .toast { transition: none; }
 }
 
+/* hidden on desktop; the mobile media query below shows it */
+#panel-toggle { display: none; }
+
 /* --------------------------------------------------------------- mobile */
 @media (max-width: 760px) {
   .app { grid-template-rows: auto 1fr auto auto; }
@@ -352,11 +355,13 @@ button, select, input, textarea { font: inherit; color: inherit; }
   #replay-seek { flex-basis: 100%; }
   .tb-btn, .tool { min-height: 40px; }
   .tool { width: 40px; height: 40px; }
+  /* toolbar popups (symbol results, chart-type and layout menus) open as a
+     full-width sheet under the top bar instead of hanging off its edge */
+  .popup { position: fixed; top: 52px; inset-inline: 8px; min-width: 0; max-height: 70dvh; }
   .dialog-body { grid-template-columns: 1fr; }
   .categories { flex-direction: row; overflow-x: auto; border-inline-end: 0; border-bottom: 1px solid var(--border); }
 }
 
-#panel-toggle { display: none; }
 
 /* market session chip (status bar) */
 .session-chip[data-phase="CONTINUOUS"] { color: var(--up); }
