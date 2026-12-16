@@ -1,7 +1,7 @@
 // Independent web-app security checks (Agent 6): untrusted strings must never
 // become markup, and a poisoned or corrupt saved workspace must not brick the app.
 import { test, expect } from '@playwright/test';
-import { watchErrors } from './helpers.js';
+import { watchErrors, openToolsTab } from './helpers.js';
 
 const PAYLOAD = '<img src=x onerror="window.__xss=(window.__xss||0)+1">';
 
@@ -19,6 +19,7 @@ test('SECW-02 indicator-package name/id with markup is not interpreted', async (
   await page.goto('/index.html');
   await page.waitForTimeout(500);
   const pkg = { id: PAYLOAD, name: PAYLOAD, version: '1.0.0', inputs: [], steps: [] };
+  await openToolsTab(page); // wave 2: the package panel lives in the side panel's tools tab
   await page.fill('#package-input', JSON.stringify(pkg));
   await page.click('#package-install');
   await page.waitForTimeout(300);
@@ -33,6 +34,12 @@ test('SECW-03 text-drawing content from the prompt is not interpreted', async ({
   await page.click('#drawing-toolbar button[data-tool="text"]');
   const box = await page.locator('.chart-slot').first().boundingBox();
   await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  // wave 2 replaced window.prompt with an in-page editor: type the payload there too,
+  // so the untrusted text really reaches the drawing (otherwise this check is vacuous).
+  const editor = page.locator('input.text-editor');
+  await expect(editor).toHaveCount(1);
+  await editor.fill(PAYLOAD);
+  await page.keyboard.press('Enter');
   await page.waitForTimeout(300);
   expect(await page.evaluate(() => window.__xss)).toBeUndefined();
   expect(await page.locator('#app img').count()).toBe(0);

@@ -1,0 +1,27 @@
+[
+ [
+  "413 body 2431KiB analysis",
+  "RESET",
+  "[Errno 104] Connection reset by peer"
+ ],
+ [
+  "413 v1 ai analyze",
+  "RESET",
+  "[Errno 104] Connection reset by peer"
+ ],
+ [
+  "413 lying content-length",
+  413,
+  "{\"code\": \"PAYLOAD_TOO_LARGE\", \"message\": \"request body exceeds 1048576 bytes\", \"detail\": null}"
+ ],
+ [
+  "ai kill-switch no key",
+  401,
+  "{\"code\": \"AUTH_INVALID\", \"message\": \"missing or invalid API key\", \"detail\": {\"ai_code\": \"AUTH_INVALID\", \"header\": \"X-API-Key\"}}"
+ ],
+ [
+  "ai kill-switch reviewer",
+  403,
+  "{\"code\": \"FORBIDDEN\", \"message\": \"this action needs the 'operator' role\", \"detail\": {\"ai_code\": \"ROLE_REQUIRED\", \"required_role\": \"operator\"}}"
+ ]
+]

@@ -7,6 +7,7 @@ import { test, expect } from '@playwright/test';
 import {
   watchErrors, openApp, canvasStats, statusText, overlayState,
   RENDER_MIN_NONBG, RENDER_MIN_COLORS, SERIES_MIN_CHROMA,
+  chooseLayout, openToolsTab, openReplayBar, persistedDrawings,
 } from './helpers.js';
 
 const ERROR_WORD = /خطا|error/i;
@@ -79,6 +80,7 @@ test.describe('analysis interactions', () => {
   test('E2E-05 adding an indicator shows a chip and draws an extra line', async ({ page }) => {
     await openApp(page);
     const before = await canvasStats(page);
+    await openToolsTab(page);
     const first = await page.locator('#indicator-select option').first().getAttribute('value');
     await page.selectOption('#indicator-select', first);
     await page.click('#indicator-add');
@@ -108,7 +110,7 @@ test.describe('analysis interactions', () => {
     await park();
     const saved = await page.evaluate(() => localStorage.getItem('radar-chart:workspace'));
     expect(saved, 'workspace document must be persisted').toBeTruthy();
-    const drawings = JSON.parse(saved).charts.flatMap((c) => c.drawings ?? []);
+    const drawings = persistedDrawings(JSON.parse(saved));
     expect(drawings.filter((d) => d.type === 'trend-line').length, 'trend-line drawings saved').toBe(1);
     const after = await canvasStats(page);
     expect(after.hash, 'trend line must be visible on the canvas').not.toBe(before.hash);
@@ -117,7 +119,7 @@ test.describe('analysis interactions', () => {
   for (const [layout, count] of [['1', 1], ['2v', 2], ['2h', 2], ['4', 4]]) {
     test(`E2E-07 layout ${layout} shows ${count} rendered chart(s)`, async ({ page }) => {
       await openApp(page);
-      await page.click(`#layout-${layout}`);
+      await chooseLayout(page, layout);
       await page.waitForTimeout(900);
       await expect(page.locator(`#layout-${layout}`)).toHaveAttribute('aria-pressed', 'true');
       await expect(page.locator('.chart-slot')).toHaveCount(count);
@@ -129,10 +131,13 @@ test.describe('analysis interactions', () => {
   test('E2E-08 replay: start, step forward/back, play advances the cursor', async ({ page }) => {
     await openApp(page);
     const cursor = async () => {
-      const t = (await page.locator('#replay-status').textContent()) ?? '';
-      const m = t.match(/(\d+)\/(\d+)/);
+      // Wave 2 shows the cursor in Persian digits (۷۵۱/۱۵۰۰); normalise before parsing.
+      const t = ((await page.locator('#replay-status').textContent()) ?? '').replace(/[۰-۹]/g, (d) => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d)));
+      // the status also carries a Jalali date (1403/08/30): the cursor is the LAST n/m pair
+      const m = [...t.matchAll(/(\d+)\/(\d+)(?!\/)/g)].pop();
       return m ? { at: Number(m[1]), total: Number(m[2]), text: t } : { at: NaN, total: NaN, text: t };
     };
+    await openReplayBar(page);
     await page.click('#replay-start');
     await page.waitForTimeout(300);
     const c0 = await cursor();
@@ -156,11 +161,12 @@ test.describe('analysis interactions', () => {
 
   test('E2E-09 workspace survives a reload (layout, timeframe, indicator)', async ({ page }) => {
     await openApp(page);
-    await page.click('#layout-2v');
+    await chooseLayout(page, '2v');
     const options = await page.locator('#timeframe-select option').evaluateAll((os) => os.map((o) => o.value));
     const tf = options.includes('1h') ? '1h' : options[1];
     await page.selectOption('#timeframe-select', tf);
     await page.waitForTimeout(600);
+    await openToolsTab(page);
     const first = await page.locator('#indicator-select option').first().getAttribute('value');
     await page.selectOption('#indicator-select', first);
     await page.click('#indicator-add');
@@ -183,7 +189,8 @@ test.describe('Persian UI and mobile width', () => {
     expect(dir).toBe('rtl');
     // brand (first in DOM) must sit to the right of the actions block in RTL
     const brand = await page.locator('.brand').boundingBox();
-    const actions = await page.locator('.actions').boundingBox();
+    // wave 2 renamed the trailing actions block .actions → .tb-end
+    const actions = await page.locator('.actions, .tb-end').first().boundingBox();
     expect(brand.x).toBeGreaterThan(actions.x);
   });
 
@@ -200,9 +207,11 @@ test.describe('Persian UI and mobile width', () => {
     const errors = watchErrors(page);
     await openApp(page);
     await page.selectOption('#chart-type-select', 'line');
-    await page.click('#layout-4');
+    await chooseLayout(page, '4');
     await page.waitForTimeout(500);
+    await openToolsTab(page);
     await page.click('#indicator-add');
+    await openReplayBar(page);
     await page.click('#replay-start');
     await page.click('#replay-forward');
     await page.click('#locale-toggle');

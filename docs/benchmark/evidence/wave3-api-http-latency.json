@@ -1,0 +1,50 @@
+{
+  "base": "http://127.0.0.1:46781",
+  "samples": 100,
+  "results": {
+    "health": {
+      "path": "/health",
+      "bytes": 296,
+      "p50_ms": 0.453,
+      "p95_ms": 0.824,
+      "min_ms": 0.341,
+      "max_ms": 3.467,
+      "mean_ms": 0.519
+    },
+    "governance": {
+      "path": "/governance",
+      "bytes": 585,
+      "p50_ms": 0.395,
+      "p95_ms": 0.52,
+      "min_ms": 0.344,
+      "max_ms": 0.765,
+      "mean_ms": 0.415
+    },
+    "bars_TEST_1h_limit1000": {
+      "path": "/api/v10/chartpro/TEST?timeframe=1h&limit=1000",
+      "bytes": 97799,
+      "p50_ms": 6.742,
+      "p95_ms": 7.038,
+      "min_ms": 6.291,
+      "max_ms": 7.207,
+      "mean_ms": 6.714
+    },
+    "indicators_catalog": {
+      "path": "/api/v10/indicators",
+      "bytes": 7367,
+      "p50_ms": 1.09,
+      "p95_ms": 1.502,
+      "min_ms": 0.992,
+      "max_ms": 2.474,
+      "mean_ms": 1.152
+    }
+  },
+  "environment": {
+    "machine": "aarch64",
+    "python": "3.12.16",
+    "os": "Linux 6.12.110+",
+    "transport": "HTTP/1.1 loopback, urllib, new connection per request",
+    "server": "uvicorn single worker, RADAR_DATA_DIR=tmp",
+    "timestamp_utc": "2026-12-16T05:28:45Z"
+  }
+}

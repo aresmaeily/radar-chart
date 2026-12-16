@@ -1,0 +1,27 @@
+{
+  "label": "app-level (shipped build, headless Chromium, SwiftShader)",
+  "url": "http://127.0.0.1:46183/index.html?source=synthetic",
+  "samples": 20,
+  "warmup": 1,
+  "boot_ready_ms": {
+    "n": 20,
+    "p50": 347,
+    "p95": 363.4,
+    "min": 313,
+    "max": 370
+  },
+  "layout16_all_painted_ms": {
+    "n": 20,
+    "p50": 505,
+    "p95": 546.4,
+    "min": 460,
+    "max": 553
+  },
+  "environment": {
+    "machine": "arm64",
+    "cpus": 2,
+    "node": "v22.23.5",
+    "timestamp": "2026-12-16T05:40:05.853Z"
+  },
+  "threshold_status": "PROVISIONAL — no owner-approved app-level targets"
+}

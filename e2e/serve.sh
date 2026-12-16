@@ -9,7 +9,10 @@ case "${1:-start}" in
   start)
     node "$REPO/apps/web/build.mjs" >/dev/null
     mkdir -p "$DATA_DIR"
-    (cd "$REPO" && RADAR_DATA_DIR="$DATA_DIR" setsid nohup "$PY" -m uvicorn services.chart_api.app:app --host 127.0.0.1 --port "$API_PORT" --log-level warning >"$HERE/results/api.log" 2>&1 & echo $! >"$HERE/results/api.pid")
+    # Wave-2 auth model: same test-only principals as playwright.config.js (specs/auth.js).
+    PRINCIPALS_FILE="${TMPDIR:-/tmp}/radar-e2e-principals.json"
+    (cd "$HERE" && node --input-type=module -e "import {E2E_PRINCIPALS} from './specs/auth.js'; process.stdout.write(JSON.stringify(E2E_PRINCIPALS))" >"$PRINCIPALS_FILE")
+    (cd "$REPO" && RADAR_DATA_DIR="$DATA_DIR" CHART_LIFECYCLE_DB="$DATA_DIR/lifecycle-$$.sqlite" CHART_API_PRINCIPALS_FILE="$PRINCIPALS_FILE" setsid nohup "$PY" -m uvicorn services.chart_api.app:app --host 127.0.0.1 --port "$API_PORT" --log-level warning >"$HERE/results/api.log" 2>&1 & echo $! >"$HERE/results/api.pid")
     (setsid nohup python3 -m http.server "$WEB_PORT" --bind 127.0.0.1 --directory "$REPO/apps/web/dist" >"$HERE/results/web.log" 2>&1 & echo $! >"$HERE/results/web.pid")
     for i in $(seq 1 60); do
       curl -sf "http://127.0.0.1:$API_PORT/health" >/dev/null && curl -sf "http://127.0.0.1:$WEB_PORT/index.html" >/dev/null && { echo "servers up"; exit 0; }

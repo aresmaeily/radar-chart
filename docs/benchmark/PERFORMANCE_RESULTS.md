@@ -74,3 +74,49 @@ python3 scripts/perf/api_http_bench.py --samples 100 --out docs/benchmark/eviden
 node scripts/perf/render-bench.mjs --bars 1000 --samples 100 --out docs/benchmark/evidence/render-library-only-1k.json   # likewise 10000, 40000
 e2e/serve.sh stop
 ```
+
+---
+
+## Wave 3 rerun — 2026-12-16 on merged exec tip `0e96f27` (+ QA harness commits), same host class (aarch64, 2 CPU, SwiftShader)
+
+Same method and scripts as wave 1 (§1a, §1b, §2); evidence files prefixed `wave3-`. Targets remain **PROVISIONAL**. Run-to-run noise on this shared sandbox is several ms; other agents' processes may have been running.
+
+### API (same method)
+| Measurement | Wave 1 (2ca488f) p50 / p95 ms | Wave 3 (0e96f27) p50 / p95 ms |
+|---|---|---|
+| In-process `GET /api/v10/chartpro/فولاد?timeframe=1D&limit=3000` (1 000 bars returned) | 6.83 / 7.16 | 7.62 / 8.00 |
+| HTTP `/health` | 0.352 / 0.821 | 0.453 / 0.824 |
+| HTTP `/governance` | 0.294 / 0.381 | 0.395 / 0.520 |
+| HTTP bars TEST 1h limit 1000 (97.8 KB) | 5.817 / 6.026 | 6.742 / 7.038 |
+| HTTP `/api/v10/indicators` | 0.776 / 1.000 | 1.090 / 1.502 |
+
+Wave 3 is ~0.1–1 ms slower per request. Plausible cause (Unverified): wave 2 added four ASGI middlewares (security headers, body limit, rate limit, ops guard). Evidence: `docs/benchmark/evidence/wave3-api-latency-3000.json`, `wave3-api-http-latency.json`.
+
+### Library-only render (same method, LWC 4.2.0)
+| Bars | Wave 1 render p50 / p95 / max ms | Wave 3 render p50 / p95 / max ms | Pan p95 (w1 → w3) | Zoom p95 (w1 → w3) | JS heap after (w1 → w3) |
+|---|---|---|---|---|---|
+| 1 000 | 32.05 / 35.42 / 42.9 | 31.25 / 38.02 / 62.5 | 33.82 → 34.10 | 35.61 → 33.71 | 16.3 → 26.3 MB |
+| 10 000 | 49.25 / 87.57 / 125.1 | 37.65 / 51.01 / 69.3 | 37.30 → 34.80 | 37.50 → 34.80 | 23.4 → 37.8 MB |
+| 40 000 | 118.3 / 218.1 / 296.3 | 107.1 / 162.3 / 256.0 | 34.60 → 33.62 | 33.83 → 35.11 | 527.4 → 440.6 MB |
+
+Unchanged library ⇒ differences are machine noise. Pan/zoom stay at the 2-vsync floor. Evidence: `wave3-render-library-only-{1k,10k,40k}.json`.
+
+### NEW: app-level (now measurable — DEF-A6-001 resolved)
+`scripts/perf/app-bench.mjs` (new): shipped build, fresh context per sample, 1 warm-up discarded. `boot_ready` = navigation → `radarApp` status `ready` + 2 rAF; `layout16` = click «16» → all 16 slots carry series ink (>20 saturated px each).
+
+| Data source | n | boot_ready p50 / p95 ms | layout16 all painted p50 / p95 ms |
+|---|---|---|---|
+| In-page synthetic feed (`?source=synthetic`) | 20 | 347 / 363 | 505 / 546 |
+| Real chart_api over loopback (`?api=…`) | 10 | 631 / 778 | 2 501 / 2 735 |
+
+The API-mode 16-chart time includes duplicate `/v1/bars` requests (DEF-W3-007). Evidence: `wave3-app-synthetic.json`, `wave3-app-api.json`.
+
+### Reproduce (wave 3)
+```
+RADAR_DATA_DIR=/tmp/x .venv/bin/python scripts/bench_chart_api.py --samples 100 --out docs/benchmark/evidence/wave3-api-latency-3000.json
+python3 scripts/perf/api_http_bench.py --base http://127.0.0.1:<api> --samples 100 --out docs/benchmark/evidence/wave3-api-http-latency.json
+node scripts/perf/render-bench.mjs --bars 1000 --samples 100 --out docs/benchmark/evidence/wave3-render-library-only-1k.json   # likewise 10000, 40000
+node scripts/perf/app-bench.mjs --url "http://127.0.0.1:<web>/index.html?source=synthetic" --samples 20 --out docs/benchmark/evidence/wave3-app-synthetic.json
+node scripts/perf/app-bench.mjs --url "http://127.0.0.1:<web>/index.html?api=<api-origin>" --samples 10 --out docs/benchmark/evidence/wave3-app-api.json   # web build needs RADAR_CSP_CONNECT_SRC=<api-origin>, API needs CHART_CORS_ORIGINS=<web-origin>
+```
+Still not measured: replay frame time under 16 charts (only functional check), Windows/Android on target hardware (no host/device), memory growth with forced GC.

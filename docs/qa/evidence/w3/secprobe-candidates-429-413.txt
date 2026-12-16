@@ -1,0 +1,23 @@
+# Candidate SoD probe (real uvicorn :46782, principals qa-author/reviewer/approver/selfie/dual) 2026-12-16T05:41:57+00:00
+design selfie 200 {"state": "candidate", "candidate_id": "cand-fbcdb16bcb36", "id": null, "status": null}
+cid cand-fbcdb16bcb36 ['grammar_version', 'request', 'normalized', 'clarifications', 'assumptions', 'advisory_only', 'candidate_id', 'state', 'hypothesis', 'rsl', 'validation', 'sandbox']
+design anon 401 {"code": "AUTH_INVALID", "message": "missing or invalid API key", "detail": {"ai_code": "AUTH_INVALID", "header": "X-API-Key"}}
+backtest reviewer (wrong role) 403 {"code": "FORBIDDEN", "message": "this action needs the 'author' role", "detail": {"ai_code": "ROLE_REQUIRED", "required_role": "author"}}
+backtest selfie 200 {"state": "backtest_attached", "candidate_id": "cand-fbcdb16bcb36", "id": null, "status": null}
+review selfie (self) 403 {"code": "FORBIDDEN", "message": "the author cannot submit their own candidate for review", "detail": {"ai_code": "SELF_REVIEW_REFUSED"}}
+review dual 200 {"state": "awaiting_human_review", "candidate_id": "cand-fbcdb16bcb36", "id": null, "status": null}
+approve selfie (author) 403 {"code": "FORBIDDEN", "message": "the approver must not be the candidate's author", "detail": {"ai_code": "SELF_APPROVAL_REFUSED"}}
+approve dual (reviewer==approver) 403 {"code": "FORBIDDEN", "message": "the approver must be a different principal from the reviewer", "detail": {"ai_code": "DISTINCT_APPROVER_REQUIRED"}}
+approve approver w/ forged actor 403 {"code": "FORBIDDEN", "message": "actor must be the authenticated principal (or omitted)", "detail": {"ai_code": "IDENTITY_MISMATCH", "principal": "qa-approver"}}
+approve approver machine kind 409 {"code": "LIFECYCLE_REFUSED", "message": "approve_candidate refused: only a named human may do this", "detail": {"ai_code": "HUMAN_APPROVAL_REQUIRED"}}
+approve approver 200 {"state": "approved_for_lifecycle_entry", "candidate_id": "cand-fbcdb16bcb36", "id": null, "status": null}
+approve again 409 {"code": "LIFECYCLE_REFUSED", "message": "approved_for_lifecycle_entry → rejected is not allowed", "detail": {"ai_code": "ILLEGAL_TRANSITION"}}
+get 200 {"state": "approved_for_lifecycle_entry", "candidate_id": "cand-fbcdb16bcb36", "id": null, "status": null}
+unknown cid 404 {"code": "NOT_FOUND", "message": "nope", "detail": {"ai_code": "UNKNOWN_CANDIDATE"}}
+
+# 429 probe: 14 rapid POST /v1/ai/strategy/validate (anon)
+      7 HTTP/1.1 200 OK 
+      7 HTTP/1.1 429 Too Many Requests retry-after: 2 
+# 413: lying Content-Length / 2.4 MB body
+curl 2.4MB analysis: 429
+curl 2.4MB analysis after 30s back-off: 413
