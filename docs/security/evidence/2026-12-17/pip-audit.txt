@@ -1,0 +1,20 @@
+# pip-audit 2.10.1 (installed into a throwaway venv /tmp/pa; network to PyPI/OSV available), 2026-12-16T21:14:56Z, HEAD 74fcf6d
+
+## product requirements.txt
+WARNING:pip_audit._cli:--no-deps is supported, but users are encouraged to fully hash their pinned dependencies
+WARNING:pip_audit._cli:Consider using a tool like `pip-compile`: https://pip-tools.readthedocs.io/en/latest/#using-hashes
+No known vulnerabilities found
+
+## requirements-dev.txt
+WARNING:pip_audit._cli:--no-deps is supported, but users are encouraged to fully hash their pinned dependencies
+WARNING:pip_audit._cli:Consider using a tool like `pip-compile`: https://pip-tools.readthedocs.io/en/latest/#using-hashes
+ERROR:pip_audit._cli:requirement pytest is not pinned to an exact version: pytest>=9.0.3 (from RequirementLine(line_number=5, line='pytest>=9.0.3', filename=PosixPath('requirements-dev.txt')))
+  (requirements-dev.txt uses ranges; audited the installed shared venv instead)
+
+## installed set of the shared .venv (pip freeze, 43 pkgs)
+Found 3 known vulnerabilities in 1 package
+Name   Version ID              Fix Versions
+------ ------- --------------- ------------
+orjson 3.11.9  PYSEC-2026-4405
+orjson 3.11.9  PYSEC-2026-4403
+orjson 3.11.9  PYSEC-2026-4406
