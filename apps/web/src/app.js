@@ -2020,10 +2020,6 @@ export function mountApp({
     } else {
       renderWatchlist();
     }
-    // Wave-2 panel mounts (owned by the panels agent). Keep this block the only
-    // place panels are attached so the core wiring above stays independent.
-    // WAVE2-MOUNT-BEGIN
-    // WAVE2-MOUNT-END
     return api;
   }
 
