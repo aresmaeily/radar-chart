@@ -11,7 +11,7 @@ import sqlite3
 
 import pytest
 
-from tests.security.conftest import KEYS, envelope_body, h
+from tests.security.conftest import KEYS, RSL_OK, envelope_body, h, validation_report
 
 LEGACY = "/api/v10/chart"
 FORGED = {
@@ -49,7 +49,7 @@ def move(client, sid, target, who, evidence=None, actor=None, base=LEGACY):
 def walk_to_backtested(client, sid="s-1", base=LEGACY):
     r = client.post(f"{base}/lifecycle", json={"strategy_id": sid, "author": "alice"}, headers=h("alice"))
     assert r.status_code == 201, r.text
-    assert move(client, sid, "VALIDATED", "alice", {"validation_report": {"id": "v1", "blocking_problems": []}}, base=base).status_code == 200
+    assert move(client, sid, "VALIDATED", "alice", validation_report(client, sid, "alice", base), base=base).status_code == 200
     env = issue_envelope(client, sid)
     r = move(client, sid, "BACKTESTED", "alice", {"backtest_envelope_id": env["envelope_id"], "dataset_hash": env["dataset_hash"]}, base=base)
     assert r.status_code == 200, r.text
@@ -95,7 +95,7 @@ def test_an_approver_cannot_name_somebody_else_as_approver(client, principals):
 
 def test_the_author_cannot_approve_their_own_strategy_even_with_the_role(client, principals):
     client.post(f"{LEGACY}/lifecycle", json={"strategy_id": "s-9", "author": "selfie"}, headers=h("selfie"))
-    move(client, "s-9", "VALIDATED", "selfie", {"validation_report": {"id": "v", "blocking_problems": []}})
+    move(client, "s-9", "VALIDATED", "selfie", validation_report(client, "s-9", "selfie"))
     env = issue_envelope(client, "s-9", "selfie")
     move(client, "s-9", "BACKTESTED", "selfie", {"backtest_envelope_id": env["envelope_id"], "dataset_hash": env["dataset_hash"]})
     r = move(client, "s-9", "REVIEWED", "selfie", {"review": {"decision": "approve"}})
@@ -129,7 +129,7 @@ def test_create_requires_the_author_role(client, principals):
 def test_identity_in_the_body_is_replaced_by_the_authenticated_principal(client, principals):
     r = client.post(f"{LEGACY}/lifecycle", json={"strategy_id": "s-1", "author": "mallory"}, headers=h("alice"))
     assert r.status_code == 201 and r.json()["author"] == "alice"
-    r = move(client, "s-1", "VALIDATED", "alice", {"validation_report": {"id": "v", "blocking_problems": []}}, actor="mallory")
+    r = move(client, "s-1", "VALIDATED", "alice", validation_report(client, "s-1", "alice"), actor="mallory")
     assert r.status_code == 200
     assert r.json()["transition"]["actor"] == "alice"
 
@@ -161,7 +161,8 @@ def test_a_legacy_single_key_is_an_author_only_principal(client, monkeypatch):
     monkeypatch.setenv("CHART_API_KEY", "legacy-owner-key-0123456789")
     hdr = {"X-API-Key": "legacy-owner-key-0123456789"}
     assert client.post(f"{LEGACY}/lifecycle", json={"strategy_id": "s-1", "author": "a"}, headers=hdr).status_code == 201
-    client.post(f"{LEGACY}/lifecycle/s-1/transition", json={"target": "VALIDATED", "actor": "a", "evidence": {"validation_report": {"id": "v", "blocking_problems": []}}}, headers=hdr)
+    rid = client.post(f"{LEGACY}/lifecycle/s-1/validation-report", json={"source": RSL_OK}, headers=hdr).json()["id"]
+    client.post(f"{LEGACY}/lifecycle/s-1/transition", json={"target": "VALIDATED", "actor": "a", "evidence": {"validation_report": {"id": rid}}}, headers=hdr)
     env = client.post(f"{LEGACY}/backtest/envelope", json=envelope_body("s-1"), headers=hdr).json()
     client.post(f"{LEGACY}/lifecycle/s-1/transition", json={"target": "BACKTESTED", "actor": "a", "evidence": {"backtest_envelope_id": env["envelope_id"], "dataset_hash": env["dataset_hash"]}}, headers=hdr)
     r = client.post(f"{LEGACY}/lifecycle/s-1/transition", json={"target": "REVIEWED", "actor": "a", "evidence": {"review": {"reviewer": "b", "decision": "approve"}}}, headers=hdr)

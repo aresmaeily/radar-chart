@@ -6,10 +6,11 @@ from __future__ import annotations
 from datetime import date
 from typing import Any, Literal
 
-from fastapi import APIRouter, Header, Query
+from fastapi import APIRouter, Depends, Header, Query
 from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel, Field
 
+from services.chart_api.ai_authz import API_KEY_SCHEME
 from services.chart_api.auth import check_api_key
 from services.chart_api.engine_bridge import EngineRefusal, EngineUnavailable, get_engine
 from services.chart_api.governance import Gates
@@ -223,7 +224,7 @@ def _v1_guard_refusal(err) -> Refusal:
 
 
 @router.post("/lifecycle", status_code=201)
-async def v1_create_strategy(payload: V1CreateStrategy, x_api_key: str | None = Header(default=None, alias="X-API-Key")) -> dict[str, Any]:
+async def v1_create_strategy(payload: V1CreateStrategy, x_api_key: str | None = Depends(API_KEY_SCHEME)) -> dict[str, Any]:
     from services.chart_api import lifecycle_guard
 
     principal = _v1_principal("create", payload.strategy_id, x_api_key, payload.author)
@@ -234,7 +235,7 @@ async def v1_create_strategy(payload: V1CreateStrategy, x_api_key: str | None = 
 
 
 @router.post("/lifecycle/{strategy_id}/transition")
-async def v1_transition(strategy_id: str, payload: V1Transition, x_api_key: str | None = Header(default=None, alias="X-API-Key")) -> dict[str, Any]:
+async def v1_transition(strategy_id: str, payload: V1Transition, x_api_key: str | None = Depends(API_KEY_SCHEME)) -> dict[str, Any]:
     from services.chart_api import lifecycle_guard
 
     unknown = set(payload.evidence) - _EVIDENCE_FIELDS
@@ -253,6 +254,24 @@ async def v1_transition(strategy_id: str, payload: V1Transition, x_api_key: str 
         "issued": issued,
         "strategy": lifecycle.snapshot(),
     }
+
+
+class V1ValidationReportRequest(BaseModel):
+    source: str = Field(min_length=1, max_length=20_000, description="RSL-1 program text (compiled, never executed)")
+
+
+@router.post("/lifecycle/{strategy_id}/validation-report", status_code=201)
+async def v1_issue_validation_report(strategy_id: str, payload: V1ValidationReportRequest,
+                                     x_api_key: str | None = Depends(API_KEY_SCHEME)) -> dict[str, Any]:
+    """SEC-002: the server compiles the RSL-1 source (upstream compiler) and issues the
+    validation report (author of the strategy only). VALIDATED accepts only an issued id."""
+    from services.chart_api import lifecycle_guard
+
+    principal = _v1_principal("validation-report", strategy_id, x_api_key, None)
+    try:
+        return lifecycle_guard.issue_validation_report(principal, strategy_id, payload.source)
+    except lifecycle_guard.GuardError as err:
+        raise _v1_guard_refusal(err) from err
 
 
 # ---------------------------------------------------------------- constructions (D1)
