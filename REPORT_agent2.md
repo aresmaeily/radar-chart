@@ -82,3 +82,6 @@ OD-Q1 canonical status vocabulary · OD-Q2 re-supply full matrix v1.0.0 · OD-Q3
 
 - The assignment says the previous run "already found items 1–13 listed there"; the charter's Known-findings section is a bullet list (not numbered 1–13) and no prior Agent 2 commits existed on `agent2/forensics` (branch was at `2ca488f`, clean). All listed findings were verified and written here.
 - The assignment names commit `2ca488f` as "exec"; confirmed as the local head of `exec/master-directive-2026-12-11`.
+
+## Wave 3 (2026-12-16, merged exec 1c4d0b5) — acceptance/docs
+- Item W3-A: docs/acceptance/ACCEPTANCE_DASHBOARD.md (Part K 1–21, status + evidence paths), docs/acceptance/ACCEPTANCE_EVIDENCE_INDEX.md (T-100; register still names docs/benchmark/ path), docs/acceptance/FEATURE_CHECKLIST.md (vs TradingView/Faraz from COMPETITIVE.md v2.0.0 facts only), docs/FINAL_REPORT.fa.md (Part L, Persian). Docs only; suites not re-run (counts quoted from FINAL_QA_REPORT/agent reports). DEF-W3-003..009 listed open, fix pass in progress in parallel.
