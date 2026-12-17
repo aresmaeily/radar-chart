@@ -1,0 +1,3 @@
+TradingView lightweight-charts v4.2.0 NOTICE (fetched 2026-12-16T21:22:57Z from https://raw.githubusercontent.com/tradingview/lightweight-charts/v4.2.0/NOTICE):
+TradingView Lightweight Charts™
+Copyright (с) 2023 TradingView, Inc. https://www.tradingview.com/

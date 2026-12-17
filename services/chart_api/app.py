@@ -211,11 +211,13 @@ def create_app(include_routers: bool = True) -> FastAPI:
     # Agent 8 security middleware (pure ASGI). Added last = outermost.
     from .security_middleware import (
         BodyLimitMiddleware,
+        MigratedMutationGuardMiddleware,
         OpsGuardMiddleware,
         RateLimitMiddleware,
         SecurityHeadersMiddleware,
     )
 
+    app.add_middleware(MigratedMutationGuardMiddleware)  # SEC-W4-001/002
     app.add_middleware(OpsGuardMiddleware)
     app.add_middleware(BodyLimitMiddleware)
     app.add_middleware(RateLimitMiddleware)

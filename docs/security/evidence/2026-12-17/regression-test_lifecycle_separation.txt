@@ -1,0 +1,22 @@
+# 2026-12-16T21:19:30Z HEAD 9ae954ecf61fc3c56834e78857ad201cdb9074b2
+$ .venv/bin/python -m pytest -o addopts='' -q -rA tests/security/test_lifecycle_separation.py
+PASSED tests/security/test_lifecycle_separation.py::test_three_distinct_principals_walk_to_paper_eligible[/api/v10/chart]
+PASSED tests/security/test_lifecycle_separation.py::test_three_distinct_principals_walk_to_paper_eligible[/v1]
+PASSED tests/security/test_lifecycle_separation.py::test_self_review_self_approval_and_reviewer_as_approver_are_refused[/api/v10/chart]
+PASSED tests/security/test_lifecycle_separation.py::test_self_review_self_approval_and_reviewer_as_approver_are_refused[/v1]
+PASSED tests/security/test_lifecycle_separation.py::test_wrong_role_is_refused_at_every_step[/api/v10/chart]
+PASSED tests/security/test_lifecycle_separation.py::test_wrong_role_is_refused_at_every_step[/v1]
+PASSED tests/security/test_lifecycle_separation.py::test_every_transition_requires_its_evidence[/api/v10/chart]
+PASSED tests/security/test_lifecycle_separation.py::test_every_transition_requires_its_evidence[/v1]
+PASSED tests/security/test_lifecycle_separation.py::test_refusals_are_recorded_in_the_hash_chained_audit_trail
+PASSED tests/security/test_lifecycle_separation.py::test_audit_rows_cannot_be_rewritten
+PASSED tests/security/test_lifecycle_separation.py::test_no_state_advances_without_an_explicit_authorised_call[/api/v10/chart]
+PASSED tests/security/test_lifecycle_separation.py::test_no_state_advances_without_an_explicit_authorised_call[/v1]
+PASSED tests/security/test_lifecycle_separation.py::test_no_lifecycle_state_exists_beyond_paper_eligible
+PASSED tests/security/test_lifecycle_separation.py::test_gates_are_closed_in_the_running_app
+PASSED tests/security/test_lifecycle_separation.py::test_ai2_analysis_is_refused_and_ai_analysis_is_advisory_only
+PASSED tests/security/test_lifecycle_separation.py::test_llm_seam_refuses_while_gate_closed
+PASSED tests/security/test_lifecycle_separation.py::test_ai_approval_does_not_create_or_advance_a_lifecycle_record
+PASSED tests/security/test_lifecycle_separation.py::test_no_service_module_imports_a_network_or_llm_client
+PASSED tests/security/test_lifecycle_separation.py::test_no_outbound_client_or_socket_is_created_by_ai_and_analysis_routes
+19 passed, 1 warning in 10.62s

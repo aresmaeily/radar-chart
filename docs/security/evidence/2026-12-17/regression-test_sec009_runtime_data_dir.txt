@@ -1,0 +1,6 @@
+# 2026-12-16T21:18:04Z HEAD 9ae954ecf61fc3c56834e78857ad201cdb9074b2
+$ .venv/bin/python -m pytest -o addopts='' -q -rA tests/security/test_sec009_runtime_data_dir.py
+PASSED tests/security/test_sec009_runtime_data_dir.py::test_sec009_default_run_leaves_the_upstream_tree_untouched
+PASSED tests/security/test_sec009_runtime_data_dir.py::test_the_data_dir_is_configurable_and_gitignored
+PASSED tests/security/test_sec009_runtime_data_dir.py::test_lifecycle_and_security_stores_default_into_the_data_dir
+3 passed, 1 warning in 12.39s

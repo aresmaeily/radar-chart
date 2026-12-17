@@ -1,0 +1,34 @@
+# 2026-12-16T21:22:55Z HEAD 9ae954ecf61fc3c56834e78857ad201cdb9074b2 — fake-Electron unit tests (no real Electron/Windows run here)
+$ cd apps/desktop && node --test test/security.test.js test/ipc.test.js test/protocol.test.js test/csp.test.js test/main.test.js
+ok 1 - policy is strict: no unsafe-inline, no unsafe-eval, nothing remote by default
+ok 2 - inline script hashes match the exact script text
+ok 3 - library style hash is derived from the shipped library text
+ok 4 - connect origins: https or loopback http only, never credentials
+ok 5 - allowlist is small and explicit
+ok 6 - preload exposes exactly the allowlisted channels and nothing else
+ok 7 - schema validator
+ok 8 - trusted sender = top frame on app://radar
+ok 9 - registered handlers refuse untrusted senders, bad args, extra args
+ok 10 - handler set must match the allowlist exactly
+ok 11 - boot sequence: privileged scheme before ready, then protocol, IPC, secure window
+ok 12 - menu has Persian labels, shortcuts, and no devtools unless opted in
+ok 13 - second instance quits immediately and focuses the first
+ok 14 - IPC handlers: info reports unsigned + update gated; sidecar disabled by default; external https only
+ok 15 - renderer crash reloads at most once per throttle window
+ok 16 - quitting with a running sidecar waits for its clean stop
+ok 17 - sidecar: connection IPC exposes only a same-origin base URL, never the key; CSP stays self
+ok 18 - webviews/new contents created later are hardened too
+ok 19 - scheme privileges: standard + secure, no CORS bypass
+ok 20 - resolveAppFile serves files under root only
+ok 21 - handler answers with CSP and hardening headers; refuses non-GET
+ok 22 - API paths are proxied same-origin to the sidecar with the main-process key
+ok 23 - proxy: 503 without a running sidecar, 413 for oversized bodies, 502 on redirect or failure
+ok 24 - isApiPath
+ok 25 - webPreferences enforce isolation, sandbox and no node
+ok 26 - app origin and external link classification
+ok 27 - navigation outside the app is blocked; https goes to the OS browser
+ok 28 - every permission request and check is refused
+ok 29 - session security needs the ready session and installs deny-all handlers
+# tests 29
+# pass 29
+# fail 0

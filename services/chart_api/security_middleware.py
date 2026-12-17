@@ -6,6 +6,7 @@ Installed by ``app.create_app`` in this order (outermost first)::
     RateLimitMiddleware        -> token bucket on mutating + AI routes
     BodyLimitMiddleware        -> SEC-005, 413 before the app parses anything
     OpsGuardMiddleware         -> SEC-004, fail-closed guard for migrated alert-ops
+    MigratedMutationGuardMiddleware -> SEC-W4-001/002, upstream version registry + user indicators
     (CORS, request-id, routers)
 
 All refusals use the legacy ``{"detail": {"code", "message"}}`` body, or the
@@ -205,4 +206,72 @@ class OpsGuardMiddleware:
                 status = 401 if exc.status_code == 503 else exc.status_code
                 await _refuse(scope, send, status, detail["code"], detail["message"])
                 return
+        await self.app(scope, receive, send)
+
+
+class MigratedMutationGuardMiddleware:
+    """SEC-W4-001 / SEC-W4-002 (wave 4): mutating routes of the verbatim
+    upstream routers that chart_api mounts without any authentication.
+
+    * ``POST /api/v10/strategylab/versions[/{id}/promote]`` — the upstream
+      in-memory version registry takes ``approve: true`` from the request body
+      and promotes on any caller's word: anonymous self-approval with no author
+      identity, so author/reviewer/approver separation cannot be enforced there.
+      The governed lifecycle is ``/v1/lifecycle``; these two routes are refused
+      for everyone (403 ``LIFECYCLE_GOVERNED``). ``GET /versions`` stays open.
+    * ``/api/v10/user-indicators`` install / import / uninstall / enable /
+      disable change shared server state and recorded a body-claimed author:
+      an ``author`` principal is now required (``POST /validate`` is pure
+      computation and stays open).
+
+    Every refusal and every accepted guarded attempt writes a hash-chained
+    ``audit_log`` row (action ``migrated:<route>``). The upstream modules are
+    not edited.
+    """
+
+    VERSIONS = "/api/v10/strategylab/versions"
+    USER_INDICATORS = "/api/v10/user-indicators"
+    OPEN = {("POST", "/api/v10/user-indicators/validate")}
+
+    def __init__(self, app: ASGIApp) -> None:
+        self.app = app
+
+    @staticmethod
+    def _audit(action: str, outcome: str, principal: Any, code: str | None, path: str, method: str) -> None:
+        from services.chart_api.security_store import get_store
+
+        get_store().audit(
+            action=action, outcome=outcome, strategy_id=None,
+            principal=getattr(principal, "id", None), roles=tuple(getattr(principal, "roles", ()) or ()),
+            code=code, detail={"path": path, "method": method},
+        )
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+        method = scope.get("method", "GET").upper()
+        if method not in MUTATING:
+            await self.app(scope, receive, send)
+            return
+        path = _normalise(scope.get("path", "")).rstrip("/") or "/"
+        if path == self.VERSIONS or path.startswith(self.VERSIONS + "/"):
+            principal = peek_principal(_header(scope, b"x-api-key"))
+            self._audit("migrated:strategylab-versions", "refused", principal, "LIFECYCLE_GOVERNED", path, method)
+            await _refuse(scope, send, 403, "LIFECYCLE_GOVERNED",
+                          "strategy approval/promotion is governed by /v1/lifecycle (author, reviewer and approver are "
+                          "separate authenticated principals); the unauthenticated upstream version registry is disabled")
+            return
+        if (path == self.USER_INDICATORS or path.startswith(self.USER_INDICATORS + "/")) and (method, path) not in self.OPEN:
+            try:
+                principal = authenticate(_header(scope, b"x-api-key"))
+                require_role(principal, "author")
+            except HTTPException as exc:
+                detail = exc.detail if isinstance(exc.detail, dict) else {"code": "AUTH_INVALID", "message": "unauthorized"}
+                status = 401 if exc.status_code == 503 else exc.status_code
+                self._audit("migrated:user-indicators", "refused", peek_principal(_header(scope, b"x-api-key")),
+                            detail["code"], path, method)
+                await _refuse(scope, send, status, detail["code"], detail["message"])
+                return
+            self._audit("migrated:user-indicators", "accepted", principal, None, path, method)
         await self.app(scope, receive, send)

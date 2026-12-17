@@ -1,0 +1,15 @@
+body bytes 1078321
+/v1/indicators/sma/compute 413 76 ms {"api_version": "1", "error": {"code": "PAYLOAD_TOO_LARGE", "message": "request body excee
+/v1/indicators/rsi/compute 413 7 ms {"api_version": "1", "error": {"code": "PAYLOAD_TOO_LARGE", "message": "request body excee
+/v1/screener 413 6 ms {"api_version": "1", "error": {"code": "PAYLOAD_TOO_LARGE", "message": "request body excee
+/v1/constructions/heikin_ashi 413 10 ms {"api_version": "1", "error": {"code": "PAYLOAD_TOO_LARGE", "message": "request body excee
+body bytes 943536
+/v1/indicators/sma/compute 404 1319 ms {"api_version":"1","error":{"code":"UNKNOWN_INDICATOR","message":"unknown indicator \"sma\
+/v1/indicators/rsi/compute 404 289 ms {"api_version":"1","error":{"code":"UNKNOWN_INDICATOR","message":"unknown indicator \"rsi\
+/v1/screener 422 190 ms {"api_version":"1","error":{"code":"INVALID_INPUT","message":"request validation failed","
+/v1/constructions/heikin_ashi 404 327 ms {"api_version":"1","error":{"code":"UNKNOWN_CONSTRUCTION","message":"unknown construction 
+# second run with valid ids (period=500)
+body bytes 943537
+/v1/indicators/SMA/compute 200 1129 ms {"id":"SMA","version":"1.0.0","spec_version":"IS-2.0.0","params":{"period":500},"warmup":4
+/v1/indicators/RSI/compute 200 282 ms {"id":"RSI","version":"1.0.0","spec_version":"IS-2.0.0","params":{"period":500},"warmup":5
+/v1/constructions/heikin-ashi 422 242 ms {"api_version":"1","error":{"code":"PARAM_OUT_OF_BOUNDS","message":"unknown parameter \"pe
