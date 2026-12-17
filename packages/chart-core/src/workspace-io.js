@@ -71,7 +71,7 @@ const CHART_KEYS = Object.freeze([
 ]);
 const SYNC_KEYS = Object.freeze(['crosshair', 'timeRange', 'symbol', 'timeframe', 'indicators']);
 const PREF_ENUMS = Object.freeze({ theme: ['dark', 'light'], locale: ['fa', 'en'], digits: ['fa', 'latin'], calendar: ['jalali', 'gregorian'] });
-const WORKSPACE_KEYS = Object.freeze(['schemaVersion', 'title', 'layout', 'sync', 'charts', 'activeChartId', 'drawingsBySymbol', 'prefs', 'updatedAt']);
+const WORKSPACE_KEYS = Object.freeze(['schemaVersion', 'title', 'layout', 'sync', 'charts', 'activeChartId', 'drawingsBySymbol', 'prefs', 'updatedAt', 'screener']);
 const DRAWING_KEYS = Object.freeze(['id', 'type', 'points', 'style', 'text', 'locked', 'hidden', 'groupId', 'createdAt']);
 const STYLE_KEYS = Object.freeze(['color', 'width', 'dash', 'fillOpacity']);
 const DASHES = Object.freeze(['solid', 'dashed', 'dotted']);
@@ -427,6 +427,42 @@ export function validateWorkspacePayload(ws, { chartTypes = null } = {}) {
   };
   need(ids.has(out.activeChartId), 'INVALID_VALUE', { path: 'activeChartId', detail: 'نمودار فعال در چیدمان نیست' });
   if (ws.updatedAt !== undefined) out.updatedAt = isoDate(ws.updatedAt, 'updatedAt');
+  if (ws.screener !== undefined && ws.screener !== null) out.screener = validateScreenerSection(ws.screener);
+  return out;
+}
+
+// D16 screener section (custom columns, filter, sort). Structure and bounds are
+// checked here; column expressions are compiled by the app's screener panel
+// (and by the server DSL) when the section is applied.
+export const SCREENER_SECTION_BOUNDS = Object.freeze({ columns: 10, nameMax: 32, labelMax: 40, exprMax: 160, filterMax: 500 });
+const SCREENER_KEYS = Object.freeze(['version', 'columns', 'expression', 'sort']);
+const SCREENER_COLUMN_KEYS = Object.freeze(['name', 'label', 'expr', 'type', 'decimals', 'sort']);
+function validateScreenerSection(sc) {
+  const B = SCREENER_SECTION_BOUNDS;
+  obj(sc, 'screener');
+  keys(sc, 'screener', SCREENER_KEYS);
+  const out = { version: sc.version === undefined ? 1 : sc.version };
+  need(out.version === 1, 'INVALID_VALUE', { path: 'screener.version', detail: '1' });
+  const cols = sc.columns === undefined ? [] : sc.columns;
+  arr(cols, 'screener.columns', B.columns);
+  out.columns = cols.map((c, i) => {
+    const path = `screener.columns[${i}]`;
+    obj(c, path);
+    keys(c, path, SCREENER_COLUMN_KEYS, ['name', 'expr']);
+    const col = { name: str(c.name, `${path}.name`, { max: B.nameMax }), expr: str(c.expr, `${path}.expr`, { max: B.exprMax }) };
+    for (const k of ['label', 'type', 'sort']) if (c[k] !== undefined) col[k] = c[k] === null ? null : str(c[k], `${path}.${k}`, { min: 0, max: B.labelMax });
+    if (c.decimals !== undefined) {
+      need(Number.isInteger(c.decimals) && c.decimals >= 0 && c.decimals <= 8, 'INVALID_VALUE', { path: `${path}.decimals`, detail: '0..8' });
+      col.decimals = c.decimals;
+    }
+    return col;
+  });
+  if (sc.expression !== undefined && sc.expression !== null) out.expression = str(sc.expression, 'screener.expression', { min: 0, max: B.filterMax });
+  if (sc.sort !== undefined && sc.sort !== null) {
+    obj(sc.sort, 'screener.sort');
+    keys(sc.sort, 'screener.sort', ['by', 'descending'], ['by']);
+    out.sort = { by: str(sc.sort.by, 'screener.sort.by', { max: B.nameMax }), descending: sc.sort.descending === undefined ? true : bool(sc.sort.descending, 'screener.sort.descending') };
+  } else if (sc.sort === null) out.sort = null;
   return out;
 }
 

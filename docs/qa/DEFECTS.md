@@ -106,6 +106,19 @@ Every fix has a regression test. Verified failing on the pre-fix source by rever
 - Root cause: fallback fonts installed on the host at 2026-12-16 20:33 UTC render Persian labels wider; `.topbar` (no wrap) reached 1473 px in a 1440 px window, overflowed past the left edge in RTL, put `#reset-button` at x=−25 and squeezed icon buttons to 15 px. The replay test's focus click at (5,5) hit Reset workspace, ending replay. A real user with those fonts would see the same clipped toolbar.
 - Fix: `apps/web/styles.css` — controls keep natural size, only brand text and symbol search shrink; 761–1400 px collapses indicator/replay/AI labels to icons (title kept as accessible name). Regression e2e in `apps/web/e2e/shell.spec.mjs` (no overflow at 1440/1366 px, every control on screen, icon buttons ≥ 32 px): red on old CSS, green after. No assertion changed.
 
+### DEF-W4-003 (P2, Fixed 2026-12-17) — workspace file with a screener section could not be imported (D13 × D16 integration)
+- Found by the full web e2e on the integrated exec (`d16-screener-columns.spec.mjs` "…restored by a workspace import file": 2 columns stayed instead of 1). Each branch passed alone.
+- Root cause: D16 keeps the screener config in the workspace document under `screener`; D13's strict schema (`packages/chart-core/src/workspace-io.js` `WORKSPACE_KEYS`) did not know the key, so validation refused the file with `UNKNOWN_KEY` (and export would have dropped it).
+- Fix: optional `screener` section with structural validation and bounds (≤10 columns, name ≤32, label ≤40, expr ≤160, filter ≤500, decimals 0..8, version 1, unknown keys refused); expressions are still compiled by the screener panel and the server DSL on apply. Test: `packages/chart-core/test/workspace-io.test.js` "D16 screener section…" (red on old code, green after); d16 e2e 5/5, d13 e2e 4/4.
+
+### DEF-W4-004 (P2, Fixed 2026-12-17) — switching to the synthetic feed was overwritten by late API responses
+- Symptom: `wave2-ai.spec.mjs` "settings: switching the data source…" — status stayed `api` (the long-open "wave2-ai shard 2/2" failure). Deterministic on the integrated build.
+- Root cause (traced in a real browser by instrumenting `setStatus`): the switch called `prefetch()` → `synthetic-selected`, but `/v1/bars` requests started earlier in API mode (16-chart load) resolved afterwards and `getSeries` set the status back to `api` and returned API bars. A real user switching source during loading would see the wrong source label and API data.
+- Fix: `apps/web/src/api-client.js` `getSeries` re-checks the mode after the await and answers from the source in force. Unit test `api-client.test.js` "DEF-W4-004…" (red before, green after); wave2-ai e2e 10/10.
+
+### DEF-W4-005 (P3, Open — intermittent) — d10 "closing the child reattaches…" e2e flake
+- Full web e2e on the integrated build: failed once ("Target page, context or browser has been closed" on the child window's own return button, which closes that window). Test harness race fixed (click with `noWaitAfter`, only the page-closed error tolerated; close and reattach still asserted). After that fix: 1 failure in 8 isolated runs of `d10-detach.spec.mjs` (9 tests), cause not captured. Treated as open; D10 stays IMPLEMENTED_PARTIALLY_TESTED.
+
 ### D05-GAP-1 (Open, feature gap) — no on-screen zoom controls
 - Zoom works by mouse wheel (verified: visible range 164 → 123 bars, bar spacing 6.35 → 8.45 px, pixels change, axes stay consistent). There is no zoom-in/zoom-out button in the toolbar. Recorded as an expected-fail test (`test.fail`), which turns red when such controls ship.
 

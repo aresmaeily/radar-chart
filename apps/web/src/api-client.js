@@ -528,6 +528,10 @@ export class ApiFeedAdapter {
       refused.refusal = error;
       throw refused;
     }
+    // DEF-W4-004: a request that started in API mode can resolve after the user switched the
+    // source to the synthetic feed. Its API bars (and an 'api' status) must not overwrite the
+    // newly selected source: answer it from the source in force now.
+    if (this.mode !== DataSource.API) return this.fallbackSeries(request, 'synthetic-selected', '');
     const bars = (result?.bars ?? []).slice(-limit).map((b) => ({ time: b.time, open: b.open, high: b.high, low: b.low, close: b.close, volume: b.volume ?? 0 }));
     const label = result?.label ?? {};
     this.setStatus({ source: 'api', reason: '', apiVersion: this.client.stats.lastVersion, contractVersion: this.client.stats.lastContract });

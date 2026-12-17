@@ -203,3 +203,20 @@ test('AI refusal envelope (contract 1.1): ai_code kept; capability-off 503 is a 
   await assert.rejects(c.ai.analyze({}), (e) => e instanceof ApiUnreachable && e.code === 'ENGINE_UNAVAILABLE');
   await assert.rejects(c.meta(), (e) => e instanceof ApiRefusal && e.status === 429 && e.retryAfter === 7);
 });
+
+test('DEF-W4-004: an API response that lands after a switch to the synthetic feed cannot restore the api status', async () => {
+  const settings = { source: 'api' };
+  const statuses = [];
+  let release;
+  const gate = new Promise((r) => { release = r; });
+  const f = fakeFetch({ '/v1/bars': async () => { await gate; return response(200, barsBody); } });
+  const a = new ApiFeedAdapter({ client: createApiClient({ fetch: f }), fallback: new SyntheticFeedAdapter(), settings, onStatus: (s) => statuses.push(s.source), now: () => Date.UTC(2026, 11, 15) });
+  const inflight = a.getSeries({ symbol: 'فولاد', timeframe: '1D', limit: 10 });
+  settings.source = 'synthetic';
+  await a.prefetch();
+  release();
+  const s = await inflight;
+  assert.equal(s.dataSource, 'synthetic-selected');
+  assert.equal(statuses.at(-1), 'synthetic-selected');
+  assert.equal(statuses.includes('api'), false);
+});

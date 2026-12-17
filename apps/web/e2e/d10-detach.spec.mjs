@@ -188,7 +188,11 @@ test.describe('D10 detachable windows (web)', () => {
     // the child's own return button
     const third = await detachVia(page, 'chart-2');
     const closed3 = third.waitForEvent('close');
-    await third.locator('#chart-slot-chart-2 > .d10-return-btn').click();
+    // The button closes its own window, so the click can lose the race with the page closing
+    // ("Target page … has been closed"). Only that error is tolerated; the close and the
+    // reattach are still asserted.
+    await third.locator('#chart-slot-chart-2 > .d10-return-btn').click({ noWaitAfter: true })
+      .catch((error) => { if (!/has been closed/.test(String(error?.message))) throw error; });
     await closed3;
     await expect(page.locator('#chart-slot-chart-2 > .d10-placeholder')).toHaveCount(0);
     // the main window resized: the reattached chart fills its slot

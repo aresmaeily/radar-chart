@@ -451,3 +451,23 @@ test('a chart-type allow-list from the host app is enforced', () => {
   assert.ok(importWorkspaceFile(text, { chartTypes: CHART_TYPES }));
   rejects(text, 'INVALID_VALUE', { chartTypes: ['line'] });
 });
+
+// Integration (wave 4, orchestrator): D16 stores the screener config in the workspace
+// document under `screener`; D13's strict schema refused it as UNKNOWN_KEY, so a
+// workspace file carrying a screener section could not be imported.
+test('D16 screener section survives validation, export and import; malformed sections are refused', () => {
+  const ws = JSON.parse(JSON.stringify(genWorkspace(21)));
+  ws.screener = { version: 1, columns: [{ name: 'atr_pct', label: 'ATR٪', expr: 'atr(14) / close * 100', type: 'percent', decimals: 2, sort: null }], expression: 'atr_pct > 0', sort: { by: 'atr_pct', descending: true } };
+  const out = validateWorkspacePayload(ws);
+  assert.deepEqual(out.screener, ws.screener);
+  const back = importWorkspaceFile(exportWorkspaceFile(ws));
+  assert.deepEqual(back.workspace.screener, ws.screener);
+  const bad = (screener) => assert.throws(() => validateWorkspacePayload({ ...ws, screener }), WorkspaceFileError);
+  bad({ columns: [{ name: 'x', expr: 'rsi(14)', evil: 1 }] });
+  bad({ columns: Array.from({ length: 11 }, (_, i) => ({ name: `c${i}`, expr: 'rsi(14)' })) });
+  bad({ columns: [{ name: 'x', expr: 'a'.repeat(161) }] });
+  bad({ version: 2, columns: [] });
+  bad('nope');
+  const { screener, ...without } = ws; // eslint-disable-line no-unused-vars
+  assert.equal('screener' in validateWorkspacePayload(without), false);
+});
