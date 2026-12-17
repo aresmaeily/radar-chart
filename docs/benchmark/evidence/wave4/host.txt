@@ -1,0 +1,11 @@
+Linux (none) 6.12.110+ #2 SMP Thu Sep 17 16:53:02 UTC 2026 aarch64 GNU/Linux
+2
+Architecture:                            aarch64
+Model name:                              Neoverse-V2
+               total        used        free      shared  buff/cache   available
+Mem:            7945        3624        3994        2578        3104        4321
+Swap:              0           0           0
+v22.23.5
+Python 3.12.16
+ 21:02:36 up 31 min,  0 users,  load average: 5.62, 7.84, 5.95
+ 21:34:29 up  1:03,  0 users,  load average: 11.75, 15.00, 14.25
