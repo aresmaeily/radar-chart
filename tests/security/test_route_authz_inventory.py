@@ -64,6 +64,7 @@ OPEN_PURE = {
     ("POST", "/v1/indicators/{indicator_id}/compute"): "pure indicator compute",
     ("POST", "/v1/indicators/{indicator_id}"): "pure indicator compute (alias)",
     ("POST", "/v1/screener"): "pure screen over body/synthetic bars",
+    ("POST", "/v1/screener/columns/validate"): "compile/validate custom columns only, no state (D16)",
     ("POST", "/api/v10/chartpro/{symbol}/derived"): "derived series over seeded data",
     ("POST", "/api/v10/user-indicators/validate"): "compile only",
     ("POST", "/api/v10/strategylab/validate"): "compile only",

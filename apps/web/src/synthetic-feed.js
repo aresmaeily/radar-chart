@@ -125,7 +125,7 @@ export class SyntheticFeedAdapter {
       start,
       stepMs,
       startPrice: 500 + (symbolHash % 9500),
-      volatility: (0.008 + ((symbolHash >> 8) % 10) / 1000) * Math.min(4, Math.max(0.15, Math.sqrt(stepMs / 86400000))),
+      volatility: (0.008 + ((symbolHash >>> 8) % 10) / 1000) * Math.min(4, Math.max(0.15, Math.sqrt(stepMs / 86400000))),
     });
     return { symbol, timeframe, bars, provenance: Provenance.SEEDED_FIXTURE, verified: false, providerId: null, note: 'synthetic random walk (demo only)' };
   }

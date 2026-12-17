@@ -95,11 +95,16 @@ Every fix has a regression test. Verified failing on the pre-fix source by rever
 
 ## Wave 4 (2026-12-17) — found by D05 real-browser verification (`apps/web/e2e/d05-real-render.spec.mjs`)
 
-### DEF-W4-001 (P2, Open) — three sample symbols have a perfectly flat synthetic series
+### DEF-W4-001 (P2, Fixed 2026-12-17) — three sample symbols have a perfectly flat synthetic series
 - Observed in the 16-chart layout screenshot (`docs/qa/evidence/d05/07-layout-16.png`): شستا, کگل, کیمیاتک draw a flat line, legend change `+۰٫۰۰%`. All 1 500 daily bars have the same price (9491 / 2175 / 7415) and high = low (checked in Node with `SyntheticFeedAdapter.getSeries`, clock 2026-12-15).
 - Root cause (verified by computation): `apps/web/src/synthetic-feed.js` `getSeries` computes `volatility: (0.008 + ((symbolHash >> 8) % 10) / 1000) * …`. `hash()` returns an unsigned 32-bit value (`>>> 0`); for hashes ≥ 2³¹ the signed shift `>> 8` is negative, so `% 10` is in −9..0. For these three symbols it is −8 → volatility exactly 0. Other symbols get a silently reduced volatility (e.g. TEST −1 → 0.007); a −9 would give a negative volatility.
-- Impact: demo data only (SYNTHETIC_OR_PAPER), but 3 of 12 sample instruments look broken and any feature exercised on them (indicators, alerts, screener, replay) sees a constant series. Fix suggestion (owner of synthetic-feed.js): `>>> 8`. Not fixed by QA (not QA-owned code).
+- Impact: demo data only (SYNTHETIC_OR_PAPER), but 3 of 12 sample instruments look broken and any feature exercised on them (indicators, alerts, screener, replay) sees a constant series. Fix: `>>> 8` in `apps/web/src/synthetic-feed.js` (orchestrator, wave 4). Regression test `apps/web/test/synthetic-feed-volatility.test.js`: red on the old code (`شستا: series is flat (1 distinct closes)`), green after. Note: other symbols' synthetic volatility changes slightly (seeded data, SYNTHETIC_OR_PAPER).
 - The D05 layout test does not depend on it: it asserts each candle colour is painted exactly when the visible data contains candles of that direction.
+
+### DEF-W4-002 (P1, Fixed 2026-12-17, 57882b7) — desktop toolbar overflowed in RTL; replay and usability e2e failed
+- Symptoms: `apps/web/e2e/replay.spec.mjs` "pick the start bar…" cursor −1 (3/3); `usability` spec `#reset-button` not in view. Both also failed on 5c23327 and 717abe6 — not a code regression.
+- Root cause: fallback fonts installed on the host at 2026-12-16 20:33 UTC render Persian labels wider; `.topbar` (no wrap) reached 1473 px in a 1440 px window, overflowed past the left edge in RTL, put `#reset-button` at x=−25 and squeezed icon buttons to 15 px. The replay test's focus click at (5,5) hit Reset workspace, ending replay. A real user with those fonts would see the same clipped toolbar.
+- Fix: `apps/web/styles.css` — controls keep natural size, only brand text and symbol search shrink; 761–1400 px collapses indicator/replay/AI labels to icons (title kept as accessible name). Regression e2e in `apps/web/e2e/shell.spec.mjs` (no overflow at 1440/1366 px, every control on screen, icon buttons ≥ 32 px): red on old CSS, green after. No assertion changed.
 
 ### D05-GAP-1 (Open, feature gap) — no on-screen zoom controls
 - Zoom works by mouse wheel (verified: visible range 164 → 123 bars, bar spacing 6.35 → 8.45 px, pixels change, axes stay consistent). There is no zoom-in/zoom-out button in the toolbar. Recorded as an expected-fail test (`test.fail`), which turns red when such controls ship.
