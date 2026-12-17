@@ -200,3 +200,19 @@ Dimensions that did **not** move are listed above with the specific missing beha
 - Until 2026-12-17 the header read: "Status of this document: **Phase 3 checkpoint on `main` `f4728c6`** (CI run `48503788309`), reconciled 2026-12-12 by Agent 2. …". Replaced by the `717abe6` header after the exec branch was published (draft PR #3).
 - Until 2026-12-17 row D14 stated "four speeds" and D09 "layouts 1/2v/2h/4"; the code at `717abe6` has nine of each (`replay.js:30`, `workspace.js:13-25`). D08 cited "16 tests" (now 21) and D04 "12 tests" (11 at `717abe6`; the count was not re-verified for `f4728c6`).
 - Until 2026-12-17 §3a marked every UI row "No (DEF-A6-001)"; DEF-A6-001 is fixed on `717abe6` and §3a now cites the browser specs.
+
+## Wave 4 status update — 2026-12-17, published SHA `36cf125e6cb9c7e9b0881f62b6b31ed2cbc5bb77`
+
+Supersedes the older row text above for the rows listed. CI on this SHA: push run `50130749568`, PR run `50130763791` (5/5 jobs green each: backend-tests, chart-core-tests, web-build-and-test, governance-gates, e2e-acceptance). The apps/web Playwright e2e is **not** part of CI; its results below are local evidence on this SHA.
+
+| D-id | Status | Evidence on `36cf125` |
+|---|---|---|
+| D05 | `IMPLEMENTED_PARTIALLY_TESTED` | `apps/web/e2e/d05-real-render.spec.mjs` (real browser, 9 expected / 0 unexpected); gaps D05-GAP-1 (no zoom buttons) and D05-GAP-2 (no go-to-date) recorded as expected-fail tests |
+| D10 | `IMPLEMENTED_PARTIALLY_TESTED` | `apps/web/src/detach.js`, `d10-detach.spec.mjs` 9/9 in 7 of 8 isolated runs (DEF-W4-005 intermittent, open); multi-monitor simulated only (`d10-probe.js`), no real second display |
+| D13 | `IMPLEMENTED_TESTED` | workspace file export/import (picker + drop), checksum, migrations, strict schema incl. D16 `screener` section (DEF-W4-003 fixed); `workspace-io.test.js`, `d13-workspace-io.spec.mjs` 4/4 |
+| D15 | `IMPLEMENTED_TESTED` | MTF alerts lifecycle created→armed→triggered→acknowledged/expired/disabled, hash-chained audit, crash/restart recovery without double-fire; pytest + chart-core tests; CI backend/chart-core green |
+| D16 | `IMPLEMENTED_TESTED` | screener custom columns (client validator mirroring server DSL), filter/sort on columns, persistence and workspace import; `d16-screener-columns.spec.mjs` 5/5 |
+| D19 | `IMPLEMENTED_TESTED` | walk-forward with OOS confirmed once per fold, one-at-a-time robustness; pytest; CI backend green |
+| D24 | `PARTIAL` (`PROVISIONAL` thresholds) | Security: SEC closure matrix `docs/security/SEC_CLOSURE_MATRIX.md` (SEC-W4-001/002 fixed). Performance: wave-4 run, 5 families ≥100 samples, raw JSON `docs/benchmark/evidence/wave4/`, noisy host (load 5.6–15 on 2 CPUs) — quiet-host rerun owed. No platform binaries |
+| D22, D23 | `BLOCKED` | unchanged (H-04) |
+| D21 | `IMPLEMENTED_PARTIALLY_TESTED` | unchanged; live LLM provider not implemented, `LLM_PROVIDER_ENABLED=0` |
