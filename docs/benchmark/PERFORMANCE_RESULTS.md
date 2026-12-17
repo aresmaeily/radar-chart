@@ -120,3 +120,56 @@ node scripts/perf/app-bench.mjs --url "http://127.0.0.1:<web>/index.html?source=
 node scripts/perf/app-bench.mjs --url "http://127.0.0.1:<web>/index.html?api=<api-origin>" --samples 10 --out docs/benchmark/evidence/wave3-app-api.json   # web build needs RADAR_CSP_CONNECT_SRC=<api-origin>, API needs CHART_CORS_ORIGINS=<web-origin>
 ```
 Still not measured: replay frame time under 16 charts (only functional check), Windows/Android on target hardware (no host/device), memory growth with forced GC.
+
+
+## Wave 4 run — 2026-12-17 (EXECUTION ORDER item 9, D24)
+
+Harness `scripts/perf/run-wave4.sh` (agent6 commit 5cdcbf2). Raw JSON + logs: `docs/benchmark/evidence/wave4/`. Times in ms. **All thresholds PROVISIONAL** (H-03 open). Not Windows/Android acceptance: Linux aarch64, headless Chromium + SwiftShader, no GPU.
+
+**Noise warning:** load average 5.6–15 on 2 CPUs during the run (parallel test runs). Figures are ~2–3× slower than the wave-3 rerun; a quiet-host rerun is still owed.
+
+| Family | Case | n | p50 | p95 | min | max | mean |
+|---|---|---|---|---|---|---|---|
+| F1 API in-process | chartpro 1D limit 3000 (1000 returned) | 100 | 20.12 | 34.81 | 7.5 | 46.66 | 21.71 |
+| F2 API HTTP | /health | 100 | 0.896 | 4.503 | 0.659 | 6.455 | 1.443 |
+| F2 API HTTP | /governance | 100 | 1.374 | 5.259 | 0.727 | 6.216 | 2.071 |
+| F2 API HTTP | /api/v10/chartpro/TEST?timeframe=1h&limit=1000 | 100 | 14.778 | 17.685 | 6.72 | 20.32 | 14.16 |
+| F2 API HTTP | /api/v10/indicators | 100 | 4.807 | 8.593 | 1.674 | 12.093 | 5.055 |
+| F3 library render | 1000 bars render_ms | 100 | 51.75 | 97.88 | 22.7 | 137.3 | 54.33 |
+| F3 library render | 1000 bars pan_frame_ms | 100 | 33.45 | 38.14 | 13.5 | 68.6 | 33.95 |
+| F3 library render | 1000 bars zoom_frame_ms | 100 | 33.3 | 38.67 | 19.7 | 48.5 | 33.21 |
+| F3 library render | 1000 bars idle_double_raf_ms | 50 | 33.3 | 36.22 | 29.5 | 38.2 | 33.29 |
+| F3 library render | 10000 bars render_ms | 100 | 81.6 | 134.28 | 34.6 | 178.2 | 85.45 |
+| F3 library render | 10000 bars pan_frame_ms | 100 | 33.4 | 48.09 | 14 | 61.1 | 34.5 |
+| F3 library render | 10000 bars zoom_frame_ms | 100 | 38.3 | 60.71 | 22.5 | 87 | 39.99 |
+| F3 library render | 10000 bars idle_double_raf_ms | 50 | 33.3 | 36.45 | 27.3 | 38.6 | 33.36 |
+| F3 library render | 40000 bars render_ms | 100 | 329.55 | 533.23 | 144.1 | 642.2 | 341.47 |
+| F3 library render | 40000 bars pan_frame_ms | 100 | 36 | 53.37 | 19.1 | 208.4 | 39.27 |
+| F3 library render | 40000 bars zoom_frame_ms | 100 | 42.45 | 58.37 | 22.2 | 88 | 43.2 |
+| F3 library render | 40000 bars idle_double_raf_ms | 50 | 33.3 | 37.31 | 24.8 | 38 | 33.18 |
+| F4 app synthetic | boot_ready_ms | 100 | 981 | 1605.8 | 432 | 1882 | 994.5 |
+| F4 app synthetic | layout16_all_painted_ms | 100 | 1595.5 | 2754.6 | 643 | 3227 | 1616 |
+| F5 app via API | boot_ready_ms | 100 | 2585.5 | 3255.1 | 736 | 3919 | 2545.4 |
+| F5 app via API | layout16_all_painted_ms | 100 | 5104 | 7078.5 | 1690 | 8170 | 5120.1 |
+| App interaction | render40k import_to_paint_ms | 100 | 1983.55 | 2936.02 | 605.1 | 3341.7 | 1912.76 |
+| App interaction | render40k full_range_repaint_ms | 100 | 298.15 | 512.38 | 52.1 | 604 | 293.83 |
+| App interaction | pan1k input_to_next_frame_ms | 300 | 18.8 | 28.13 | 10.2 | 48.9 | 20.11 |
+| App interaction | pan1k idle_double_raf_ms | 100 | 33.35 | 34.42 | 16.7 | 36.2 | 33.16 |
+
+PROVISIONAL targets from the order (not owner-approved): 40,000 bars < 2 s → library render p50 329.55 / p95 533.23 (meets); in-app CSV import→painted p95 2936.02 (exceeds 2 s under this load). 1,000-bar pan < 100 ms → real-drag input-to-next-frame p95 28.13 (meets).
+
+Environment record:
+
+```
+Linux (none) 6.12.110+ #2 SMP Thu Sep 17 16:53:02 UTC 2026 aarch64 GNU/Linux
+2
+Architecture:                            aarch64
+Model name:                              Neoverse-V2
+               total        used        free      shared  buff/cache   available
+Mem:            7945        3624        3994        2578        3104        4321
+Swap:              0           0           0
+v22.23.5
+Python 3.12.16
+ 21:02:36 up 31 min,  0 users,  load average: 5.62, 7.84, 5.95
+ 21:34:29 up  1:03,  0 users,  load average: 11.75, 15.00, 14.25
+```
