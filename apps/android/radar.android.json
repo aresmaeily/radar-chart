@@ -1,0 +1,7 @@
+{
+  "$comment": "RADAR Android release config. apiOrigins is the ONLY set of remote origins the app may reach (network security config + page CSP connect-src). Empty = offline synthetic feed only. Override at build time with RADAR_ANDROID_API_ORIGINS (space-separated https origins).",
+  "apiOrigins": [],
+  "versionName": "0.2.0",
+  "versionCode": 2,
+  "minSdk": 24
+}

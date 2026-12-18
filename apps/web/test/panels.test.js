@@ -160,7 +160,8 @@ test('seek beyond the series is refused, not clamped silently', () => {
 test('speeds are validated against the supported set', () => {
   const replay = createReplayController(manualTimer());
   replay.start({ bars: makeBars(10) });
-  assert.deepEqual(PANEL_SPEEDS, ['1x', '2x', '5x', '10x']);
+  // Directive D7: nine speeds from 0.25x to 10x (was 1x/2x/5x/10x).
+  assert.deepEqual(PANEL_SPEEDS, ['0.25x', '0.5x', '1x', '1.5x', '2x', '3x', '5x', '7x', '10x']);
   assert.equal(replay.setSpeed('2x').speed, '2x');
   const refused = replay.setSpeed('37x');
   assert.equal(refused.refusal.code, 'INVALID_SPEED');

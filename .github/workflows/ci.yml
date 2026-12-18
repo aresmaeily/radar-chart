@@ -91,3 +91,32 @@ jobs:
       - name: Runtime gate defaults are closed
         run: |
           python -c "import sys; sys.path.insert(0,'.'); from services.chart_api.governance import Gates; g=Gates.from_env(); print(g.as_dict()); sys.exit(1 if g.violations() else 0)"
+
+  e2e:
+    name: e2e-acceptance (independent QA)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install Python dependencies
+        run: |
+          python -m venv .venv
+          .venv/bin/pip install --disable-pip-version-check -r requirements-dev.txt
+      - name: Install Playwright and Chromium
+        working-directory: e2e
+        run: |
+          npm ci --no-audit --no-fund
+          npx playwright install --with-deps chromium
+      - name: Browser + API acceptance
+        run: make e2e
+      - name: Upload Playwright results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-results
+          path: e2e/results

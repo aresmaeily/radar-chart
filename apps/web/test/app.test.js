@@ -66,9 +66,11 @@ test('a successful load creates one chart, sets bars and updates the trust badge
   assert.match(doc.getElementById('status-line').textContent, /کندل/);
 });
 
-test('changing the symbol reloads every chart and keeps cards in sync', async () => {
+test('changing the symbol reloads every chart in its link group and keeps cards in sync', async () => {
+  // Charts start unlinked since wave 2; the two charts join symbol group A.
   const { app, doc } = mount();
   await app.dispatch({ type: 'layout/set', layout: '2h' });
+  for (const chartId of ['chart-1', 'chart-2']) app.dispatch({ type: 'chart/set-link', chartId, channel: 'symbol', group: 'A' });
   await app.loadFor('chart-1');
 
   doc.getElementById('symbol-select').value = 'خودرو';

@@ -1,0 +1,47 @@
+/* D10 detachable chart windows (Agent 7). */
+.chart-slot > .d10-detach-btn {
+  position: absolute;
+  inset-block-start: 4px;
+  inset-inline-end: 4px;
+  z-index: 6;
+  min-width: 26px;
+  height: 24px;
+  padding: 0 6px;
+  border: 1px solid var(--border, #2a2e39);
+  border-radius: 4px;
+  background: var(--panel, #1e222d);
+  color: var(--text, #d1d4dc);
+  font-size: 14px;
+  line-height: 22px;
+  cursor: pointer;
+  opacity: 0.75;
+}
+.chart-slot > .d10-detach-btn:hover,
+.chart-slot > .d10-detach-btn:focus-visible { opacity: 1; }
+.chart-slot > .d10-detach-btn[hidden] { display: none; }
+.chart-slot > .d10-placeholder {
+  position: absolute;
+  inset: 0;
+  z-index: 7;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  background: var(--bg, #131722);
+  color: var(--text, #d1d4dc);
+  text-align: center;
+  direction: rtl;
+}
+.d10-placeholder-text { margin: 0; padding: 0 12px; }
+.d10-reattach-btn {
+  padding: 6px 14px;
+  border: 1px solid var(--accent, #2f81f7);
+  border-radius: 4px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+/* The child window holds exactly one chart: no layout picker there. */
+.radar-detached #layout-button,
+.radar-detached #layout-menu { display: none !important; }

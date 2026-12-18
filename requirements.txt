@@ -1,0 +1,24 @@
+# RADAR CHART service runtime dependencies (Agent 8, wave 2, SEC-006).
+#
+# Mirrors the migrated snapshot's pins (upstream/shekar-saham/backend/requirements.txt,
+# which must stay byte-identical) with ONE deliberate difference: orjson is not
+# installed. orjson 3.11.9 has PYSEC-2026-4403 / -4405 / -4406 and no fixed
+# release (pip index, 2026-12-15: latest 3.13.0, still listed as affected).
+# Its only users are three orjson.dumps export calls in the verbatim upstream
+# strategy_lab.py; services/chart_api/json_export.py binds the stdlib encoder
+# upstream itself switched to (shekar-saham 3808ef8) under the "orjson" name.
+# Evidence: docs/security/evidence/pip-audit-wave2.txt
+fastapi==0.141.1
+starlette==1.3.1
+uvicorn[standard]==0.34.0
+httpx==0.28.1
+pydantic==2.13.4
+pydantic-settings==2.14.2
+python-multipart==0.0.32
+aiofiles==24.1.0
+tenacity==9.0.0
+numpy==2.2.1
+cryptography==50.0.0
+# Windows has no IANA zoneinfo; ZoneInfo("Asia/Tehran") requires this package.
+tzdata==2026.3
+slowapi==0.1.9

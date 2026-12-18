@@ -1,0 +1,61 @@
+# RADAR CHART desktop packaging (electron-builder 26).
+# Unsigned by design: code signing needs the owner's certificate (Owner-gated,
+# see docs/release/RELEASE_PROCESS.md). Nothing here publishes anything.
+appId: com.radar.chart.desktop
+productName: RadarChart
+copyright: RADAR CHART
+directories:
+  output: dist-electron
+  buildResources: build
+files:
+  - src/**/*
+  - web-dist/**/*
+  - package.json
+  - "!**/*.map"
+extraMetadata:
+  main: src/index.js
+asar: true
+# Hardening fuses flipped in the packaged binary (pure binary patch, no Wine).
+electronFuses:
+  runAsNode: false
+  enableCookieEncryption: true
+  enableNodeOptionsEnvironmentVariable: false
+  enableNodeCliInspectArguments: false
+  enableEmbeddedAsarIntegrityValidation: true
+  onlyLoadAppFromAsar: true
+  loadBrowserProcessSpecificV8Snapshot: false
+  grantFileProtocolExtraPrivileges: false
+publish: null
+win:
+  icon: build/icon.png
+  target:
+    - target: nsis
+      arch: [x64]
+    - target: portable
+      arch: [x64]
+  # rcedit (exe icon/version resources) and signing need a Windows host or Wine.
+  # Set to true on the Windows release host; signing additionally needs
+  # CSC_LINK / CSC_KEY_PASSWORD from the owner.
+  signAndEditExecutable: false
+  executableName: RadarChart
+  artifactName: RadarChart-${version}-win-${arch}.${ext}
+nsis:
+  oneClick: false
+  perMachine: false
+  allowElevation: true
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: رادار چارت
+  uninstallDisplayName: رادار چارت (RADAR CHART)
+  # User data (%APPDATA%/RadarChart: workspace, window state, chart-data)
+  # survives upgrade and uninstall; rollback = reinstall the previous version.
+  deleteAppDataOnUninstall: false
+  # Installer UI language. Persian (fa_IR) is NOT usable yet: electron-builder
+  # 26 maps fa_IR to "Persian.nlf" but NSIS ships it as "Farsi.nlf", so makensis
+  # aborts ("Can't open language file"). Reproduced 2026-12-15; the app itself
+  # is fully Persian/RTL. Persian installer pages = follow-up (custom include).
+  installerLanguages: [en_US]
+  artifactName: RadarChart-Setup-${version}-win-${arch}.${ext}
+portable:
+  artifactName: RadarChart-Portable-${version}-win-${arch}.${ext}

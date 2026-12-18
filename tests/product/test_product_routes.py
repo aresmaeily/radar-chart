@@ -6,6 +6,8 @@ off, so they assert the endpoints this repository wrote and nothing else.
 
 from __future__ import annotations
 
+import json
+
 import pytest
 from fastapi.testclient import TestClient
 
@@ -25,10 +27,34 @@ BARS = [
 ]
 
 
+TEST_API_KEY = "test-key-0123456789abcdef"
+REVIEWER_KEY = "test-reviewer-key-0123456789"
+APPROVER_KEY = "test-approver-key-0123456789"
+
+
 @pytest.fixture()
-def client() -> TestClient:
+def client(monkeypatch: pytest.MonkeyPatch) -> TestClient:
+    # Mutating lifecycle routes are fail-closed behind an API key (Agent 4,
+    # 2026-12-12). The assertions below are unchanged; the client now presents
+    # a key the way a real caller must. Auth refusals are tested separately in
+    # tests/product/test_api_v1_contract.py.
+    # Agent 8 (SEC-001/002, 2026-12-15): keys now map to principals with roles,
+    # and the reviewer/approver must be *authenticated* distinct principals
+    # rather than names in the body. The default key is the author "owner";
+    # walk_to() presents the reviewer/approver keys for their steps and uses
+    # evidence ids the server actually issued. Assertions are unchanged.
+    monkeypatch.setenv(
+        "CHART_API_PRINCIPALS",
+        json.dumps(
+            [
+                {"id": "owner", "roles": ["author"], "key": TEST_API_KEY},
+                {"id": "reviewer", "roles": ["reviewer"], "key": REVIEWER_KEY},
+                {"id": "approver", "roles": ["approver"], "key": APPROVER_KEY},
+            ]
+        ),
+    )
     REGISTRY.clear()
-    return TestClient(create_app(include_routers=False))
+    return TestClient(create_app(include_routers=False), headers={"X-API-Key": TEST_API_KEY})
 
 
 @pytest.fixture(autouse=True)
@@ -50,10 +76,10 @@ def create(client: TestClient, strategy_id: str = "s-1") -> dict:
     return response.json()
 
 
-def move(client: TestClient, strategy_id: str, target: str, **extra) -> object:
+def move(client: TestClient, strategy_id: str, target: str, headers: dict | None = None, **extra) -> object:
     body = {"target": target, "actor": "owner", "actor_kind": "human", "evidence": {}, "note": ""}
     body.update(extra)
-    return client.post(f"/api/v10/chart/lifecycle/{strategy_id}/transition", json=body)
+    return client.post(f"/api/v10/chart/lifecycle/{strategy_id}/transition", json=body, headers=headers)
 
 
 EVIDENCE = {
@@ -65,11 +91,31 @@ EVIDENCE = {
 }
 
 
+STEP_KEY = {"REVIEWED": REVIEWER_KEY, "APPROVED": APPROVER_KEY, "PAPER_ELIGIBLE": APPROVER_KEY}
+STEP_ACTOR = {"REVIEWED": "reviewer", "APPROVED": "approver", "PAPER_ELIGIBLE": "approver"}
+
+
 def walk_to(client: TestClient, strategy_id: str, target: str) -> None:
     order = ["VALIDATED", "BACKTESTED", "REVIEWED", "APPROVED", "PAPER_ELIGIBLE"]
+    issued: dict = {}
     for state in order:
-        response = move(client, strategy_id, state, evidence=EVIDENCE.get(state, {}))
+        evidence = dict(EVIDENCE.get(state, {}))
+        if state == "VALIDATED":  # SEC-002: only server-issued validation reports count
+            report = client.post(f"/api/v10/chart/lifecycle/{strategy_id}/validation-report",
+                                 json={"source": "ENTRY close > sma(close, 20)\n"}).json()
+            evidence = {"validation_report": {"id": report["id"]}}
+        if state == "BACKTESTED":  # SEC-002: only server-issued envelopes count
+            env = client.post("/api/v10/chart/backtest/envelope", json=envelope_body()).json()
+            evidence = {"backtest_envelope_id": env["envelope_id"], "dataset_hash": env["dataset_hash"]}
+        if state == "PAPER_ELIGIBLE":  # SEC-002: the approval id minted at APPROVED
+            evidence = {"approval_id": issued["approval_id"]}
+        key = STEP_KEY.get(state)
+        response = move(
+            client, strategy_id, state, headers={"X-API-Key": key} if key else None,
+            actor=STEP_ACTOR.get(state, "owner"), evidence=evidence,
+        )
         assert response.status_code == 200, (state, response.text)
+        issued.update(response.json().get("issued") or {})
         if state == target:
             return
 

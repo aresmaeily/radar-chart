@@ -1,0 +1,57 @@
+{
+  "label": "LIBRARY-ONLY (vendored lightweight-charts v4.2.0 in headless Chromium; RADAR CHART app not measured — DEF-A6-001)",
+  "library_version": "4.2.0",
+  "samples": 100,
+  "pan_zoom_steps": 100,
+  "warmup": 1,
+  "results": {
+    "10000": {
+      "render_ms": {
+        "n": 100,
+        "p50": 37.65,
+        "p95": 51.01,
+        "min": 25.5,
+        "max": 69.3,
+        "mean": 37.77
+      },
+      "pan_frame_ms": {
+        "n": 100,
+        "p50": 33.3,
+        "p95": 34.8,
+        "min": 31.6,
+        "max": 34.9,
+        "mean": 33.32
+      },
+      "zoom_frame_ms": {
+        "n": 100,
+        "p50": 33.3,
+        "p95": 34.8,
+        "min": 31.8,
+        "max": 35,
+        "mean": 33.34
+      },
+      "idle_double_raf_ms": {
+        "n": 50,
+        "p50": 33.3,
+        "p95": 33.46,
+        "min": 31.7,
+        "max": 33.5,
+        "mean": 33.29
+      },
+      "js_heap_mb_after": 37.8
+    }
+  },
+  "environment": {
+    "timestamp_utc": "2026-12-16T05:29:30.966Z",
+    "os": "Linux 6.12.110+",
+    "arch": "arm64",
+    "cpu": "unknown",
+    "cpu_count": 2,
+    "ram_gib": 7.8,
+    "node": "v22.23.5",
+    "browser": "chromium 160.0.8195.19 headless-shell",
+    "gpu_renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (LLVM 10.0.0) (0x0000C0DE)), SwiftShader driver)",
+    "viewport": "1280x720 @1x"
+  },
+  "threshold_status": "PROVISIONAL — 40,000 bars < 2 s and 1,000-bar pan < 100 ms are not owner-approved; reported, not judged"
+}

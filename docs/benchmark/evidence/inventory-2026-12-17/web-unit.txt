@@ -1,0 +1,1012 @@
+TAP version 13
+# Subtest: normalizeRefusal handles every envelope the server uses
+ok 1 - normalizeRefusal handles every envelope the server uses
+  ---
+  duration_ms: 2.374642
+  type: 'test'
+  ...
+# Subtest: client sends version header, builds URLs and parses success
+ok 2 - client sends version header, builds URLs and parses success
+  ---
+  duration_ms: 1.637123
+  type: 'test'
+  ...
+# Subtest: typed refusals: v1 envelope and FastAPI detail both become ApiRefusal
+ok 3 - typed refusals: v1 envelope and FastAPI detail both become ApiRefusal
+  ---
+  duration_ms: 5.19147
+  type: 'test'
+  ...
+# Subtest: version check: mismatch and missing header are refused
+ok 4 - version check: mismatch and missing header are refused
+  ---
+  duration_ms: 0.740774
+  type: 'test'
+  ...
+# Subtest: timeouts and network errors are ApiUnreachable, ENGINE_UNAVAILABLE too
+ok 5 - timeouts and network errors are ApiUnreachable, ENGINE_UNAVAILABLE too
+  ---
+  duration_ms: 33.911314
+  type: 'test'
+  ...
+# Subtest: windowFor respects API span limits
+ok 6 - windowFor respects API span limits
+  ---
+  duration_ms: 1.260967
+  type: 'test'
+  ...
+# Subtest: adapter: API series passes through loadSeries with SYNTHETIC_OR_PAPER label
+ok 7 - adapter: API series passes through loadSeries with SYNTHETIC_OR_PAPER label
+  ---
+  duration_ms: 1.684414
+  type: 'test'
+  ...
+# Subtest: adapter: verified=true from a non-verified provenance can never upgrade trust
+ok 8 - adapter: verified=true from a non-verified provenance can never upgrade trust
+  ---
+  duration_ms: 0.755341
+  type: 'test'
+  ...
+# Subtest: adapter: unreachable API falls back to the synthetic feed and says so
+ok 9 - adapter: unreachable API falls back to the synthetic feed and says so
+  ---
+  duration_ms: 3.336604
+  type: 'test'
+  ...
+# Subtest: adapter: honest refusals propagate (no silent fallback), unknown local symbol falls back
+ok 10 - adapter: honest refusals propagate (no silent fallback), unknown local symbol falls back
+  ---
+  duration_ms: 3.32591
+  type: 'test'
+  ...
+# Subtest: adapter: synthetic mode never calls the API; prefetch maps instruments
+ok 11 - adapter: synthetic mode never calls the API; prefetch maps instruments
+  ---
+  duration_ms: 1.013995
+  type: 'test'
+  ...
+# Subtest: settings: query string overrides storage; invalid values sanitised
+ok 12 - settings: query string overrides storage; invalid values sanitised
+  ---
+  duration_ms: 0.499725
+  type: 'test'
+  ...
+# Subtest: AI refusal envelope (contract 1.1): ai_code kept; capability-off 503 is a refusal, worker-down 503 is unreachable; 429 Retry-After
+ok 13 - AI refusal envelope (contract 1.1): ai_code kept; capability-off 503 is a refusal, worker-down 503 is unreachable; 429 Retry-After
+  ---
+  duration_ms: 1.466827
+  type: 'test'
+  ...
+# Subtest: index.html contains every element the wiring requires
+ok 14 - index.html contains every element the wiring requires
+  ---
+  duration_ms: 15.559596
+  type: 'test'
+  ...
+# Subtest: mounting fails loudly when the page is missing an element
+ok 15 - mounting fails loudly when the page is missing an element
+  ---
+  duration_ms: 2.820409
+  type: 'test'
+  ...
+# Subtest: the page starts in the idle state with an explanatory overlay, not a blank canvas
+ok 16 - the page starts in the idle state with an explanatory overlay, not a blank canvas
+  ---
+  duration_ms: 9.136755
+  type: 'test'
+  ...
+# Subtest: a successful load creates one chart, sets bars and updates the trust badge
+ok 17 - a successful load creates one chart, sets bars and updates the trust badge
+  ---
+  duration_ms: 18.624277
+  type: 'test'
+  ...
+# Subtest: changing the symbol reloads every chart in its link group and keeps cards in sync
+ok 18 - changing the symbol reloads every chart in its link group and keeps cards in sync
+  ---
+  duration_ms: 25.741287
+  type: 'test'
+  ...
+# Subtest: a 4-chart layout produces four containers and four chart instances
+ok 19 - a 4-chart layout produces four containers and four chart instances
+  ---
+  duration_ms: 26.704694
+  type: 'test'
+  ...
+# Subtest: switching layout does not rebuild charts that already exist
+ok 20 - switching layout does not rebuild charts that already exist
+  ---
+  duration_ms: 5.311001
+  type: 'test'
+  ...
+# Subtest: an empty series shows the empty state with a clear message
+ok 21 - an empty series shows the empty state with a clear message
+  ---
+  duration_ms: 6.736563
+  type: 'test'
+  ...
+# Subtest: a failing adapter shows the error state and the message verbatim
+ok 22 - a failing adapter shows the error state and the message verbatim
+  ---
+  duration_ms: 2.436712
+  type: 'test'
+  ...
+# Subtest: adding an indicator renders a removable chip and redraws the chart
+ok 23 - adding an indicator renders a removable chip and redraws the chart
+  ---
+  duration_ms: 19.053947
+  type: 'test'
+  ...
+# Subtest: the drawing toolbar creates a horizontal line from one click
+ok 24 - the drawing toolbar creates a horizontal line from one click
+  ---
+  duration_ms: 5.453529
+  type: 'test'
+  ...
+# Subtest: a two-point drawing waits for the second click
+ok 25 - a two-point drawing waits for the second click
+  ---
+  duration_ms: 6.149762
+  type: 'test'
+  ...
+# Subtest: the workspace is persisted and rehydrated on the next mount
+ok 26 - the workspace is persisted and rehydrated on the next mount
+  ---
+  duration_ms: 14.571281
+  type: 'test'
+  ...
+# Subtest: a corrupt saved workspace is ignored instead of breaking the page
+ok 27 - a corrupt saved workspace is ignored instead of breaking the page
+  ---
+  duration_ms: 1.316842
+  type: 'test'
+  ...
+# Subtest: reset clears storage, drawings and state
+ok 28 - reset clears storage, drawings and state
+  ---
+  duration_ms: 12.695408
+  type: 'test'
+  ...
+# Subtest: the locale toggle switches direction-bearing text without reloading
+ok 29 - the locale toggle switches direction-bearing text without reloading
+  ---
+  duration_ms: 2.807067
+  type: 'test'
+  ...
+# Subtest: CSV import replaces the series and labels it user-imported
+ok 30 - CSV import replaces the series and labels it user-imported
+  ---
+  duration_ms: 17.310155
+  type: 'test'
+  ...
+# Subtest: a malformed CSV import surfaces an error rather than corrupting the chart
+ok 31 - a malformed CSV import surfaces an error rather than corrupting the chart
+  ---
+  duration_ms: 16.260766
+  type: 'test'
+  ...
+# Subtest: the chart type picker re-renders the price series with the new style
+ok 32 - the chart type picker re-renders the price series with the new style
+  ---
+  duration_ms: 3.310543
+  type: 'test'
+  ...
+# Subtest: sync checkboxes drive the sync policy used by the crosshair handlers
+ok 33 - sync checkboxes drive the sync policy used by the crosshair handlers
+  ---
+  duration_ms: 2.357316
+  type: 'test'
+  ...
+# Subtest: destroy removes listeners and charts, leaving no live references
+ok 34 - destroy removes listeners and charts, leaving no live references
+  ---
+  duration_ms: 4.079978
+  type: 'test'
+  ...
+# Subtest: the build produces a self-contained folder with no dangling references
+ok 35 - the build produces a self-contained folder with no dangling references
+  ---
+  duration_ms: 101.476237
+  type: 'test'
+  ...
+# Subtest: the built page loads its modules with relative paths only
+ok 36 - the built page loads its modules with relative paths only
+  ---
+  duration_ms: 53.976461
+  type: 'test'
+  ...
+# Subtest: the build is repeatable: two runs produce identical bytes apart from the timestamp
+ok 37 - the build is repeatable: two runs produce identical bytes apart from the timestamp
+  ---
+  duration_ms: 154.24163
+  type: 'test'
+  ...
+# Subtest: the vendored charting library is the pinned v4.2.0 build, unmodified
+ok 38 - the vendored charting library is the pinned v4.2.0 build, unmodified
+  ---
+  duration_ms: 75.267772
+  type: 'test'
+  ...
+# Subtest: the stub mirrors v4: no v5 addSeries, every v4 factory present
+ok 39 - the stub mirrors v4: no v5 addSeries, every v4 factory present
+  ---
+  duration_ms: 1.120091
+  type: 'test'
+  ...
+# Subtest: a library without the v4 factory fails loudly, naming it (DEF-A6-001)
+ok 40 - a library without the v4 factory fails loudly, naming it (DEF-A6-001)
+  ---
+  duration_ms: 1.220791
+  type: 'test'
+  ...
+# Subtest: each chart type maps to the right v4 factory
+ok 41 - each chart type maps to the right v4 factory
+  ---
+  duration_ms: 4.974488
+  type: 'test'
+  ...
+# Subtest: hollow candles colour by previous close and hollow the up bodies
+ok 42 - hollow candles colour by previous close and hollow the up bodies
+  ---
+  duration_ms: 0.551466
+  type: 'test'
+  ...
+# Subtest: oscillators get their own price scale band below the price pane
+ok 43 - oscillators get their own price scale band below the price pane
+  ---
+  duration_ms: 2.077963
+  type: 'test'
+  ...
+# Subtest: time to logical mapping interpolates and extrapolates monotonically
+ok 44 - time to logical mapping interpolates and extrapolates monotonically
+  ---
+  duration_ms: 1.319234
+  type: 'test'
+  ...
+# Subtest: derived constructions are made strictly ascending for display only
+ok 45 - derived constructions are made strictly ascending for display only
+  ---
+  duration_ms: 0.497769
+  type: 'test'
+  ...
+# Subtest: display times are strictly ascending at one-second resolution (range bars nudge by 1 ms)
+ok 46 - display times are strictly ascending at one-second resolution (range bars nudge by 1 ms)
+  ---
+  duration_ms: 2.240293
+  type: 'test'
+  ...
+# Subtest: no browser module references the website, the scheduler or AI-2
+ok 47 - no browser module references the website, the scheduler or AI-2
+  ---
+  duration_ms: 53.268565
+  type: 'test'
+  ...
+# Subtest: the browser app imports the chart core only, never the Python service
+ok 48 - the browser app imports the chart core only, never the Python service
+  ---
+  duration_ms: 23.21872
+  type: 'test'
+  ...
+# Subtest: the chart bundle performs no network call at load time
+ok 49 - the chart bundle performs no network call at load time
+  ---
+  duration_ms: 23.614217
+  type: 'test'
+  ...
+# Subtest: trust labels in the browser match the service truth table
+ok 50 - trust labels in the browser match the service truth table
+  ---
+  duration_ms: 5.700678
+  type: 'test'
+  ...
+# Subtest: replay starts paused and exposes only the bars up to the cursor
+ok 51 - replay starts paused and exposes only the bars up to the cursor
+  ---
+  duration_ms: 3.088422
+  type: 'test'
+  ...
+# Subtest: a session cannot be handed a bar series it could read ahead from
+ok 52 - a session cannot be handed a bar series it could read ahead from
+  ---
+  duration_ms: 0.396036
+  type: 'test'
+  ...
+# Subtest: play advances one bar per tick and stops at the last bar
+ok 53 - play advances one bar per tick and stops at the last bar
+  ---
+  duration_ms: 0.381692
+  type: 'test'
+  ...
+# Subtest: pause leaves the cursor where it was and cancels the pending tick
+ok 54 - pause leaves the cursor where it was and cancels the pending tick
+  ---
+  duration_ms: 0.223121
+  type: 'test'
+  ...
+# Subtest: forward and backward stepping work on a time-based series
+ok 55 - forward and backward stepping work on a time-based series
+  ---
+  duration_ms: 0.249297
+  type: 'test'
+  ...
+# Subtest: backward stepping on Renko is refused with a reason and no movement
+ok 56 - backward stepping on Renko is refused with a reason and no movement
+  ---
+  duration_ms: 0.320207
+  type: 'test'
+  ...
+# Subtest: a backward seek on a non-backtrackable series is refused
+ok 57 - a backward seek on a non-backtrackable series is refused
+  ---
+  duration_ms: 1.008445
+  type: 'test'
+  ...
+# Subtest: a renko series may rewind to a stored checkpoint
+ok 58 - a renko series may rewind to a stored checkpoint
+  ---
+  duration_ms: 0.459216
+  type: 'test'
+  ...
+# Subtest: seek beyond the series is refused, not clamped silently
+ok 59 - seek beyond the series is refused, not clamped silently
+  ---
+  duration_ms: 0.663139
+  type: 'test'
+  ...
+# Subtest: speeds are validated against the supported set
+ok 60 - speeds are validated against the supported set
+  ---
+  duration_ms: 0.677357
+  type: 'test'
+  ...
+# Subtest: the replay event record grows with the session and is readable
+ok 61 - the replay event record grows with the session and is readable
+  ---
+  duration_ms: 0.321507
+  type: 'test'
+  ...
+# Subtest: stopping clears the session and returns to idle
+ok 62 - stopping clears the session and returns to idle
+  ---
+  duration_ms: 0.113471
+  type: 'test'
+  ...
+# Subtest: an empty series is rejected rather than producing an empty session
+ok 63 - an empty series is rejected rather than producing an empty session
+  ---
+  duration_ms: 0.090588
+  type: 'test'
+  ...
+# Subtest: MTF resamples a coarser timeframe and drops the open bucket
+ok 64 - MTF resamples a coarser timeframe and drops the open bucket
+  ---
+  duration_ms: 2.820034
+  type: 'test'
+  ...
+# Subtest: MTF refuses a target that is not coarser than the base
+ok 65 - MTF refuses a target that is not coarser than the base
+  ---
+  duration_ms: 0.238091
+  type: 'test'
+  ...
+# Subtest: MTF refuses an empty base series honestly
+ok 66 - MTF refuses an empty base series honestly
+  ---
+  duration_ms: 0.075369
+  type: 'test'
+  ...
+# Subtest: every MTF row that references a higher bucket is marked closed
+ok 67 - every MTF row that references a higher bucket is marked closed
+  ---
+  duration_ms: 2.016783
+  type: 'test'
+  ...
+# Subtest: the MTF value never changes before its bucket has closed
+ok 68 - the MTF value never changes before its bucket has closed
+  ---
+  duration_ms: 1.507796
+  type: 'test'
+  ...
+# Subtest: a valid package installs on the package track only
+ok 69 - a valid package installs on the package track only
+  ---
+  duration_ms: 2.318024
+  type: 'test'
+  ...
+# Subtest: installing the same version twice is refused
+ok 70 - installing the same version twice is refused
+  ---
+  duration_ms: 0.370332
+  type: 'test'
+  ...
+# Subtest: an invalid package is rejected with its problems, and nothing is stored
+ok 71 - an invalid package is rejected with its problems, and nothing is stored
+  ---
+  duration_ms: 0.128672
+  type: 'test'
+  ...
+# Subtest: malformed JSON is a refusal, not an exception in the UI
+ok 72 - malformed JSON is a refusal, not an exception in the UI
+  ---
+  duration_ms: 0.108269
+  type: 'test'
+  ...
+# Subtest: a package whose formula cannot compute is refused before it is stored
+ok 73 - a package whose formula cannot compute is refused before it is stored
+  ---
+  duration_ms: 0.136123
+  type: 'test'
+  ...
+# Subtest: an installed package computes a series from the registry
+ok 74 - an installed package computes a series from the registry
+  ---
+  duration_ms: 0.901529
+  type: 'test'
+  ...
+# Subtest: removing a package empties the track and reports the action
+ok 75 - removing a package empties the track and reports the action
+  ---
+  duration_ms: 0.353639
+  type: 'test'
+  ...
+# Subtest: removing a package that is not installed is refused
+ok 76 - removing a package that is not installed is refused
+  ---
+  duration_ms: 0.105296
+  type: 'test'
+  ...
+# Subtest: a package upgrade replaces the version and reports it
+ok 77 - a package upgrade replaces the version and reports it
+  ---
+  duration_ms: 0.254789
+  type: 'test'
+  ...
+# Subtest: the package track cannot run an RSL program
+ok 78 - the package track cannot run an RSL program
+  ---
+  duration_ms: 35.821319
+  type: 'test'
+  ...
+# Subtest: panel snapshots are frozen copies, not live internals
+ok 79 - panel snapshots are frozen copies, not live internals
+  ---
+  duration_ms: 1.578395
+  type: 'test'
+  ...
+# Subtest: Jalali conversion matches fixed reference dates
+ok 80 - Jalali conversion matches fixed reference dates
+  ---
+  duration_ms: 1.803999
+  type: 'test'
+  ...
+# Subtest: every day from 1350 to 1450 round-trips and days are contiguous
+ok 81 - every day from 1350 to 1450 round-trips and days are contiguous
+  ---
+  duration_ms: 59.175863
+  type: 'test'
+  ...
+# Subtest: dates format in Asia/Tehran with the chosen calendar and digits
+ok 82 - dates format in Asia/Tehran with the chosen calendar and digits
+  ---
+  duration_ms: 14.722227
+  type: 'test'
+  ...
+# Subtest: Persian normalisation folds Arabic letters, digits, ZWNJ and diacritics
+ok 83 - Persian normalisation folds Arabic letters, digits, ZWNJ and diacritics
+  ---
+  duration_ms: 0.920626
+  type: 'test'
+  ...
+# Subtest: symbol search ranks exact id, prefix, then name matches
+ok 84 - symbol search ranks exact id, prefix, then name matches
+  ---
+  duration_ms: 2.281648
+  type: 'test'
+  ...
+# Subtest: the synthetic feed spaces bars by timeframe, differs per symbol and refuses tick intervals
+ok 85 - the synthetic feed spaces bars by timeframe, differs per symbol and refuses tick intervals
+  ---
+  duration_ms: 1.478732
+  type: 'test'
+  ...
+# Subtest: the synthetic feed seeds per symbol AND timeframe, aligns buckets and never dates a bar in the future
+ok 86 - the synthetic feed seeds per symbol AND timeframe, aligns buckets and never dates a bar in the future
+  ---
+  duration_ms: 10.178804
+  type: 'test'
+  ...
+# Subtest: the app uses chart-core's canonical calendar and Persian functions, not private copies
+ok 87 - the app uses chart-core's canonical calendar and Persian functions, not private copies
+  ---
+  duration_ms: 5.113279
+  type: 'test'
+  ...
+# Subtest: symbol search goes through InstrumentMaster: Latin tickers, English names and Arabic letters find the symbol
+ok 88 - symbol search goes through InstrumentMaster: Latin tickers, English names and Arabic letters find the symbol
+  ---
+  duration_ms: 0.944057
+  type: 'test'
+  ...
+# Subtest: every Phase 3 control exists in the page and is required by the wiring
+ok 89 - every Phase 3 control exists in the page and is required by the wiring
+  ---
+  duration_ms: 6.539506
+  type: 'test'
+  ...
+# Subtest: replay refuses to start without data and says why
+ok 90 - replay refuses to start without data and says why
+  ---
+  duration_ms: 7.911275
+  type: 'test'
+  ...
+# Subtest: starting replay truncates the series handed to the renderer
+ok 91 - starting replay truncates the series handed to the renderer
+  ---
+  duration_ms: 36.804409
+  type: 'test'
+  ...
+# Subtest: the replay controls advance and rewind through the real buttons
+ok 92 - the replay controls advance and rewind through the real buttons
+  ---
+  duration_ms: 21.028649
+  type: 'test'
+  ...
+# Subtest: speed changes reach the session and the status line
+ok 93 - speed changes reach the session and the status line
+  ---
+  duration_ms: 13.010496
+  type: 'test'
+  ...
+# Subtest: replay of a derived construction refuses backward stepping in the UI
+ok 94 - replay of a derived construction refuses backward stepping in the UI
+  ---
+  duration_ms: 23.367083
+  type: 'test'
+  ...
+# Subtest: MTF reports closed bars for a coarser timeframe and refuses a finer one
+ok 95 - MTF reports closed bars for a coarser timeframe and refuses a finer one
+  ---
+  duration_ms: 19.657013
+  type: 'test'
+  ...
+# Subtest: installing a package from the panel renders it on the package track only
+ok 96 - installing a package from the panel renders it on the package track only
+  ---
+  duration_ms: 6.699946
+  type: 'test'
+  ...
+# Subtest: a bad package shows the validation message and installs nothing
+ok 97 - a bad package shows the validation message and installs nothing
+  ---
+  duration_ms: 5.578894
+  type: 'test'
+  ...
+# Subtest: removing a package from its chip empties both the list and the registry
+ok 98 - removing a package from its chip empties both the list and the registry
+  ---
+  duration_ms: 5.47489
+  type: 'test'
+  ...
+# Subtest: the RSL program list is read-only and cannot be populated by a package install
+ok 99 - the RSL program list is read-only and cannot be populated by a package install
+  ---
+  duration_ms: 6.808775
+  type: 'test'
+  ...
+# Subtest: build ships manifest, icons, register script and a versioned worker
+ok 100 - build ships manifest, icons, register script and a versioned worker
+  ---
+  duration_ms: 141.608187
+  type: 'test'
+  ...
+# Subtest: cache version is content-addressed: same input same version, any byte change a new one
+ok 101 - cache version is content-addressed: same input same version, any byte change a new one
+  ---
+  duration_ms: 198.570736
+  type: 'test'
+  ...
+# Subtest: worker classifier: API and data are never intercepted; shell is; foreign origins pass through
+ok 102 - worker classifier: API and data are never intercepted; shell is; foreign origins pass through
+  ---
+  duration_ms: 4.342165
+  type: 'test'
+  ...
+# Subtest: DEF-W3-003: custom timeframe has an upper bound with a Persian validation message
+ok 103 - DEF-W3-003: custom timeframe has an upper bound with a Persian validation message
+  ---
+  duration_ms: 19.378441
+  type: 'test'
+  ...
+# Subtest: DEF-W3-003: the synthetic feed never dates a bar before its plausible-history floor
+ok 104 - DEF-W3-003: the synthetic feed never dates a bar before its plausible-history floor
+  ---
+  duration_ms: 8.074207
+  type: 'test'
+  ...
+# Subtest: DEF-W3-003: Jalali formatting never throws; out-of-range instants fall back to ISO
+ok 105 - DEF-W3-003: Jalali formatting never throws; out-of-range instants fall back to ISO
+  ---
+  duration_ms: 17.005965
+  type: 'test'
+  ...
+# Subtest: DEF-W3-004: a price alert needs a finite numeric level
+ok 106 - DEF-W3-004: a price alert needs a finite numeric level
+  ---
+  duration_ms: 0.691875
+  type: 'test'
+  ...
+# Subtest: DEF-W3-004: the form refuses an empty level inline and stores nothing; old null-level alerts are dropped on load
+ok 107 - DEF-W3-004: the form refuses an empty level inline and stores nothing; old null-level alerts are dropped on load
+  ---
+  duration_ms: 2.251001
+  type: 'test'
+  ...
+# Subtest: DEF-W3-005: watchlist symbols resolve only to catalogue instruments
+ok 108 - DEF-W3-005: watchlist symbols resolve only to catalogue instruments
+  ---
+  duration_ms: 1.887604
+  type: 'test'
+  ...
+# Subtest: DEF-W3-005: the panel refuses unknown symbols and never prices one (even if persisted earlier)
+ok 109 - DEF-W3-005: the panel refuses unknown symbols and never prices one (even if persisted earlier)
+  ---
+  duration_ms: 12.033251
+  type: 'test'
+  ...
+# Subtest: DEF-W3-006: Retry-After parsing — absent → null, never 0; ceil ≥ 1; HTTP-date
+ok 110 - DEF-W3-006: Retry-After parsing — absent → null, never 0; ceil ≥ 1; HTTP-date
+  ---
+  duration_ms: 0.527653
+  type: 'test'
+  ...
+# Subtest: DEF-W3-006: 401/403/422 refusals carry no retry hint; 429 shows the header value
+ok 111 - DEF-W3-006: 401/403/422 refusals carry no retry hint; 429 shows the header value
+  ---
+  duration_ms: 4.556993
+  type: 'test'
+  ...
+# Subtest: quant auth-not-configured (401 AUTH_INVALID / ai_code AUTH_NOT_CONFIGURED) is an auth refusal with the key hint
+ok 112 - quant auth-not-configured (401 AUTH_INVALID / ai_code AUTH_NOT_CONFIGURED) is an auth refusal with the key hint
+  ---
+  duration_ms: 1.968337
+  type: 'test'
+  ...
+# Subtest: DEF-W3-007: identical concurrent series requests share one adapter call; slots show a loading cue
+ok 113 - DEF-W3-007: identical concurrent series requests share one adapter call; slots show a loading cue
+  ---
+  duration_ms: 20.363726
+  type: 'test'
+  ...
+# Subtest: the initial state is idle with the requested layout and no data
+ok 114 - the initial state is idle with the requested layout and no data
+  ---
+  duration_ms: 2.960347
+  type: 'test'
+  ...
+# Subtest: loading never shows stale bars alongside the spinner
+ok 115 - loading never shows stale bars alongside the spinner
+  ---
+  duration_ms: 0.606777
+  type: 'test'
+  ...
+# Subtest: a successful load carries the trust label straight from the series
+ok 116 - a successful load carries the trust label straight from the series
+  ---
+  duration_ms: 0.124277
+  type: 'test'
+  ...
+# Subtest: a zero-bar answer is EMPTY, not READY and not an error
+ok 117 - a zero-bar answer is EMPTY, not READY and not an error
+  ---
+  duration_ms: 0.210321
+  type: 'test'
+  ...
+# Subtest: an error keeps the previous chart data but reports the failure
+ok 118 - an error keeps the previous chart data but reports the failure
+  ---
+  duration_ms: 0.136539
+  type: 'test'
+  ...
+# Subtest: growing the layout pads with unlinked charts on different watchlist symbols
+ok 119 - growing the layout pads with unlinked charts on different watchlist symbols
+  ---
+  duration_ms: 0.432448
+  type: 'test'
+  ...
+# Subtest: a symbol change follows the link group; unlinked charts keep their symbol
+ok 120 - a symbol change follows the link group; unlinked charts keep their symbol
+  ---
+  duration_ms: 0.970742
+  type: 'test'
+  ...
+# Subtest: an invalid timeframe is rejected by the reducer before rendering
+ok 121 - an invalid timeframe is rejected by the reducer before rendering
+  ---
+  duration_ms: 1.05287
+  type: 'test'
+  ...
+# Subtest: changing a timeframe applies to every chart in the timeframe link group
+ok 122 - changing a timeframe applies to every chart in the timeframe link group
+  ---
+  duration_ms: 0.755204
+  type: 'test'
+  ...
+# Subtest: indicators are added once, with catalog defaults, and can be removed
+ok 123 - indicators are added once, with catalog defaults, and can be removed
+  ---
+  duration_ms: 1.004848
+  type: 'test'
+  ...
+# Subtest: overlay and separate-pane indicators are separated for the renderer
+ok 124 - overlay and separate-pane indicators are separated for the renderer
+  ---
+  duration_ms: 2.284915
+  type: 'test'
+  ...
+# Subtest: unknown actions are a programming error, not a silent no-op
+ok 125 - unknown actions are a programming error, not a silent no-op
+  ---
+  duration_ms: 0.460685
+  type: 'test'
+  ...
+# Subtest: the reducer is pure: the previous state object is never mutated
+ok 126 - the reducer is pure: the previous state object is never mutated
+  ---
+  duration_ms: 0.258144
+  type: 'test'
+  ...
+# Subtest: the trust badge switches language without changing the trust value
+ok 127 - the trust badge switches language without changing the trust value
+  ---
+  duration_ms: 0.103756
+  type: 'test'
+  ...
+# Subtest: a workspace hydrates only known chart types and the configured layout
+ok 128 - a workspace hydrates only known chart types and the configured layout
+  ---
+  duration_ms: 0.159327
+  type: 'test'
+  ...
+# Subtest: every chart type the UI offers is a real render style
+ok 129 - every chart type the UI offers is a real render style
+  ---
+  duration_ms: 0.236339
+  type: 'test'
+  ...
+# Subtest: the timeframe picker exposes groups that all parse
+ok 130 - the timeframe picker exposes groups that all parse
+  ---
+  duration_ms: 0.159754
+  type: 'test'
+  ...
+# Subtest: the workspace summary reflects the state without hiding anything
+ok 131 - the workspace summary reflects the state without hiding anything
+  ---
+  duration_ms: 0.181231
+  type: 'test'
+  ...
+# Subtest: buildAnalysisInput: visible window, cutoff = last visible bar, never later bars
+ok 132 - buildAnalysisInput: visible window, cutoff = last visible bar, never later bars
+  ---
+  duration_ms: 5.81866
+  type: 'test'
+  ...
+# Subtest: buildAnalysisInput: too few visible bars extends LEFT only; trust can never be HISTORICAL
+ok 133 - buildAnalysisInput: too few visible bars extends LEFT only; trust can never be HISTORICAL
+  ---
+  duration_ms: 2.375104
+  type: 'test'
+  ...
+# Subtest: buildAnalysisInput: drops invalid / non-ascending bars, refuses empty
+ok 134 - buildAnalysisInput: drops invalid / non-ascending bars, refuses empty
+  ---
+  duration_ms: 0.612517
+  type: 'test'
+  ...
+# Subtest: evidenceTarget: bar, swing, indicator range and level geometry
+ok 135 - evidenceTarget: bar, swing, indicator range and level geometry
+  ---
+  duration_ms: 1.129939
+  type: 'test'
+  ...
+# Subtest: dock declares every wave-2 tab with a mount function
+ok 136 - dock declares every wave-2 tab with a mount function
+  ---
+  duration_ms: 0.244949
+  type: 'test'
+  ...
+# Subtest: mergeAnswers: grammar phrases go into the text, choices into answers
+ok 137 - mergeAnswers: grammar phrases go into the text, choices into answers
+  ---
+  duration_ms: 2.54741
+  type: 'test'
+  ...
+# Subtest: price alert fires once on the crossing bar, not on baseline, not twice
+ok 138 - price alert fires once on the crossing bar, not on baseline, not twice
+  ---
+  duration_ms: 1.595577
+  type: 'test'
+  ...
+# Subtest: price alert does not fire when created with the level already crossed
+ok 139 - price alert does not fire when created with the level already crossed
+  ---
+  duration_ms: 0.408251
+  type: 'test'
+  ...
+# Subtest: indicator alerts: level crossing and price-vs-line crossing
+ok 140 - indicator alerts: level crossing and price-vs-line crossing
+  ---
+  duration_ms: 15.317072
+  type: 'test'
+  ...
+# Subtest: makeAlert validation and storage round trip
+ok 141 - makeAlert validation and storage round trip
+  ---
+  duration_ms: 1.059175
+  type: 'test'
+  ...
+# Subtest: watchlist ops: multiple lists, quick switch, no duplicates, last list cannot be deleted
+ok 142 - watchlist ops: multiple lists, quick switch, no duplicates, last list cannot be deleted
+  ---
+  duration_ms: 0.606514
+  type: 'test'
+  ...
+# Subtest: watchlist sort: Persian collation for names, numeric with unknowns last
+ok 143 - watchlist sort: Persian collation for names, numeric with unknowns last
+  ---
+  duration_ms: 0.894853
+  type: 'test'
+  ...
+# Subtest: screener conditions: indicator vs value and close vs indicator
+ok 144 - screener conditions: indicator vs value and close vs indicator
+  ---
+  duration_ms: 0.336379
+  type: 'test'
+  ...
+# Subtest: backtest availability is read from published routes
+ok 145 - backtest availability is read from published routes
+  ---
+  duration_ms: 0.2402
+  type: 'test'
+  ...
+# Subtest: Persian number formatting
+ok 146 - Persian number formatting
+  ---
+  duration_ms: 0.510491
+  type: 'test'
+  ...
+# Subtest: features are detected from the published OpenAPI paths (no 404 probes)
+ok 147 - features are detected from the published OpenAPI paths (no 404 probes)
+  ---
+  duration_ms: 6.962103
+  type: 'test'
+  ...
+# Subtest: X-API-Key goes only to guarded routes; reads never carry it
+ok 148 - X-API-Key goes only to guarded routes; reads never carry it
+  ---
+  duration_ms: 5.95756
+  type: 'test'
+  ...
+# Subtest: the key is never readable back: not on the client, in stats, or in an error
+ok 149 - the key is never readable back: not on the client, in stats, or in an error
+  ---
+  duration_ms: 1.035823
+  type: 'test'
+  ...
+# Subtest: auth refusals are typed refusals (not "unreachable") and point at the key setting
+ok 150 - auth refusals are typed refusals (not "unreachable") and point at the key setting
+  ---
+  duration_ms: 0.915994
+  type: 'test'
+  ...
+# Subtest: API key persists in sessionStorage only — never in the localStorage data settings
+ok 151 - API key persists in sessionStorage only — never in the localStorage data settings
+  ---
+  duration_ms: 0.263593
+  type: 'test'
+  ...
+# Subtest: backtest request/param helpers match the /v1 BacktestRequest shape
+ok 152 - backtest request/param helpers match the /v1 BacktestRequest shape
+  ---
+  duration_ms: 0.530211
+  type: 'test'
+  ...
+# Subtest: trust shown is never upgraded: only SYNTHETIC_OR_PAPER or USER_IMPORTED
+ok 153 - trust shown is never upgraded: only SYNTHETIC_OR_PAPER or USER_IMPORTED
+  ---
+  duration_ms: 1.19533
+  type: 'test'
+  ...
+# Subtest: equity path spans the canvas and maps the max to the top
+ok 154 - equity path spans the canvas and maps the max to the top
+  ---
+  duration_ms: 0.385662
+  type: 'test'
+  ...
+# Subtest: backtest panel: /v1 surface found → template form, run posts chart bars with key, renders metrics/equity/trades labelled SYNTHETIC_OR_PAPER
+ok 155 - backtest panel: /v1 surface found → template form, run posts chart bars with key, renders metrics/equity/trades labelled SYNTHETIC_OR_PAPER
+  ---
+  duration_ms: 18.500065
+  type: 'test'
+  ...
+# Subtest: backtest panel: server data option sends a seeded source for the API instrument id
+ok 156 - backtest panel: server data option sends a seeded source for the API instrument id
+  ---
+  duration_ms: 3.078132
+  type: 'test'
+  ...
+# Subtest: backtest panel: walk-forward posts template + grid + windows and renders OOS folds
+ok 157 - backtest panel: walk-forward posts template + grid + windows and renders OOS folds
+  ---
+  duration_ms: 3.754995
+  type: 'test'
+  ...
+# Subtest: backtest panel: without a key the server refusal is shown with the settings hint; bad grid is refused locally
+ok 158 - backtest panel: without a key the server refusal is shown with the settings hint; bad grid is refused locally
+  ---
+  duration_ms: 1.860193
+  type: 'test'
+  ...
+# Subtest: backtest panel: no /v1 backtest → says so and keeps the legacy lab
+ok 159 - backtest panel: no /v1 backtest → says so and keeps the legacy lab
+  ---
+  duration_ms: 2.979554
+  type: 'test'
+  ...
+# Subtest: conditions translate to the server filter DSL only when every indicator exists there
+ok 160 - conditions translate to the server filter DSL only when every indicator exists there
+  ---
+  duration_ms: 0.462869
+  type: 'test'
+  ...
+# Subtest: screener prefers the server: conditions → DSL, server order kept, path labelled
+ok 161 - screener prefers the server: conditions → DSL, server order kept, path labelled
+  ---
+  duration_ms: 2.641286
+  type: 'test'
+  ...
+# Subtest: screener: a server refusal is shown, not replaced by a local run
+ok 162 - screener: a server refusal is shown, not replaced by a local run
+  ---
+  duration_ms: 0.763461
+  type: 'test'
+  ...
+# Subtest: screener: unreachable server → local run with /v1/indicators values, and says so
+ok 163 - screener: unreachable server → local run with /v1/indicators values, and says so
+  ---
+  duration_ms: 1.694282
+  type: 'test'
+  ...
+# Subtest: screener: no server routes → chart-core locally (unchanged behaviour)
+ok 164 - screener: no server routes → chart-core locally (unchanged behaviour)
+  ---
+  duration_ms: 2.28468
+  type: 'test'
+  ...
+# Subtest: panel alerts map to the server rule shape (direction flip for price-vs-line)
+ok 165 - panel alerts map to the server rule shape (direction flip for price-vs-line)
+  ---
+  duration_ms: 0.882086
+  type: 'test'
+  ...
+# Subtest: alerts panel: server rules are created armed at the last shown bar and evaluated on the chart bars
+ok 166 - alerts panel: server rules are created armed at the last shown bar and evaluated on the chart bars
+  ---
+  duration_ms: 32.348394
+  type: 'test'
+  ...
+# Subtest: alerts panel: server create without a key shows AUTH_INVALID; no server routes → section hidden
+ok 167 - alerts panel: server create without a key shows AUTH_INVALID; no server routes → section hidden
+  ---
+  duration_ms: 1.567187
+  type: 'test'
+  ...
+1..167
+# tests 167
+# suites 0
+# pass 167
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 11834.782552

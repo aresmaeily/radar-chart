@@ -1,0 +1,49 @@
+
+Running 23 tests using 1 worker
+
+  ✓   1 [chromium] › e2e/drawings-tools.spec.mjs:36:5 › every tool draws with a real mouse gesture and paints pixels › trend-line: press-drag-release (1.4s)
+  ✓   2 [chromium] › e2e/drawings-tools.spec.mjs:36:5 › every tool draws with a real mouse gesture and paints pixels › ray: press-drag-release (1.3s)
+  ✓   3 [chromium] › e2e/drawings-tools.spec.mjs:36:5 › every tool draws with a real mouse gesture and paints pixels › extended-line: press-drag-release (1.3s)
+  ✓   4 [chromium] › e2e/drawings-tools.spec.mjs:36:5 › every tool draws with a real mouse gesture and paints pixels › arrow: press-drag-release (1.3s)
+  ✓   5 [chromium] › e2e/drawings-tools.spec.mjs:36:5 › every tool draws with a real mouse gesture and paints pixels › rectangle: press-drag-release (956ms)
+  ✓   6 [chromium] › e2e/drawings-tools.spec.mjs:36:5 › every tool draws with a real mouse gesture and paints pixels › ellipse: press-drag-release (1.2s)
+  ✓   7 [chromium] › e2e/drawings-tools.spec.mjs:36:5 › every tool draws with a real mouse gesture and paints pixels › fibonacci: press-drag-release (1.9s)
+  ✓   8 [chromium] › e2e/drawings-tools.spec.mjs:36:5 › every tool draws with a real mouse gesture and paints pixels › measure: press-drag-release (1.4s)
+  ✓   9 [chromium] › e2e/drawings-tools.spec.mjs:75:5 › every tool draws with a real mouse gesture and paints pixels › parallel-channel: drag the first two anchors, click the third (1.3s)
+  ✓  10 [chromium] › e2e/drawings-tools.spec.mjs:75:5 › every tool draws with a real mouse gesture and paints pixels › triangle: drag the first two anchors, click the third (1.4s)
+  ✓  11 [chromium] › e2e/drawings-tools.spec.mjs:75:5 › every tool draws with a real mouse gesture and paints pixels › fib-extension: drag the first two anchors, click the third (1.4s)
+  ✓  12 [chromium] › e2e/drawings-tools.spec.mjs:95:3 › every tool draws with a real mouse gesture and paints pixels › parallel-channel and fib retracement also build with three/two plain clicks (1.3s)
+  ✓  13 [chromium] › e2e/drawings-tools.spec.mjs:110:5 › every tool draws with a real mouse gesture and paints pixels › horizontal-line: one click (1.0s)
+  ✓  14 [chromium] › e2e/drawings-tools.spec.mjs:110:5 › every tool draws with a real mouse gesture and paints pixels › horizontal-ray: one click (1.1s)
+  ✓  15 [chromium] › e2e/drawings-tools.spec.mjs:110:5 › every tool draws with a real mouse gesture and paints pixels › vertical-line: one click (1.1s)
+  ✓  16 [chromium] › e2e/drawings-tools.spec.mjs:110:5 › every tool draws with a real mouse gesture and paints pixels › price-label: one click (943ms)
+  ✓  17 [chromium] › e2e/drawings-tools.spec.mjs:136:3 › every tool draws with a real mouse gesture and paints pixels › brush: press-drag-release records the stroke (1.4s)
+  ✓  18 [chromium] › e2e/drawings-tools.spec.mjs:150:3 › every tool draws with a real mouse gesture and paints pixels › text: in-page editor (no window.prompt), Persian text, edit by double click (1.3s)
+  ✓  19 [chromium] › e2e/drawings-tools.spec.mjs:180:3 › every tool draws with a real mouse gesture and paints pixels › a drag never pans the chart while a tool is active; Escape cancels a half-built drawing (1.3s)
+  ✘  20 [chromium] › e2e/replay.spec.mjs:61:1 › pick the start bar with the mouse, step ±1 with buttons and Shift+arrows, play/pause, seek (1.6s)
+  ✓  21 [chromium] › e2e/replay.spec.mjs:145:1 › nine speeds advance at their declared cadence (fake clock) (8.1s)
+  ✓  22 [chromium] › e2e/replay.spec.mjs:168:1 › multi-chart replay: every chart (other symbol, coarser timeframe) stops at the replay clock (4.9s)
+  ✓  23 [chromium] › e2e/replay.spec.mjs:208:1 › non-backtrackable constructions refuse backward steps and seeks with a typed reason (5.7s)
+
+
+  1) [chromium] › e2e/replay.spec.mjs:61:1 › pick the start bar with the mouse, step ±1 with buttons and Shift+arrows, play/pause, seek 
+
+    Error: expect(received).toBe(expected) // Object.is equality
+
+    Expected: 1408
+    Received: -1
+
+      94 |   await page.keyboard.press('Shift+ArrowRight');
+      95 |   await page.keyboard.press('Shift+ArrowRight');
+    > 96 |   expect((await replayState(page)).cursor).toBe(expected.index + 2);
+         |                                            ^
+      97 |   await page.keyboard.press('Shift+ArrowLeft');
+      98 |   expect((await replayState(page)).cursor).toBe(expected.index + 1);
+      99 |   await frames(page, 2);
+        at /workspace/projects/9d4f246d-b28a-42c7-a2a4-cf63daa55c73/work/team/agent2/apps/web/e2e/replay.spec.mjs:96:44
+
+    Error Context: test-results/replay-pick-the-start-bar--a79e6-hift-arrows-play-pause-seek-chromium/error-context.md
+
+  1 failed
+    [chromium] › e2e/replay.spec.mjs:61:1 › pick the start bar with the mouse, step ±1 with buttons and Shift+arrows, play/pause, seek 
+  22 passed (47.6s)

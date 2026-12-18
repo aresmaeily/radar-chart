@@ -14,10 +14,38 @@ export const LAYOUTS = Object.freeze({
   '1': 1,
   '2v': 2,
   '2h': 2,
+  '3': 3,
   '4': 4,
+  '6': 6,
+  '8': 8,
+  // 12 and 16 match the top tiers of Faraz Pro (16) and TradingView (16 per
+  // tab); kept because the 16-chart E2E measures acceptable load/paint times.
+  '12': 12,
+  '16': 16,
 });
 
-export const SCHEMA_VERSION = 2;
+/**
+ * Schema history:
+ *   1  legacy `version: 1` documents
+ *   2  per-chart drawings, sync policy
+ *   3  + per-symbol drawing library (`drawingsBySymbol`), per-chart symbol and
+ *      timeframe link groups, display preferences (`prefs`)
+ * Older documents are migrated explicitly by `migrateWorkspace`.
+ */
+export const SCHEMA_VERSION = 3;
+
+/** Link groups a chart can join for symbol/timeframe linking; null = unlinked. */
+export const LINK_GROUPS = Object.freeze(['A', 'B', 'C', 'D']);
+
+export function defaultPrefs(overrides = {}) {
+  return {
+    theme: overrides.theme === 'light' ? 'light' : 'dark',
+    locale: overrides.locale === 'en' ? 'en' : 'fa',
+    digits: overrides.digits === 'latin' ? 'latin' : 'fa',
+    calendar: overrides.calendar === 'gregorian' ? 'gregorian' : 'jalali',
+    magnet: Boolean(overrides.magnet),
+  };
+}
 
 export class WorkspaceError extends Error {
   constructor(message) {
@@ -43,6 +71,8 @@ export function defaultChartConfig(overrides = {}) {
     drawings: overrides.drawings ?? [],
     detached: overrides.detached ?? false,
     monitor: overrides.monitor ?? 0,
+    linkSymbol: overrides.linkSymbol === undefined ? 'A' : overrides.linkSymbol,
+    linkTimeframe: overrides.linkTimeframe === undefined ? 'A' : overrides.linkTimeframe,
   };
 }
 
@@ -56,7 +86,7 @@ export function defaultSyncConfig(overrides = {}) {
   };
 }
 
-export function createWorkspace({ layout = '1', charts = null, sync = {}, title = 'Workspace' } = {}) {
+export function createWorkspace({ layout = '1', charts = null, sync = {}, title = 'Workspace', drawingsBySymbol = {}, prefs = {} } = {}) {
   if (!(layout in LAYOUTS)) throw new WorkspaceError(`unsupported layout "${layout}"`);
   const count = LAYOUTS[layout];
   const list = charts ?? Array.from({ length: count }, (_, i) => defaultChartConfig({ id: `chart-${i + 1}` }));
@@ -70,6 +100,8 @@ export function createWorkspace({ layout = '1', charts = null, sync = {}, title 
     sync: defaultSyncConfig(sync),
     charts: list.map((c) => defaultChartConfig(c)),
     activeChartId: list[0].id,
+    drawingsBySymbol: { ...drawingsBySymbol },
+    prefs: defaultPrefs(prefs),
     updatedAt: new Date().toISOString(),
   };
 }
@@ -87,6 +119,20 @@ export function assertWorkspace(ws) {
     parseTimeframe(chart.timeframe); // throws on a bad timeframe before it reaches the renderer
     if (!chart.id) throw new WorkspaceError('every chart needs an id');
     if (!Array.isArray(chart.drawings)) throw new WorkspaceError(`chart ${chart.id} has no drawings array`);
+    for (const key of ['linkSymbol', 'linkTimeframe']) {
+      if (chart[key] !== undefined && chart[key] !== null && !LINK_GROUPS.includes(chart[key])) {
+        throw new WorkspaceError(`chart ${chart.id} has an unknown ${key} group "${chart[key]}"`);
+      }
+    }
+  }
+  if (ws.drawingsBySymbol !== undefined) {
+    if (!ws.drawingsBySymbol || typeof ws.drawingsBySymbol !== 'object' || Array.isArray(ws.drawingsBySymbol)) {
+      throw new WorkspaceError('drawingsBySymbol must be an object of symbol -> drawings');
+    }
+    for (const [symbol, list] of Object.entries(ws.drawingsBySymbol)) {
+      if (!Array.isArray(list)) throw new WorkspaceError(`drawings for ${symbol} must be an array`);
+      DrawingStore.fromJSON({ version: 1, drawings: list }); // throws a typed DrawingError on a bad drawing
+    }
   }
   return ws;
 }
@@ -96,8 +142,12 @@ export function setLayout(ws, layout) {
   if (!(layout in LAYOUTS)) throw new WorkspaceError(`unsupported layout "${layout}"`);
   const target = LAYOUTS[layout];
   const charts = ws.charts.slice(0, target);
+  const used = new Set(charts.map((c) => c.id));
+  let n = 1;
   while (charts.length < target) {
-    charts.push(defaultChartConfig({ id: `chart-${charts.length + 1}`, symbol: ws.charts[0]?.symbol }));
+    while (used.has(`chart-${n}`)) n += 1;
+    used.add(`chart-${n}`);
+    charts.push(defaultChartConfig({ id: `chart-${n}`, symbol: ws.charts[0]?.symbol, timeframe: ws.charts[0]?.timeframe }));
   }
   return touch({ ...ws, layout, charts, activeChartId: charts.some((c) => c.id === ws.activeChartId) ? ws.activeChartId : charts[0].id });
 }
@@ -144,10 +194,45 @@ export function serializeWorkspace(ws) {
           }
         })(),
       })),
+      drawingsBySymbol: Object.fromEntries(
+        Object.entries(ws.drawingsBySymbol ?? {}).map(([symbol, list]) => [symbol, DrawingStore.fromJSON({ version: 1, drawings: list }).toJSON().drawings]),
+      ),
+      prefs: defaultPrefs(ws.prefs ?? {}),
     },
     null,
     2,
   );
+}
+
+/**
+ * Bring an older document to the current schema, explicitly. v2 per-chart
+ * drawings are copied into the per-symbol library (deduplicated by id) and
+ * every chart joins link group A, which is how v2 behaved.
+ */
+export function migrateWorkspace(doc) {
+  if (!doc || typeof doc !== 'object') throw new WorkspaceError('workspace must be an object');
+  let out = doc;
+  if (out.version === 1) {
+    out = { ...out, schemaVersion: 2, sync: defaultSyncConfig(out.sync), charts: (out.charts ?? []).map((c) => defaultChartConfig(c)) };
+    delete out.version;
+  }
+  if (out.schemaVersion === 2) {
+    const library = {};
+    for (const chart of Array.isArray(out.charts) ? out.charts : []) {
+      for (const d of chart.drawings ?? []) {
+        const list = (library[chart.symbol] ??= []);
+        if (!list.some((x) => x.id === d.id)) list.push(d);
+      }
+    }
+    out = {
+      ...out,
+      schemaVersion: 3,
+      charts: Array.isArray(out.charts) ? out.charts.map((c) => defaultChartConfig(c)) : out.charts,
+      drawingsBySymbol: library,
+      prefs: defaultPrefs(),
+    };
+  }
+  return out;
 }
 
 export function parseWorkspace(text) {
@@ -157,12 +242,8 @@ export function parseWorkspace(text) {
   } catch (err) {
     throw new WorkspaceError(`workspace is not valid JSON: ${err.message}`);
   }
-  if (doc.version === 1) {
-    // Legacy documents are migrated explicitly rather than silently accepted.
-    doc = { ...doc, schemaVersion: SCHEMA_VERSION, sync: defaultSyncConfig(doc.sync), charts: doc.charts.map((c) => defaultChartConfig(c)) };
-    delete doc.version;
-  }
-  return assertWorkspace(doc);
+  // Legacy documents are migrated explicitly rather than silently accepted.
+  return assertWorkspace(migrateWorkspace(doc));
 }
 
 /**

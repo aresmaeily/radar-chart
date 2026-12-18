@@ -22,6 +22,14 @@ export class ReplayError extends Error {
   }
 }
 
+/**
+ * Nine replay speeds (owner matrix D7 / Faraz parity), expressed as a
+ * multiple of the base cadence. `REPLAY_INTERVAL_MS` is the wall-clock delay
+ * between bars at each speed; 1x is one bar per second.
+ */
+export const REPLAY_SPEEDS = Object.freeze(['0.25x', '0.5x', '1x', '1.5x', '2x', '3x', '5x', '7x', '10x']);
+export const REPLAY_INTERVAL_MS = Object.freeze(Object.fromEntries(REPLAY_SPEEDS.map((s) => [s, Math.round(1000 / parseFloat(s))])));
+
 export const BACKTRACKABLE = Object.freeze({
   'time-bars': true,
   'tick-bars': false,
@@ -39,13 +47,14 @@ export class ReplaySession {
    * @param {Array} options.bars full series (never handed out directly)
    * @param {string} options.seriesKind key of BACKTRACKABLE
    * @param {number} options.startIndex first visible bar index
-   * @param {string} [options.speed] '1x' | '2x' | '5x' | '10x'
+   * @param {string} [options.speed] one of REPLAY_SPEEDS
    * @param {number[]} [options.checkpoints] stored prefixes usable for rewinding a non-backtrackable series
    */
   constructor({ bars, seriesKind = 'time-bars', startIndex = 0, speed = '1x', checkpoints = [] }) {
     if (!Array.isArray(bars) || bars.length === 0) throw new ReplayError('replay needs a non-empty bar series');
     if (!(seriesKind in BACKTRACKABLE)) throw new ReplayError(`unknown series kind "${seriesKind}"`);
     if (startIndex < 0 || startIndex >= bars.length) throw new ReplayError('startIndex out of range');
+    if (!REPLAY_SPEEDS.includes(speed)) throw new ReplayError(`speed must be one of ${REPLAY_SPEEDS.join(', ')}`, 'INVALID_SPEED');
 
     this.bars = bars.map((b) => Object.freeze({ ...b }));
     this.seriesKind = seriesKind;
@@ -97,8 +106,7 @@ export class ReplaySession {
   }
 
   setSpeed(speed) {
-    const allowed = ['1x', '2x', '5x', '10x'];
-    if (!allowed.includes(speed)) throw new ReplayError(`speed must be one of ${allowed.join(', ')}`);
+    if (!REPLAY_SPEEDS.includes(speed)) throw new ReplayError(`speed must be one of ${REPLAY_SPEEDS.join(', ')}`, 'INVALID_SPEED');
     this.speed = speed;
     this.#record('session.speed', { speed });
     return this;

@@ -276,3 +276,36 @@ Run [48274663689](https://github.com/aresmaeily2/radar-chart/actions/runs/482746
 at `35f348e`: `backend-tests`, `chart-core-tests`, `web-build-and-test` and
 `governance-gates` all green. An earlier run for `6eac61c` (`48274652616`) was
 cancelled by the newer push rather than failing.
+
+## R-18 — CI on `main` `f4728c6` (recorded 2026-12-17 from the 2026-12-12 reconciliation)
+
+Push run `48503788309` on `main` at `f4728c67943b9cfea92d98c2371ff413d85d9151`: 4/4 jobs success (also pull_request `48503786728`, push branch `48503032767`). This remains **the latest CI on `main`**; nothing has been merged into `main` since.
+
+## R-19 — Full suites re-run at `717abe6` (local run, 2026-12-17, Agent 2)
+
+SHA: `717abe684185a107eae2ef4289b0a4f203d47e80` (`exec/master-directive-2026-12-11`, published 2026-12-17). Environment: linux aarch64 sandbox, 2 CPU / 7 GB, Python 3.12 (`.venv`), Node 22.23.5, Playwright 1.66.0 / Chromium 1259 headless. Evidence: `docs/benchmark/evidence/inventory-2026-12-17/`.
+
+| Command | Result |
+| --- | --- |
+| `.venv/bin/python scripts/verify_import.py` | `entries=258 text=249 binary=9 bytes=3797691 source_rehashed=0 ok=True` |
+| `.venv/bin/python -m pytest upstream/shekar-saham/backend/tests` | 848 passed, 2 skipped |
+| `.venv/bin/python -m pytest tests/{ai,governance,migration,product,quant,security,reference}` (one call per directory, 120 s tool limit) | 171 + 12 + 9 + 140 + 38 + 112 + 668 = **1150 passed** |
+| Python total | **1998 passed, 2 skipped** (matches wave-3 report `acdb13d`) |
+| `cd packages/chart-core && npm test` | 181/181 |
+| `cd apps/web && npm run build && npm test` | build ok; 167/167 |
+| `.venv/bin/python scripts/check_governance.py .` | `gates closed: scanned 273 source files, no gate opened` |
+| root `e2e/`: `cd e2e && npx playwright test` | 36/36 passed (1.5 min) |
+| `apps/web` Playwright, feature specs only (`E2E_PORT=4743`): chart-types, layouts, drawings-tools, replay, shell (timeframes + indicators) | 34 passed, **1 failed**: `replay.spec.mjs:61` (DEF-W4-001, 3/3 runs) |
+
+The full `apps/web` Playwright suite (97 + 1 skipped per `acdb13d`) was **not** re-run end-to-end here; only the feature specs above. Test counts are not feature counts (see `FEATURE_INVENTORY.md`).
+
+## R-20 — CI on `717abe6` (exec branch / draft PR #3)
+
+Fetched from `api.github.com` on 2026-12-17 (`docs/execution/evidence/ci-pr3-runs-2026-12-17.txt`):
+
+| Run | Event | Jobs (id → result) |
+| --- | --- | --- |
+| [`49900976172`](https://github.com/aresmaeily/radar-chart/actions/runs/49900976172) | push `exec/master-directive-2026-12-11` | backend-tests 153787558314 ✓ · chart-core-tests 153787558556 ✓ · web-build-and-test 153787557901 ✓ · governance-gates 153787558771 ✓ · e2e-acceptance 153787558776 ✓ |
+| [`49901006442`](https://github.com/aresmaeily/radar-chart/actions/runs/49901006442) | pull_request (PR #3) | backend-tests 153787672646 ✓ · chart-core-tests 153787672842 ✓ · web-build-and-test 153787671975 ✓ · governance-gates 153787672435 ✓ · e2e-acceptance 153787672621 ✓ |
+
+These are the **latest CI runs on any published SHA**. CI scope: verify_import, upstream + product pytest, chart-core and web unit tests, governance scan, and the root `e2e/` Playwright acceptance suite. Not in CI: `apps/web/e2e/*.spec.mjs`, desktop/Android builds, device tests, performance. CI is not device acceptance.

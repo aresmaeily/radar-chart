@@ -1,0 +1,9 @@
+# 2026-12-16T21:17:29Z HEAD 9ae954ecf61fc3c56834e78857ad201cdb9074b2
+$ .venv/bin/python -m pytest -o addopts='' -q -rA tests/security/test_sec003_envelope_trust.py
+PASSED tests/security/test_sec003_envelope_trust.py::test_sec003_exact_repro_verified_historical_is_refused
+PASSED tests/security/test_sec003_envelope_trust.py::test_a_historical_label_alone_is_refused
+PASSED tests/security/test_sec003_envelope_trust.py::test_any_other_client_trust_label_is_refused
+PASSED tests/security/test_sec003_envelope_trust.py::test_the_default_envelope_is_synthetic_and_unverified
+PASSED tests/security/test_sec003_envelope_trust.py::test_the_verify_route_refuses_client_trust_fields_too
+PASSED tests/security/test_sec003_envelope_trust.py::test_the_envelope_module_never_upgrades_while_the_live_gate_is_closed
+6 passed, 1 warning in 0.50s

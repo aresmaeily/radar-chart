@@ -1,0 +1,12 @@
+# 2026-12-16T21:17:36Z HEAD 9ae954ecf61fc3c56834e78857ad201cdb9074b2
+$ .venv/bin/python -m pytest -o addopts='' -q -rA tests/security/test_sec004_alert_ops_fail_closed.py
+PASSED tests/security/test_sec004_alert_ops_fail_closed.py::test_sec004_exact_repro_anonymous_with_no_key_configured_is_refused[post-/api/alerts/ops/dispatch-None]
+PASSED tests/security/test_sec004_alert_ops_fail_closed.py::test_sec004_exact_repro_anonymous_with_no_key_configured_is_refused[post-/api/alerts/ops/kill-switch-body1]
+PASSED tests/security/test_sec004_alert_ops_fail_closed.py::test_sec004_exact_repro_anonymous_with_no_key_configured_is_refused[get-/api/alerts/ops/dead-letter-None]
+PASSED tests/security/test_sec004_alert_ops_fail_closed.py::test_a_wrong_key_or_a_non_operator_is_refused[post-/api/alerts/ops/dispatch-None]
+PASSED tests/security/test_sec004_alert_ops_fail_closed.py::test_a_wrong_key_or_a_non_operator_is_refused[post-/api/alerts/ops/kill-switch-body1]
+PASSED tests/security/test_sec004_alert_ops_fail_closed.py::test_a_wrong_key_or_a_non_operator_is_refused[get-/api/alerts/ops/dead-letter-None]
+PASSED tests/security/test_sec004_alert_ops_fail_closed.py::test_an_operator_key_reaches_the_route
+PASSED tests/security/test_sec004_alert_ops_fail_closed.py::test_the_read_only_status_route_stays_public
+PASSED tests/security/test_sec004_alert_ops_fail_closed.py::test_path_tricks_do_not_bypass_the_guard
+9 passed, 1 warning in 1.74s

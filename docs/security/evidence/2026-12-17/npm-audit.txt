@@ -1,0 +1,69 @@
+# npm audit --omit=dev, 2026-12-16T21:13:33Z, HEAD 74fcf6d, npm 10.9.9, node v22.23.5
+
+### apps/web (lockfile: yes)
+found 0 vulnerabilities
+
+### packages/chart-core (lockfile: no)
+npm error code ENOLOCK
+npm error audit This command requires an existing lockfile.
+npm error audit Try creating one first with: npm i --package-lock-only
+npm error audit Original error: loadVirtual requires existing shrinkwrap file
+npm error A complete log of this run can be found in: /home/sandbox/.npm/_logs/2026-12-16T21_13_36_082Z-debug-0.log
+
+### apps/desktop (lockfile: yes)
+found 0 vulnerabilities
+
+### apps/android (lockfile: yes)
+found 0 vulnerabilities
+
+### e2e (lockfile: yes)
+found 0 vulnerabilities
+
+# chart-core dependencies field: {"dependencies":{},"devDependencies":{}}
+
+# Including dev dependencies (electron/capacitor ship inside the packaged app even though declared dev):
+### apps/desktop npm audit (all)
+node-tar: Symlink containment bypass via chained symlinks lets tar.x() create links that resolve outside the extraction directory (regression since 7.5.5) - https://github.com/advisories/GHSA-3wwj-8j6r-q339
+node-tar async extraction deadlocks permanently when an entry's linkpath is a hierarchical relative of its own path - https://github.com/advisories/GHSA-98v3-7xjr-fg83
+node-tar: Incomplete NUL-byte truncation in ustar, GNU, and PAX names causes name differentials and async crashes - https://github.com/advisories/GHSA-wpwg-r92p-fjjh
+node-tar parses PAX extended headers by newline-splitting instead of length-delimiting, causing record dropping and forged-field injection - https://github.com/advisories/GHSA-rgjp-p5j7-w36x
+node-tar: Archive framing differential from PAX size still being applied to GNU/PAX meta entries via ReadEntry and related size/precedence inconsistencies - https://github.com/advisories/GHSA-qv2w-fc3h-pm27
+node-tar: ReadEntry pending PAX size reapplication permits metadata-body file smuggling  - https://github.com/advisories/GHSA-p96f-8xj2-g85p
+node-tar: Newline injection in PAX extended-header records enables entry-attribute forgery (path overwrite → npm postinstall RCE on Windows) - https://github.com/advisories/GHSA-mpg7-vg3p-wc3m
+node-tar: Global PAX extended header injects attacker-controlled linkpath into tar.Parser entries, bypassing strict-mode validation - https://github.com/advisories/GHSA-ffhw-4r4q-5cwv
+node-tar: A small archive exhausts memory or CPU through path-reservation bookkeeping - https://github.com/advisories/GHSA-7c32-79xj-j3jp
+node-tar crashes the process with an uncaught exception on a 4-byte zstd magic header when the Node runtime lacks native zstd - https://github.com/advisories/GHSA-72fp-85cc-g945
+node-tar PathReservations.getDirs() quadratic memory amplification via unbounded symlink linkpath depth — uncatchable OOM process kill - https://github.com/advisories/GHSA-xm6h-2993-3ch9
+node-tar: Decompression within the ratio limit is buffered in memory without backpressure, and zero-size entries queue without bound - https://github.com/advisories/GHSA-9hmx-4f52-v64x
+node-tar: Denial of service via unbounded memory allocation bypassing maxDecompressionRatio - https://github.com/advisories/GHSA-9239-v992-p74f
+node-tar async extract: deep symlink linkpath reaches quadratic getDirs, causing uncatchable heap-exhaustion DoS - https://github.com/advisories/GHSA-5qxq-cgm8-6j7r
+node-tar: Uncapped linkpath drives quadratic getDirs in async path reservation causing uncatchable OOM DoS - https://github.com/advisories/GHSA-343g-5v7x-x325
+fix available via `npm audit fix`
+node_modules/tar
+
+13 vulnerabilities (12 moderate, 1 high)
+
+To address issues that do not require attention, run:
+  npm audit fix
+
+To address all issues (including breaking changes), run:
+  npm audit fix --force
+electron/capacitor versions: node_modules/electron 45.7.0
+### apps/android npm audit (all)
+found 0 vulnerabilities
+electron/capacitor versions: node_modules/@capacitor/android 8.7.1
+node_modules/@capacitor/core 8.7.1
+{"info":0,"low":0,"moderate":12,"high":1,"critical":0,"total":13}
+@electron/asar moderate direct=false via=glob fix=electron-builder@24.13.3
+@electron/universal moderate direct=false via=@electron/asar|minimatch fix=electron-builder@24.13.3
+app-builder-lib moderate direct=false via=@electron/asar|@electron/universal|dmg-builder|electron-builder-squirrel-windows|minimatch|semver fix=electron-builder@24.13.3
+dmg-builder moderate direct=false via=app-builder-lib fix=electron-builder@24.13.3
+electron-builder moderate direct=true via=app-builder-lib|dmg-builder fix=electron-builder@24.13.3
+electron-builder-squirrel-windows moderate direct=false via=app-builder-lib|electron-winstaller fix=true
+electron-winstaller moderate direct=false via=@electron/asar|temp fix=true
+glob moderate direct=false via=glob fix=electron-builder@24.13.3
+minimatch moderate direct=false via=minimatch fix=electron-builder@24.13.3
+rimraf moderate direct=false via=glob fix=true
+semver moderate direct=false via=semver fix=electron-builder@24.13.3
+tar high direct=false via=tar fix=true
+temp moderate direct=false via=rimraf fix=true

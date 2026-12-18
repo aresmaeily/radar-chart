@@ -1,0 +1,56 @@
+  ✓   1 [web-chromium] › specs/acceptance-control.spec.js:10:1 › CONTROL-01 thresholds are reachable when the series API matches the library (1.7s)
+  ✘   2 [web-chromium] › specs/acceptance.spec.js:30:3 › boot and rendering › E2E-01 app boots with zero console errors and no error state (1.3s)
+  ✘   3 [web-chromium] › specs/acceptance.spec.js:37:3 › boot and rendering › E2E-02 chart canvas shows non-blank pixels with a drawn price series (1.7s)
+  ✘   4 [web-chromium] › specs/acceptance.spec.js:43:3 › boot and rendering › E2E-03 every chart type renders without error and changes the picture (5.0s)
+  ✘   5 [web-chromium] › specs/acceptance.spec.js:63:3 › boot and rendering › E2E-04 timeframe change reloads data and repaints (2.1s)
+  ✘   6 [web-chromium] › specs/acceptance.spec.js:79:3 › analysis interactions › E2E-05 adding an indicator shows a chip and draws an extra line (1.8s)
+  ✘   7 [web-chromium] › specs/acceptance.spec.js:92:3 › analysis interactions › E2E-06 mouse trend line: two clicks create a visible, persisted drawing (8.6s)
+  ✘   8 [web-chromium] › specs/acceptance.spec.js:118:5 › analysis interactions › E2E-07 layout 1 shows 1 rendered chart(s) (2.1s)
+  ✘   9 [web-chromium] › specs/acceptance.spec.js:118:5 › analysis interactions › E2E-07 layout 2v shows 2 rendered chart(s) (2.2s)
+  ✘  10 [web-chromium] › specs/acceptance.spec.js:118:5 › analysis interactions › E2E-07 layout 2h shows 2 rendered chart(s) (2.2s)
+  ✘  11 [web-chromium] › specs/acceptance.spec.js:118:5 › analysis interactions › E2E-07 layout 4 shows 4 rendered chart(s) (2.2s)
+  ✘  12 [web-chromium] › specs/acceptance.spec.js:129:3 › analysis interactions › E2E-08 replay: start, step forward/back, play advances the cursor (1.8s)
+  ✘  13 [web-chromium] › specs/acceptance.spec.js:157:3 › analysis interactions › E2E-09 workspace survives a reload (layout, timeframe, indicator) (3.3s)
+  ✓  14 [web-chromium] › specs/acceptance.spec.js:178:3 › Persian UI and mobile width › E2E-10 document is RTL Persian and the top bar lays out right-to-left (1.2s)
+  ✓  15 [web-chromium] › specs/acceptance.spec.js:190:3 › Persian UI and mobile width › E2E-11 at 390px width there is no horizontal overflow (1.1s)
+  ✓  16 [web-chromium] › specs/acceptance.spec.js:199:3 › Persian UI and mobile width › E2E-12 zero console errors across a full interaction tour (2.3s)
+  ✓  17 [api] › specs/api.spec.js:6:1 › API-01 /health is ok, synthetic, website-independent (42ms)
+  ✓  18 [api] › specs/api.spec.js:16:1 › API-02 /governance reports all six gates closed and no violations (22ms)
+  ✓  19 [api] › specs/api.spec.js:27:1 › API-03 bars route returns OHLC bars labelled non-live (47ms)
+  ✓  20 [api] › specs/api.spec.js:41:1 › API-04 unknown route is a clean 404 JSON, no stack trace (43ms)
+    Error: expect(received).not.toMatch(expected)
+    Received string:      "خطا: this.chart.addSeries is not a function"
+    results/artifacts/acceptance-boot-and-render-40c22-e-errors-and-no-error-state-web-chromium/test-failed-1.png
+    Error: non-background pixels under #chart-grid
+    Received:   320
+    results/artifacts/acceptance-boot-and-render-87a55-s-with-a-drawn-price-series-web-chromium/test-failed-1.png
+    Error: candlestick: status="خطا: this.chart.addSeries is not a function" chroma=0
+    results/artifacts/acceptance-boot-and-render-8a5e3-ror-and-changes-the-picture-web-chromium/test-failed-1.png
+    Error: expect(received).not.toMatch(expected)
+    Received string:      "خطا: this.chart.addSeries is not a function"
+    results/artifacts/acceptance-boot-and-render-1ea58-e-reloads-data-and-repaints-web-chromium/test-failed-1.png
+    Error: expect(received).not.toMatch(expected)
+    Received string:      "خطا: this.chart.addSeries is not a function"
+    results/artifacts/acceptance-analysis-intera-1e857-hip-and-draws-an-extra-line-web-chromium/test-failed-1.png
+    Error: workspace document must be persisted
+    Received: null
+    results/artifacts/acceptance-analysis-intera-01e94-a-visible-persisted-drawing-web-chromium/test-failed-1.png
+    Error: non-background pixels under #chart-slot-chart-1
+    Received:   320
+    results/artifacts/acceptance-analysis-intera-30933-1-shows-1-rendered-chart-s--web-chromium/test-failed-1.png
+    Error: non-background pixels under #chart-slot-chart-1
+    Received:   320
+    results/artifacts/acceptance-analysis-intera-5e621-v-shows-2-rendered-chart-s--web-chromium/test-failed-1.png
+    Error: non-background pixels under #chart-slot-chart-1
+    Received:   160
+    results/artifacts/acceptance-analysis-intera-354ee-h-shows-2-rendered-chart-s--web-chromium/test-failed-1.png
+    Error: non-background pixels under #chart-slot-chart-1
+    Received:   160
+    results/artifacts/acceptance-analysis-intera-1304e-4-shows-4-rendered-chart-s--web-chromium/test-failed-1.png
+    Error: stepping must repaint
+    results/artifacts/acceptance-analysis-intera-6d9b0-ck-play-advances-the-cursor-web-chromium/test-failed-1.png
+    Error: expect(received).not.toMatch(expected)
+    Received string:      "خطا: this.chart.addSeries is not a function"
+    results/artifacts/acceptance-analysis-intera-2e957-layout-timeframe-indicator--web-chromium/test-failed-1.png
+  12 failed
+  8 passed (53.0s)

@@ -1,0 +1,8 @@
+DEF-W3-007 — measured 2026-12-16 by Agent 3b, headless Chromium (Playwright 1.66, chromium-1259) against the REAL chart_api
+(uvicorn, services.chart_api.app:app), 2 CPU sandbox. Spec: apps/web/e2e/qa-wave3-api.spec.mjs (counts every /v1/bars from boot;
+layout-16 chosen right after the app is ready, while the side watchlist is still loading). n=1 each, not a benchmark.
+
+BEFORE (apps/web/src/app.js at 22a6d54):
+[DEF-W3-007] /v1/bars boot+layout-16: 33 requests, 18 distinct, dupes=[15 instruments x2 (…|1D)], all painted in 5407 ms, loading cue seen=false
+AFTER (shared in-flight series + 5 s memo keyed by adapter source; per-slot loading cue):
+[DEF-W3-007] /v1/bars boot+layout-16: 18 requests, 18 distinct, dupes=[], all painted in 1176 ms, loading cue seen=true

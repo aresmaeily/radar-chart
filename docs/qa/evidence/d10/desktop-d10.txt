@@ -1,0 +1,156 @@
+TAP version 13
+# Subtest: open: secure prefs, app://radar URL with the chart id, placed on the requested display, persisted
+ok 1 - open: secure prefs, app://radar URL with the chart id, placed on the requested display, persisted
+  ---
+  duration_ms: 3.375598
+  type: 'test'
+  ...
+# Subtest: open refuses bad ids and focuses an existing window instead of duplicating
+ok 2 - open refuses bad ids and focuses an existing window instead of duplicating
+  ---
+  duration_ms: 2.632781
+  type: 'test'
+  ...
+# Subtest: user close → closed event to the main renderer, entry removed from the saved list
+ok 3 - user close → closed event to the main renderer, entry removed from the saved list
+  ---
+  duration_ms: 1.324471
+  type: 'test'
+  ...
+# Subtest: reattach from the main renderer closes the window with reason reattach
+ok 4 - reattach from the main renderer closes the window with reason reattach
+  ---
+  duration_ms: 1.059631
+  type: 'test'
+  ...
+# Subtest: crashed child (render-process-gone) → logged, destroyed, reported once as crashed, forgotten
+ok 5 - crashed child (render-process-gone) → logged, destroyed, reported once as crashed, forgotten
+  ---
+  duration_ms: 1.376275
+  type: 'test'
+  ...
+# Subtest: shutdown freezes the saved list; restore re-opens with bounds and display
+ok 6 - shutdown freezes the saved list; restore re-opens with bounds and display
+  ---
+  duration_ms: 2.345834
+  type: 'test'
+  ...
+# Subtest: saved display missing at launch → primary, clamped
+ok 7 - saved display missing at launch → primary, clamped
+  ---
+  duration_ms: 0.693696
+  type: 'test'
+  ...
+# Subtest: display-removed at runtime → windows on it move to primary (clamped); others stay
+ok 8 - display-removed at runtime → windows on it move to primary (clamped); others stay
+  ---
+  duration_ms: 1.534609
+  type: 'test'
+  ...
+# Subtest: parseDetachedState drops malformed entries
+ok 9 - parseDetachedState drops malformed entries
+  ---
+  duration_ms: 0.825203
+  type: 'test'
+  ...
+# Subtest: the D10 integration probe can never run in a packaged app
+ok 10 - the D10 integration probe can never run in a packaged app
+  ---
+  duration_ms: 3.716152
+  type: 'test'
+  ...
+# Subtest: requested display that exists: bounds already on it are kept
+ok 11 - requested display that exists: bounds already on it are kept
+  ---
+  duration_ms: 2.29563
+  type: 'test'
+  ...
+# Subtest: requested display that exists: bounds from elsewhere → same size centred on it
+ok 12 - requested display that exists: bounds from elsewhere → same size centred on it
+  ---
+  duration_ms: 0.428519
+  type: 'test'
+  ...
+# Subtest: requested display without bounds → default size centred there; works with negative coordinates
+ok 13 - requested display without bounds → default size centred there; works with negative coordinates
+  ---
+  duration_ms: 0.251931
+  type: 'test'
+  ...
+# Subtest: displayId may arrive as a string (JSON) and still match
+ok 14 - displayId may arrive as a string (JSON) and still match
+  ---
+  duration_ms: 0.269042
+  type: 'test'
+  ...
+# Subtest: saved display missing → primary, size kept, clamped, fallback reported
+ok 15 - saved display missing → primary, size kept, clamped, fallback reported
+  ---
+  duration_ms: 0.181683
+  type: 'test'
+  ...
+# Subtest: a window larger than the fallback display is shrunk to its work area
+ok 16 - a window larger than the fallback display is shrunk to its work area
+  ---
+  duration_ms: 1.799834
+  type: 'test'
+  ...
+# Subtest: no display requested → the display the bounds overlap most, else primary
+ok 17 - no display requested → the display the bounds overlap most, else primary
+  ---
+  duration_ms: 0.354708
+  type: 'test'
+  ...
+# Subtest: clampToWorkArea: minimum size honoured, unless the work area is smaller
+ok 18 - clampToWorkArea: minimum size honoured, unless the work area is smaller
+  ---
+  duration_ms: 0.159569
+  type: 'test'
+  ...
+# Subtest: displayForBounds picks the largest overlap
+ok 19 - displayForBounds picks the largest overlap
+  ---
+  duration_ms: 0.41774
+  type: 'test'
+  ...
+# Subtest: relocateAfterDisplayChange moves only windows whose display is gone
+ok 20 - relocateAfterDisplayChange moves only windows whose display is gone
+  ---
+  duration_ms: 0.656305
+  type: 'test'
+  ...
+# built 52 files, 900.3 KiB into apps/web/dist
+# staged 52 web files into web-dist
+# Subtest: Electron D10: detach → sync → resize → close/reattach → reopen → renderer crash recovery
+ok 21 - Electron D10: detach → sync → resize → close/reattach → reopen → renderer crash recovery
+  ---
+  duration_ms: 6455.296592
+  type: 'test'
+  ...
+# Subtest: Electron D10: detached window on (simulated) display 2 survives a relaunch with its bounds and display
+ok 22 - Electron D10: detached window on (simulated) display 2 survives a relaunch with its bounds and display
+  ---
+  duration_ms: 4960.46783
+  type: 'test'
+  ...
+# Subtest: Electron D10: saved display missing at launch → window restored on primary, clamped
+ok 23 - Electron D10: saved display missing at launch → window restored on primary, clamped
+  ---
+  duration_ms: 6361.925621
+  type: 'test'
+  ...
+# Subtest: Electron D10: display-removed at runtime moves the window to primary, clamped; chart stays detached
+ok 24 - Electron D10: display-removed at runtime moves the window to primary, clamped; chart stays detached
+  ---
+  duration_ms: 3407.300084
+  type: 'test'
+  ...
+1..24
+# tests 24
+# suites 0
+# pass 24
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 21543.990071

@@ -12,6 +12,13 @@ that the seam cannot be used to mutate a strategy or a workspace.
 The seam is advisory by construction: `analyse` returns text for a human to
 read. It never writes to the lifecycle registry, never changes a strategy state,
 and carries no execution path.
+
+Deterministic mode (Agent 5, AI-1): `deterministic_analysis` is the part of
+chart analysis that needs no gate. It delegates to the rule-based,
+evidence-grounded analyzers in `services.ai_brain` (contract
+``radar.ai.chart-analysis/1``, served at ``POST /v1/ai/analyze``). No model is
+involved, so AI2_ENABLED / LLM_PROVIDER_ENABLED stay closed and the refusal of
+the model-backed `analyse` path above is unchanged.
 """
 
 from __future__ import annotations
@@ -113,6 +120,27 @@ def analyse(request: AnalysisRequest, *, gates: Gates | None = None) -> dict[str
         f"AI-2 gate open but no provider is configured; request {record.requested_at} refused",
         "AI2_NO_PROVIDER",
     )
+
+
+DETERMINISTIC_ENDPOINT = "/v1/ai/analyze"
+_BAR_KEYS = ("time", "open", "high", "low", "close", "volume")
+
+
+def deterministic_analysis(request: AnalysisRequest, *, data_cutoff: int | None = None) -> dict[str, Any]:
+    """Rule-based, evidence-grounded analysis that runs with every gate closed."""
+    from services.ai_brain.analysis import analyze
+    from services.ai_brain.contracts import AnalysisInput
+
+    bars = [{k: b[k] for k in _BAR_KEYS if k in b and b[k] is not None} for b in request.bars]
+    trust = request.trust if request.trust in ("SYNTHETIC_OR_PAPER", "USER_IMPORTED") else "SYNTHETIC_OR_PAPER"
+    payload = AnalysisInput(
+        symbol=request.symbol,
+        timeframe=request.timeframe,
+        primary={"timeframe": request.timeframe, "bars": bars, "trust": trust},
+        data_cutoff=data_cutoff,
+        question=request.question,
+    )
+    return analyze(payload).model_dump(mode="json")
 
 
 def audit_record(request: AnalysisRequest, *, gates: Gates | None = None) -> AnalysisRecord:

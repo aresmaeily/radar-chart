@@ -1,0 +1,11 @@
+DEF-W3-008 — measured 2026-12-16 by Agent 3b (2 CPU sandbox, node 22, headless Chromium chromium-1259). n=1 each, not a benchmark.
+
+chart-core importDrawings (node, /tmp bench of N horizontal lines, after warm-up):
+  BEFORE (drawings.js at f7d8f7d): 1000 → 204.6 ms, 5000 → 4498.5 ms   (quadratic: store re-created twice per drawing)
+  AFTER  (one pass, one store):    1000 →   4.8 ms, 5000 →   20.6 ms   (test: packages/chart-core/test/drawings-import-scale.test.js)
+
+App, «اشیا» → «ورود JSON», 5000 drawings (apps/web/e2e/qa-wave3.spec.mjs "DEF-W3-008"):
+  BEFORE: store ready 3073 ms; longest main-thread task 2468 ms; wheel+2 frames 159 ms
+  AFTER (linear import only):            store ready  832 ms; longest task 488 ms; wheel+2 frames 137 ms
+  AFTER (+ object tree lists newest 300): store ready  408 ms; longest task 169 ms; wheel+2 frames 157 ms
+Caps: MAX_IMPORT_DRAWINGS = 5000 per symbol (typed TOO_MANY_DRAWINGS, Persian toast naming the limit); files > 5 MB refused before reading.

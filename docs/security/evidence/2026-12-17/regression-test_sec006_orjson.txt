@@ -1,0 +1,7 @@
+# 2026-12-16T21:17:53Z HEAD 9ae954ecf61fc3c56834e78857ad201cdb9074b2
+$ .venv/bin/python -m pytest -o addopts='' -q -rA tests/security/test_sec006_orjson.py
+PASSED tests/security/test_sec006_orjson.py::test_product_requirements_do_not_install_orjson
+PASSED tests/security/test_sec006_orjson.py::test_the_service_binds_the_stdlib_encoder_under_the_orjson_name
+PASSED tests/security/test_sec006_orjson.py::test_the_stdlib_encoder_matches_orjson_defaults
+PASSED tests/security/test_sec006_orjson.py::test_strategy_lab_json_export_works_through_the_shim
+4 passed, 1 warning in 1.54s

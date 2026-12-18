@@ -19,15 +19,19 @@ import {
 import { DrawingType } from '../src/drawings.js';
 import { MemoryStorage } from './fixtures.js';
 
-test('the four layouts map to 1, 2 and 4 charts', () => {
-  assert.deepEqual(LAYOUTS, { '1': 1, '2v': 2, '2h': 2, '4': 4 });
+test('the nine layouts map to 1, 2, 3, 4, 6, 8, 12 and 16 charts (directive D3)', () => {
+  // Owner directive D3 extends the original 1/2v/2h/4 set with 3, 6 and 8;
+  // wave 2 adds 12 and 16 (Faraz Pro / TradingView top tier), still exact.
+  assert.deepEqual(LAYOUTS, { '1': 1, '2v': 2, '2h': 2, '3': 3, '4': 4, '6': 6, '8': 8, '12': 12, '16': 16 });
   for (const [layout, count] of Object.entries(LAYOUTS)) {
     const ws = createWorkspace({ layout });
     assert.equal(ws.charts.length, count);
     assert.equal(ws.schemaVersion, SCHEMA_VERSION);
     assert.equal(ws.activeChartId, ws.charts[0].id);
   }
-  assert.throws(() => createWorkspace({ layout: '3' }), WorkspaceError);
+  assert.throws(() => createWorkspace({ layout: '5' }), WorkspaceError);
+  assert.throws(() => createWorkspace({ layout: '9' }), WorkspaceError);
+  assert.throws(() => createWorkspace({ layout: '32' }), WorkspaceError);
 });
 
 test('a layout with the wrong chart count is rejected', () => {
@@ -160,4 +164,34 @@ test('a corrupt stored workspace surfaces as a typed error, not a crash', () => 
   storage.setItem('radar-chart:workspace', '{"schemaVersion":2,"layout":"9","charts":[]}');
   const store = new WorkspaceStore(storage);
   assert.throws(() => store.load(), WorkspaceError);
+});
+
+test('a v2 document migrates to v3: per-symbol drawing library, link groups, prefs', async () => {
+  const { migrateWorkspace, LINK_GROUPS } = await import('../src/workspace.js');
+  const v2 = {
+    schemaVersion: 2, title: 'old', layout: '2h',
+    sync: { crosshair: true, timeRange: true, symbol: false, timeframe: false },
+    charts: [
+      { id: 'chart-1', symbol: 'فولاد', timeframe: '1D', drawings: [{ id: 'd1', type: 'horizontal-line', points: [{ time: 1, price: 2 }], style: {} }] },
+      { id: 'chart-2', symbol: 'فولاد', timeframe: '1h', drawings: [{ id: 'd1', type: 'horizontal-line', points: [{ time: 1, price: 2 }], style: {} }] },
+    ],
+  };
+  const ws = parseWorkspace(JSON.stringify(v2));
+  assert.equal(ws.schemaVersion, 3);
+  assert.equal(ws.drawingsBySymbol['فولاد'].length, 1, 'duplicate ids are merged once');
+  assert.ok(ws.charts.every((c) => c.linkSymbol === 'A' && c.linkTimeframe === 'A'));
+  assert.equal(ws.prefs.calendar, 'jalali');
+  assert.ok(LINK_GROUPS.includes('A'));
+  assert.equal(migrateWorkspace(ws), ws, 'a current document passes through untouched');
+});
+
+test('v3 validation rejects a bad link group or a malformed drawing library', () => {
+  const ws = createWorkspace({ layout: '1' });
+  assert.throws(() => assertWorkspace({ ...ws, charts: [{ ...ws.charts[0], linkSymbol: 'Z' }] }), /link/);
+  assert.throws(() => assertWorkspace({ ...ws, drawingsBySymbol: { X: [{ id: 'a', type: 'nope', points: [] }] } }), /unknown drawing type/);
+  assert.throws(() => assertWorkspace({ ...ws, drawingsBySymbol: [] }), WorkspaceError);
+  const round = parseWorkspace(serializeWorkspace({ ...ws, drawingsBySymbol: { X: [{ id: 'a', type: 'ray', points: [{ time: 1, price: 1 }, { time: 2, price: 2 }], style: {} }] }, prefs: { theme: 'light', digits: 'latin' } }));
+  assert.equal(round.drawingsBySymbol.X[0].type, 'ray');
+  assert.equal(round.prefs.theme, 'light');
+  assert.equal(round.prefs.digits, 'latin');
 });

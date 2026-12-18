@@ -1,0 +1,16 @@
+{
+  "name": "@radar/e2e",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Independent real-browser E2E, rendering and performance harness for RADAR CHART (Agent 6 / QA)",
+  "type": "module",
+  "scripts": {
+    "test": "playwright test",
+    "perf": "node ../scripts/perf/render-bench.mjs"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.66.0"
+  },
+  "engines": { "node": ">=20" },
+  "license": "MIT"
+}

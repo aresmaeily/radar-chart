@@ -34,6 +34,7 @@ export const CHART_TYPES = Object.freeze([
   'ohlc-bars',
   'line',
   'area',
+  'baseline',
   'heikin-ashi',
   // Sequence constructions: these replace the bar series, not just its style.
   'renko',
@@ -59,7 +60,22 @@ function chart(id, overrides = {}) {
     note: overrides.note ?? '',
     provenance: overrides.provenance ?? null,
     verified: overrides.verified ?? false,
+    // Link groups (D3): charts sharing a group follow each other's symbol or
+    // timeframe; null means the chart is unlinked on that channel. Charts start
+    // unlinked (as in TradingView): QA found that a default shared group made
+    // every chart of a multi-chart layout show the same series.
+    linkSymbol: overrides.linkSymbol === undefined ? null : overrides.linkSymbol,
+    linkTimeframe: overrides.linkTimeframe === undefined ? null : overrides.linkTimeframe,
   };
+}
+
+/** Charts that follow a change made on `originId` through a link channel. */
+export function linkedTargets(state, originId, channel) {
+  const origin = chartById(state, originId);
+  if (!origin) return [];
+  const group = channel === 'symbol' ? origin.linkSymbol : origin.linkTimeframe;
+  if (!group) return [origin.id];
+  return state.charts.filter((c) => (channel === 'symbol' ? c.linkSymbol : c.linkTimeframe) === group).map((c) => c.id);
 }
 
 export function initialState({
@@ -93,10 +109,35 @@ function withChart(state, id, patch) {
   return { ...state, charts: state.charts.map((c) => (c.id === id ? { ...c, ...patch } : c)) };
 }
 
+/**
+ * Grow or shrink the chart list for a layout. A new chart gets the next
+ * watchlist symbol not already on screen (so a multi-chart layout shows
+ * different instruments straight away), the active timeframe and chart type.
+ * Ids stay unique and stable.
+ */
 function padCharts(state, count) {
   const charts = state.charts.slice(0, count);
+  const used = new Set(charts.map((c) => c.symbol));
+  const ids = new Set(charts.map((c) => c.id));
+  const pool = (state.symbols ?? []).map((s) => s.id);
+  let cursor = 0;
+  const nextSymbol = () => {
+    for (let k = 0; k < pool.length; k += 1) {
+      const candidate = pool[(cursor + k) % pool.length];
+      if (!used.has(candidate)) {
+        cursor = (cursor + k + 1) % pool.length;
+        return candidate;
+      }
+    }
+    return state.symbol; // more charts than symbols: repeat the active one
+  };
+  let n = 1;
   while (charts.length < count) {
-    charts.push(chart(`chart-${charts.length + 1}`, { symbol: state.symbol, timeframe: state.timeframe }));
+    while (ids.has(`chart-${n}`)) n += 1;
+    const symbol = nextSymbol();
+    used.add(symbol);
+    ids.add(`chart-${n}`);
+    charts.push(chart(`chart-${n}`, { symbol, timeframe: state.timeframe, chartType: charts[0]?.chartType }));
   }
   return charts;
 }
@@ -140,21 +181,32 @@ export function reducer(state, action) {
       };
     }
 
-    case 'chart/set-active':
-      if (!chartById(state, action.chartId)) throw new Error(`no chart ${action.chartId}`);
-      return { ...state, activeChartId: action.chartId };
+    case 'chart/set-active': {
+      const target = chartById(state, action.chartId);
+      if (!target) throw new Error(`no chart ${action.chartId}`);
+      return { ...state, activeChartId: action.chartId, symbol: target.symbol, timeframe: target.timeframe };
+    }
 
     case 'chart/set-timeframe': {
       parseTimeframe(action.timeframe); // throws before a bad value reaches the renderer
-      const targets = action.chartId ? [action.chartId] : state.charts.map((c) => c.id);
-      const chartUpdates = Object.fromEntries(targets.map((id) => [id, { timeframe: action.timeframe }]));
-      const charts = state.charts.map((c) => (chartUpdates[c.id] ? { ...c, timeframe: action.timeframe } : c));
-      return { ...state, charts, timeframe: action.timeframe };
+      const targets = new Set(linkedTargets(state, action.chartId ?? state.activeChartId, 'timeframe'));
+      const charts = state.charts.map((c) => (targets.has(c.id) ? { ...c, timeframe: action.timeframe } : c));
+      const active = charts.find((c) => c.id === state.activeChartId);
+      return { ...state, charts, timeframe: active?.timeframe ?? action.timeframe };
     }
 
     case 'chart/set-symbol': {
-      const charts = state.charts.map((c) => ({ ...c, symbol: action.symbol }));
-      return { ...state, charts, symbol: action.symbol };
+      const targets = new Set(linkedTargets(state, action.chartId ?? state.activeChartId, 'symbol'));
+      const charts = state.charts.map((c) => (targets.has(c.id) ? { ...c, symbol: action.symbol } : c));
+      const active = charts.find((c) => c.id === state.activeChartId);
+      return { ...state, charts, symbol: active?.symbol ?? action.symbol };
+    }
+
+    case 'chart/set-link': {
+      if (!['symbol', 'timeframe'].includes(action.channel)) throw new Error(`unknown link channel "${action.channel}"`);
+      if (action.group !== null && !['A', 'B', 'C', 'D'].includes(action.group)) throw new Error(`unknown link group "${action.group}"`);
+      const key = action.channel === 'symbol' ? 'linkSymbol' : 'linkTimeframe';
+      return withChart(state, action.chartId ?? state.activeChartId, { [key]: action.group });
     }
 
     case 'chart/set-type': {
@@ -202,6 +254,8 @@ export function reducer(state, action) {
           timeframe: c.timeframe,
           chartType: CHART_TYPES.includes(c.chartType) ? c.chartType : 'candlestick',
           indicators: c.indicators ?? [],
+          linkSymbol: c.linkSymbol,
+          linkTimeframe: c.linkTimeframe,
         }),
       );
       const padded = charts.length === LAYOUTS[layout] ? charts : padCharts({ ...state, charts }, LAYOUTS[layout]);

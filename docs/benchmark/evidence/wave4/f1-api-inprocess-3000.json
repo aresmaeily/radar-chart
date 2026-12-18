@@ -1,0 +1,31 @@
+{
+  "endpoint": "/api/v10/chartpro/فولاد",
+  "params": {
+    "timeframe": "1D",
+    "limit": 3000
+  },
+  "samples": 100,
+  "bars_returned": 1000,
+  "bars_requested": 3000,
+  "latency_ms": {
+    "p50": 20.12,
+    "p95": 34.81,
+    "min": 7.5,
+    "max": 46.66,
+    "mean": 21.71
+  },
+  "environment": {
+    "timestamp_utc": "2026-12-16T21:02:50Z",
+    "os": "Linux 6.12.110+",
+    "os_version": "#2 SMP Thu Sep 17 16:53:02 UTC 2026",
+    "cpu": "unknown",
+    "cpu_count": 2,
+    "ram": "7.8 GiB",
+    "python": "3.12.16",
+    "runtime": "uvicorn/starlette TestClient (in-process ASGI, no network)",
+    "fixture": "deterministic seeded generator (DATA_SOURCE=mock)",
+    "gpu": "not used",
+    "method": "perf_counter around a full request/response cycle; p50/p95 over samples after one warm-up"
+  },
+  "threshold_status": "PROVISIONAL — the build order's 40,000 bars < 2 s and 1,000-bar pan < 100 ms targets are not owner-approved acceptance criteria"
+}
